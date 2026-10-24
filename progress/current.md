@@ -1,6 +1,23 @@
 <!-- progress/current.md -->
 # Trabajo en curso
 
+## F-057 · SPEC ESCRITA 2026-10-24 (spec-author), pendiente de aprobación del humano: el pedido de recálculo de la celda incluye todos sus partes
+
+- Spec: `specs/F-057-pedido-celda-todos-los-partes/` (requirements 101/150, design 194/250,
+  tasks T1–T11). Worktree `partes-wt-f057`, rama `feature/F-057-pedido-celda-todos-los-partes`
+  desde `dev` `e231fb9`. Origen: observación 2 de `progress/review_F-049.md`.
+- **Solo sv4**: `guardar_celda` y `_deshacer_creadas` devuelven `de_la_celda` (partes de la
+  celda que no son tocados) y las rutas lo meten en el pedido compartido. sv3 no cambia (F-049
+  R41 ya marca todo documento con el pedido). Sin esquema, JS, plantillas ni azure-apps.
+- **Decisiones abiertas para el humano** (`design.md` §8, recomendada la A en todas): DA1 qué
+  partes (A: todos, congelados incluidos); DA2 también al deshacer (A: sí); DA3 aviso en el
+  popup (A: no); DA4 parte todo congelado en espera con otro pedido (A: se sustituye, sin 409);
+  DA5 forma (A: clave nueva `de_la_celda`, `documentos` intacto).
+- **Choque con F-060** (`in_progress`): mismo `parte_repository.py`, `app.py` y
+  `ARCHITECTURE.md`, sin hunks solapados (design §9); T1 rebasa y lo comprueba.
+- MANUAL: M1 (líder, solo lectura, antes de T1) y M2 (humano, tras desplegar sv4), comandos en
+  `design.md` §7. Despliegue solo sv4, con el sv3 de F-049 ya activo.
+
 ## F-059 · DONE 2026-10-23 (review APPROVED pasada 2; pendiente desplegar sv2 y M4): la IA no lee bien el PDF con /Rotate, sv2 le manda la página ya derecha
 
 **Aprobación del humano (2026-10-23), literal**: a la pregunta del líder «¿A en las cuatro? Si me
