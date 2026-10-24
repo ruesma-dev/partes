@@ -7,6 +7,8 @@
 > esquema, sv5, Sigrid, JS ni plantillas. Rigor **estándar** (`harness/features.json`).
 > Diseño en `design.md`; decisiones abiertas DA1–DA5 en su §8, **pendientes del humano**.
 
+> **Aprobación del humano (2026-10-24, literal)**: «si» a la pregunta «¿Apruebas F-057 con «a» a todo?» ⇒ DA1–DA5 = A. En espera de turno: detrás de F-060, F-038, F-058 y F-056.
+
 ## El hueco (dev `e231fb9`, verificado en el código)
 
 - Desde F-050 una celda de la matriz (obra, clave de trabajador, fecha) puede juntar líneas de
