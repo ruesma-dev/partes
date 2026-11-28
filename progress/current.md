@@ -24,6 +24,15 @@ Feature activa: ninguna. Última cerrada: **F-085** (2026-11-28, OK del humano: 
   la cola apagada; `test_f047_r23` debería contar `var x = function`; RM5, la muestra del reviewer con el
   mutante de `generar_mutantes` y banco propio.
 - Feature aparte sin dar de alta (D13): guardar las horas al salir del campo, una entrada de deshacer por edición.
+- **M1 y M2 hechas el 2026-11-28 por el implementer** (humano: «haz tu las pruebas»; local, modo pruebas, obra 0404;
+  `progress/manual_F-085.md`). M1 en verde salvo dos pasos que exigen sv3 y la cola y quedan para el portal de
+  producción: la extra automática desaparece tras el recálculo (y vuelve al deshacer) y el aviso D16. M2 en verde
+  con el orden corregido: la secuencia de design §8 M2 (dar de alta V los días 2–4 y aprobar primero el 3) no da
+  «inicio + CIZ hermano», porque con el 2 ya en el portal el 3 es `fin` (F-060); hay que dar de alta cada día justo
+  antes de aprobarlo. Limpieza comprobada por el líder con lecturas: en Sigrid no queda nada de la prueba (parte
+  2882718 borrado, `MAX(hmores.ide)` = 416616) y los 9 partes de prueba están en la papelera. Quedan en `undo_log`
+  de producción las entradas 425 y 426 de la prueba sin deshacer (son las más recientes): pendiente de que el
+  humano decida si se marcan. T15 `[x]`; T17 sigue abierta por esos dos pasos de M1.
 
 ### F-085 · implementer (2026-11-27; copia `partes-wt-f085`, rama `feature/F-085-codigo-de-incidencia-convierte-la-linea`)
 
