@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **79 features**, 17 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 2 en Spec aprobada, 4 en To do, 11 en Backlog y 62 en Done.
+Resumen: **81 features**, 19 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 62 en Done.
 
 ## Review
 
@@ -15,21 +15,24 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-_Ninguna feature en implementación._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | implementer | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
 
 ## Spec aprobada
 
 | # | Feature | Spec aprobada | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | pendiente de tu aprobación | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
 | F-065 | sv1 lee el buzón cuando llega un correo (aviso de Microsoft Graph) y no con una réplica siempre activa | pendiente de tu aprobación | aprobada 2026-10-30 (DA1 = D, DA2–DA9 = A) | 16 | estandar | `feature/F-065-buzon-por-aviso-de-graph` |
 
 ## To do
 
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
+| F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | sin spec | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
 | F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
+| F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
 | F-071 | Fecha de un parte incoherente con las páginas vecinas del mismo PDF o incompleta | sin spec | 4 | estandar | `feature/F-071-fecha-coherente-paginas` |
 
@@ -120,6 +123,14 @@ Express cerradas por mes: 2026-11: 1
 
 ## Detalle
 
+### F-086 · El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba
+
+estado **to do (comprometida)** · prioridad 1 · rigor `estandar` · SDD sí · rama `feature/F-086-tipo-coherente-con-el-codigo`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-11-30 al reparar el caso de origen de F-085 (obra 0678, recurso 2777451, línea 25012 del 18/11): «el tipo debende del codigo, en este caso no deberia haber tenido que cambiar, al actualziar pagia o entrar y salir que comprube. al añair linea que pueda añadir incidencias, y lo del doble click. si selecciono varias para aprobar y le doy a al boton y una de ellas tiene reaprobar, que el aprobar tambien lance el reaprobar». Qué pasó, medido ese día: la línea 25012 tenía hora_codigo CIA puesto a mano antes de F-085, pero tipo_hora «normal» y es_incidencia false (línea heredada, F-085 D7). (1) Elegir CIA en su desplegable no envió nada, porque ya tenía CIA: ningún PATCH /api/registros/25012/hora en los logs de sv4; la conversión de F-085 solo corre al CAMBIAR de código. Al aprobarla, sv5 la omitió con «codigo de incidencia en una linea de horas: vuelve a elegir el codigo en el portal» (guarda R19 de F-085), mensaje que manda a hacer justo lo que no funciona. Se resolvió eligiendo HLOF y después CIA (undo_log 429 y 431) y reaprobando: Sigrid quedó con CIA 0 h el 18 (hmores 416640, partes:25012) y CIZ el 25 (416563). Hoy no queda ninguna otra línea activa en ese estado (consulta M0 (1) de F-085: 0 filas tras la reparación). (2) El diálogo «Añadir línea de parte» (base.html, #addline-modal) no tiene selector de incidencia, aunque el servidor responde «Pon horas (ordinarias o extra) o elige una incidencia» y /api/partes/nuevo ya admite incidencia_codigo; la página «Nuevo parte» (nuevo_parte.html) sí lo tiene. (3) En la matriz de la obra, la casilla de un día cuya línea tiene 0 h y no es incidencia sale en blanco y el clic abre el PDF del parte en vez del editor de la celda. (4) «Aprobar seleccionadas» no reaprueba las líneas de la selección que están en un estado que ofrece «Reaprobar» (borrado_sigrid, omitido…): hay que pulsar «Reaprobar» fila a fila. A DECIDIR EN LA SPEC: para (1), cómo y cuándo se corrige una línea cuyo tipo no casa con su código (al cargar la página, al guardar cualquier cambio de la línea, al aprobar, con un botón, o que el servidor convierta aunque el código elegido sea el mismo), qué pasa si está congelada, y cómo queda en el deshacer; para (4), qué estados entran en el «Aprobar» en lote y cómo se muestra en la confirmación. Servicio: sv4 (portal); sv5 no debería cambiar. Rigor propuesto estandar.
+
 ### F-080 · sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida
 
 estado **to do (comprometida)** · prioridad 2 · rigor `express` · SDD no · rama `feature/F-080-juntar-lineas-sin-partida`
@@ -135,6 +146,14 @@ estado **to do (comprometida)** · prioridad 2 · rigor `critico` · SDD sí · 
 **Pendiente**: al escribir su spec: F-085 D14 (decidido por el humano el 2026-11-27) enmienda su R3: un CI* o el CIZ no cuenta como «ordinaria» (422), con es_codigo_incidencia y es_codigo_fin de clase_hora.py
 
 Pedida por el humano el 2026-11-23: «quiero poder editar lineas de sigrid, pero no borrar. al borrar seria dejarla a cero». Hoy una línea registrada está congelada (F-004, candado: «editarla aquí no la cambiaría allí»; la corrige Administración en Sigrid). Piezas que ya existen: sv5 ya actualiza líneas registradas en el reajuste (F-046) y ya pone a 0 en vez de borrar (F-053, stmt_anular_linea con WHERE optimista y guarda de parte abierto de F-034); F-052 lee y compara Sigrid. A REVISAR EN LA SPEC: qué campos se editan (horas, código de hora, partida, fecha, recurso, obra) y cuáles no; «borrar» = UPDATE a 0 horas conservando synckey; guardas (parte mensual hmo cerrado, línea enlazada, línea cambiada en Sigrid desde que se registró: concurrencia optimista); quién puede y rastro (undo_log, usuario); qué pasa con el reparto/extras del día (F-045/F-046) y con la franquicia; congelación gemela sv3/sv4 (lista cerrada); azure-apps/partes.md. Rigor crítico: escribe en Sigrid.
+
+### F-087 · «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea
+
+estado **to do (comprometida)** · prioridad 2 · rigor `express` · SDD no · rama `feature/F-087-sincronizar-nombre-del-recurso`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.
 
 ### F-070 · sv3: un parte no sustituye a otro del mismo PDF
 
@@ -178,7 +197,7 @@ Petición del humano del 2026-10-12: mover a UN solo trabajador de un parte a ot
 
 ### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
 
-estado **spec lista** · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
+estado **en curso** · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
 
 **Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
 

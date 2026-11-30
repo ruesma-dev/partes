@@ -841,7 +841,7 @@
         "Pendiente de spec: los criterios los fija el spec-author y los aprueba el humano",
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ],
-      "status": "spec_ready",
+      "status": "in_progress",
       "sdd": true,
       "rigor": "estandar",
       "priority": 7,
@@ -1313,6 +1313,41 @@
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ],
       "spec_aprobada": "2026-11-27"
+    },
+    {
+      "id": "F-086",
+      "title": "El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba",
+      "priority": 1,
+      "rigor": "estandar",
+      "sdd": true,
+      "status": "todo",
+      "spec": "sin spec",
+      "branch": "feature/F-086-tipo-coherente-con-el-codigo",
+      "description": "Pedida por el humano el 2026-11-30 al reparar el caso de origen de F-085 (obra 0678, recurso 2777451, línea 25012 del 18/11): «el tipo debende del codigo, en este caso no deberia haber tenido que cambiar, al actualziar pagia o entrar y salir que comprube. al añair linea que pueda añadir incidencias, y lo del doble click. si selecciono varias para aprobar y le doy a al boton y una de ellas tiene reaprobar, que el aprobar tambien lance el reaprobar». Qué pasó, medido ese día: la línea 25012 tenía hora_codigo CIA puesto a mano antes de F-085, pero tipo_hora «normal» y es_incidencia false (línea heredada, F-085 D7). (1) Elegir CIA en su desplegable no envió nada, porque ya tenía CIA: ningún PATCH /api/registros/25012/hora en los logs de sv4; la conversión de F-085 solo corre al CAMBIAR de código. Al aprobarla, sv5 la omitió con «codigo de incidencia en una linea de horas: vuelve a elegir el codigo en el portal» (guarda R19 de F-085), mensaje que manda a hacer justo lo que no funciona. Se resolvió eligiendo HLOF y después CIA (undo_log 429 y 431) y reaprobando: Sigrid quedó con CIA 0 h el 18 (hmores 416640, partes:25012) y CIZ el 25 (416563). Hoy no queda ninguna otra línea activa en ese estado (consulta M0 (1) de F-085: 0 filas tras la reparación). (2) El diálogo «Añadir línea de parte» (base.html, #addline-modal) no tiene selector de incidencia, aunque el servidor responde «Pon horas (ordinarias o extra) o elige una incidencia» y /api/partes/nuevo ya admite incidencia_codigo; la página «Nuevo parte» (nuevo_parte.html) sí lo tiene. (3) En la matriz de la obra, la casilla de un día cuya línea tiene 0 h y no es incidencia sale en blanco y el clic abre el PDF del parte en vez del editor de la celda. (4) «Aprobar seleccionadas» no reaprueba las líneas de la selección que están en un estado que ofrece «Reaprobar» (borrado_sigrid, omitido…): hay que pulsar «Reaprobar» fila a fila. A DECIDIR EN LA SPEC: para (1), cómo y cuándo se corrige una línea cuyo tipo no casa con su código (al cargar la página, al guardar cualquier cambio de la línea, al aprobar, con un botón, o que el servidor convierta aunque el código elegido sea el mismo), qué pasa si está congelada, y cómo queda en el deshacer; para (4), qué estados entran en el «Aprobar» en lote y cómo se muestra en la confirmación. Servicio: sv4 (portal); sv5 no debería cambiar. Rigor propuesto estandar.",
+      "acceptance": [
+        "Una línea de horas con código CI* (que no sea CIZ) queda como incidencia sin que el usuario tenga que cambiar de código y volver",
+        "«Añadir línea de parte» deja elegir una incidencia y la línea nace como incidencia",
+        "El doble clic en la casilla de un día con una línea de 0 h abre el editor de la celda, no el PDF",
+        "«Aprobar seleccionadas» también reaprueba las líneas de la selección que ofrecen «Reaprobar»",
+        "bash harness/init.sh en verde y APPROVED del reviewer"
+      ]
+    },
+    {
+      "id": "F-087",
+      "title": "«Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea",
+      "priority": 2,
+      "rigor": "express",
+      "sdd": false,
+      "status": "todo",
+      "spec": "sin spec",
+      "branch": "feature/F-087-sincronizar-nombre-del-recurso",
+      "description": "Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.",
+      "acceptance": [
+        "Cada fila de «Sincronizar con Sigrid» que tiene línea en el portal muestra el nombre del trabajador de esa línea",
+        "Una fila auxiliar que solo está en Sigrid (el CIZ hermano de una incidencia) muestra el nombre del trabajador de la línea del portal a la que pertenece",
+        "Una fila de Sigrid sin ninguna línea del portal no deja la columna vacía: muestra el nombre del recurso si el portal lo conoce o, si no, su identificador",
+        "No cambia qué se compara ni cómo se clasifica cada fila (iguales, pendientes, no viajan, solo en Sigrid)"
+      ]
     }
   ]
 }
