@@ -136,9 +136,9 @@ Tras T7: `test_f057 + test_f049 + test_f061_borrado` ⇒ **148 passed**.
 
 ## Tareas abiertas
 
-- **T1**: no había nada que integrar (`dev` 29e8a3f ya es ancestro de la rama; F-081 no ha entrado).
-  Queda abierta solo por **M1** (líder, solo lectura, `design.md` §7).
-- **T9**: campaña de mutación informativa. La lanza el líder en la pasada de campaña.
+- **T1**: cerrada por el líder el 2026-11-30. No había nada que integrar (`dev` 29e8a3f ya es
+  ancestro de la rama; F-081 no ha entrado). M1 (solo lectura): 0 celdas con varios partes hoy.
+- **T9**: cerrada por el líder el 2026-11-30 (ver «Evidencias»).
 - **T10**: M2 (humano), tras desplegar sv4 con `.\redeploy_partes.ps1 -Solo sv4`.
 
 ## Documento del ecosistema
@@ -156,5 +156,5 @@ No aplica: la Frontera de `design.md` §8 dice «No». Comprobado que `azure-app
 | Cobertura de líneas cambiadas | `PUERTA COBERTURA: 100.0% de 8 líneas cambiadas cubiertas (8/8, umbral 80%)` |
 | Otras puertas | `PUERTA TAMAÑO` en verde (requirements 114/150, design 213/250, impl 158/220); `PUERTA CARRIL` N/A (estandar) |
 | Avisos (no bloquean) | F-057 sin `spec_aprobada` en `features.json` (es del líder: aprobada el 2026-10-24); ruff con 1262 avisos de deuda previa |
-| Mutación | pendiente: pasada de campaña (T9, informativa en `estandar`) |
+| Mutación | (líder, 2026-11-30, sobre 8f16f42) 6 generados, 3 evaluados (uno por línea, sin muestreo): 3 muertos, 0 supervivientes, 0 timeouts; `progress/mutacion_F-057.md` |
 | Capa e2e | N/A: ningún requisito `(capa: e2e)`, sin cambios en JS ni en plantillas |

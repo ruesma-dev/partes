@@ -1,0 +1,47 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-057",
+ "sha": "8f16f42f522d3ccdb55f51738e6da5aa319b1570",
+ "nivel": "estandar",
+ "regla": {
+  "por_linea": true,
+  "fraccion": null,
+  "suelo": null,
+  "techo": 20,
+  "origen": "nivel"
+ },
+ "semilla": 20260820,
+ "generados": 6,
+ "candidatos": 3,
+ "evaluados": [
+  {
+   "fichero": "services/partes-front/application/services/edicion_celda.py",
+   "linea": 145,
+   "col": 57,
+   "operador": "comparacion",
+   "original": "return _sin_repetir(d for d in documentos if d and d not in ya)",
+   "mutado": "return _sin_repetir(d for d in documentos if d and d in ya)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 1774,
+   "col": 19,
+   "operador": "aritmetico",
+   "original": "+ list(res.get(\"de_la_celda\") or [])",
+   "mutado": "- list(res.get(\"de_la_celda\") or [])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2569,
+   "col": 55,
+   "operador": "aritmetico",
+   "original": "res[\"documentos\"] + res[\"de_la_celda\"] + afectados,",
+   "mutado": "res[\"documentos\"] + res[\"de_la_celda\"] - afectados,",
+   "veredicto": "muerto"
+  }
+ ]
+}

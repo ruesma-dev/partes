@@ -9,7 +9,7 @@ Resumen: **81 features**, 19 abiertas y 62 terminadas. Por columna: 1 en Review,
 
 | # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | reviewer | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
+| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | humano | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
 
 ## Blocked
 
@@ -197,7 +197,7 @@ Petición del humano del 2026-10-12: mover a UN solo trabajador de un parte a ot
 
 ### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
 
-estado **en QA / revisión** · spec aprobada el 2026-10-24 · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
+estado **en revisión humana** · spec aprobada el 2026-10-24 · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
 
 **Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
 
