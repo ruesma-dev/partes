@@ -272,7 +272,9 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    (recurso, día) entre obras, así que guardar puede cambiar ese día en
    otras obras (nunca otros días, que solo dependen del calendario): sv4 lo
    avisa al abrir (`GET /api/matriz/celda/otras`) y tras guardar, y escribe
-   UN **pedido compartido** (uuid4) en los partes tocados y en los de esas
+   UN **pedido compartido** (uuid4) en todos los partes con líneas en la
+   celda (F-057: los tocados y los demás de la celda, congelados incluidos;
+   también al deshacer, con la celda de ese momento) y en los de esas
    otras obras, en una sentencia, antes de publicar UN mensaje (motivos
    `edicion_celda` / `deshacer_edicion_celda`, `document_id` = el primer
    parte tocado). sv3 marca terminado **todo** documento que lleve ese
@@ -481,7 +483,8 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
     piden su propia pasada. Lo pinta el servidor (`data-recalculando`), así
     que vale en cualquier pestaña, y vence a los 10 min. Desde F-049 también
     esperan los partes de otras obras del mismo día de una celda guardada
-    (pedido compartido, semántica 3). Desde F-047, un parte **nuevo** en
+    (pedido compartido, semántica 3), y desde F-057 los demás partes de la
+    misma celda, aunque no se haya cambiado ninguna de sus líneas. Desde F-047, un parte **nuevo** en
     espera (semántica 3) tampoco se aprueba: `approve_document` lo rechaza
     con ese motivo y `lineas_para_registro` deja fuera sus líneas
     (`excluidas["recalculando"]`), porque sv3 no reparte lo aprobado. El de
