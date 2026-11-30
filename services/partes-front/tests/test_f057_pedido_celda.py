@@ -396,3 +396,88 @@ def test_f057_e1_r11_info_con_de_la_celda_sin_datos_personales(montaje,
     assert "documentos=['d-y']" in traza
     for prohibido in ("Persona Siete", "P. Siete", "00000077A", WK):
         assert prohibido not in traza
+
+
+# ======================================================================= #
+# Deshacer (`/api/undo` de una `celda_edit`): R13, R14, E9
+# ======================================================================= #
+
+def test_f057_e9_r13_deshacer_pide_tambien_en_el_resto(montaje):
+    cliente, _repo, fabrica, ids, cola = montaje(_dos_partes_libres)
+    _guardar_e1(cliente, ids)
+    pedido_guardar, _ = _seguimiento(fabrica, "d-y")
+    cuerpo = _undo(cliente).json()
+    assert cuerpo["ok"] is True and cuerpo["recalculo"] == "pedido"
+    pedido_y, _ = _seguimiento(fabrica, "d-y")
+    assert pedido_y is not None and pedido_y != pedido_guardar
+    assert _seguimiento(fabrica, "d-y2") == (pedido_y, None)
+    assert len(cola.enviados) == 2
+    _nombre, mensaje = cola.enviados[1]
+    assert (mensaje["document_id"], mensaje["motivo"]) == (
+        "d-y", "deshacer_edicion_celda")
+
+
+def test_f057_e9_r14_respuesta_con_de_la_celda(montaje):
+    cliente, _repo, _fabrica, ids, _cola = montaje(_dos_partes_libres)
+    _guardar_e1(cliente, ids)
+    cuerpo = _undo(cliente).json()
+    assert cuerpo["document_ids"] == ["d-y"]
+    assert cuerpo["de_la_celda"] == ["d-y2"]
+    assert cuerpo["afectadas"] == []
+
+
+def test_f057_e9_r14_undo_last_del_repositorio(montaje):
+    cliente, repo, _fabrica, ids, _cola = montaje(_dos_partes_libres)
+    _guardar_e1(cliente, ids)
+    res = repo.undo_last(actor=ACTOR)
+    assert res["action"] == "celda_edit"
+    assert res["document_ids"] == ["d-y"] and res["de_la_celda"] == ["d-y2"]
+
+
+def test_f057_e3_r13_orden_document_ids_resto_y_afectadas(montaje, entorno):
+    cliente, repo, _fabrica, ids, _cola = montaje(_con_otra_obra)
+    _guardar_e1(cliente, ids)
+    llamadas = _espiar_marcar(entorno, repo)
+    cuerpo = _undo(cliente).json()
+    assert llamadas == [["d-y", "d-y2", "d-x"]]
+    assert cuerpo["de_la_celda"] == ["d-y2"]
+    assert [a["document_id"] for a in cuerpo["afectadas"]] == ["d-x"]
+
+
+def test_f057_r13_la_celda_del_momento_de_deshacer(montaje):
+    """DA2-A: un parte que entra en la celda después de guardar también
+    espera al deshacer; uno que sale de ella, no."""
+    cliente, _repo, fabrica, ids, _cola = montaje(_dos_partes_libres)
+    _guardar_e1(cliente, ids)
+    with fabrica.create_session() as s:
+        _doc(s, "d-y3", OBRA_Y)
+        _reg(s, "d-y3", OBRA_Y, 0, tipo="extra", horas=1.0)
+        s.get(ParteDocumentOrm, "d-y2").is_active = False
+        s.commit()
+    cuerpo = _undo(cliente).json()
+    assert cuerpo["de_la_celda"] == ["d-y3"]
+    pedido_y, _ = _seguimiento(fabrica, "d-y")
+    assert _seguimiento(fabrica, "d-y3") == (pedido_y, None)
+
+
+def test_f057_e5_r13_la_creada_en_la_papelera_no_cuenta_dos_veces(
+        montaje, entorno):
+    cliente, repo, fabrica, ids, _cola = montaje(_dos_solo_extra)
+    r = _post(cliente, [(ids["y"], 10.0, 10.0), (ids["y2"], 1.0, 1.0)],
+              nueva_ordinaria=8.0)
+    (nueva,) = r.json()["creadas"]
+    llamadas = _espiar_marcar(entorno, repo)
+    cuerpo = _undo(cliente).json()
+    assert _fila(fabrica, nueva).deleted_at_utc is not None
+    assert cuerpo["document_ids"] == ["d-y"]
+    assert cuerpo["de_la_celda"] == ["d-y2"]
+    assert llamadas == [["d-y", "d-y2"]]
+
+
+def test_f057_r14_deshacer_otra_accion_no_lleva_de_la_celda(montaje):
+    cliente, _repo, _fabrica, ids, _cola = montaje(_dos_partes_libres)
+    assert cliente.patch(f"/api/registros/{ids['y2']}", json={"horas": 7.0},
+                         headers=CABECERA).status_code == 200
+    cuerpo = _undo(cliente).json()
+    assert cuerpo["ok"] is True and cuerpo["action"] != "celda_edit"
+    assert "de_la_celda" not in cuerpo
