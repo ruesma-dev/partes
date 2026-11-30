@@ -2,7 +2,7 @@
 """ORM de partes de trabajo (SQLAlchemy 2.0).
 
 Modelo real (un documento = un parte DIARIO de una obra, con varios
-empleados). SIETE tablas en la base ``partes``:
+empleados). NUEVE tablas en la base ``partes``:
 
   - ``parte_documents``: cabecera del parte diario (fecha, obra leida +
     casada, encargado, jefe de obra, FIRMA) + metadatos de email/IA +
@@ -27,6 +27,15 @@ empleados). SIETE tablas en la base ``partes``:
   - ``reparto_pendiente``: reajuste del reparto de jornada de un dia que
     cambiaria lineas ya en Sigrid o de parte aprobado (F-046). Lo propone
     y materializa sv3; sv4 lo ensena y recoge la decision del humano.
+  - ``franquicia_ajuste``: la linea de ajuste de la franquicia de extras de
+    un (recurso, mes de nomina) en Sigrid (F-056): decision humana y lo
+    ultimo que respondio sv5. X NO vive aqui (es un campo extendido de
+    recurso de Sigrid, ``defext``/``conext``, que solo lee sv5). La escribe
+    y la lee sv4.
+  - ``festivos_trabajador``: los festivos de Sesame de cada trabajador por
+    (DNI, ano) (F-032). Solo los escribe sv3 al ingerir un parte; sv3 (el
+    computo de extras) y sv4 (el portal) los leen. Guarda DNIs: dato
+    personal.
 
 La unicidad por ``source_sha256`` es un INDICE UNICO PARCIAL
 ``WHERE is_active`` (``DDL_EXTRA_POSTGRES``): un parte borrado no ocupa el
@@ -98,9 +107,12 @@ class ParteDocumentOrm(Base):
     # sv4 escribe el «pedido» (uuid4 y hora UTC) antes de publicar el
     # recalculo de F-042; sv3 copia ese id a «terminado» al acabar la
     # pasada. Iguales => terminado; distintos y en plazo => parte en espera.
+    # F-047: el pedido tambien lo escribe sv3 al guardar un parte nuevo, en
+    # el mismo commit y con el id del documento (pedido = id => motivo
+    # «nuevo» en sv4); lo marca terminado tras conciliar. Sin columna nueva.
     # Nullables: los partes anteriores quedan a NULL (sin seguimiento).
-    recalculo_pedido_id: Mapped[str | None] = mapped_column(String(36))        # sv4
-    recalculo_pedido_at_utc: Mapped[str | None] = mapped_column(String(64))    # sv4
+    recalculo_pedido_id: Mapped[str | None] = mapped_column(String(36))        # sv4 / sv3 (F-047)
+    recalculo_pedido_at_utc: Mapped[str | None] = mapped_column(String(64))    # sv4 / sv3 (F-047)
     recalculo_terminado_id: Mapped[str | None] = mapped_column(String(36))     # sv3
     recalculo_terminado_at_utc: Mapped[str | None] = mapped_column(String(64)) # sv3
 
@@ -170,6 +182,12 @@ class ParteDocumentOrm(Base):
     )
     deleted_at_utc: Mapped[str | None] = mapped_column(String(64))
     deleted_by: Mapped[str | None] = mapped_column(String(255))
+
+    # --- Reemplazo de sv3 (F-084) --- #
+    # sv3 los escribe al desactivar un parte por el de otro documento (mismo
+    # dia, obra y trabajador); sv4 solo los lee. Nullables: los anteriores, NULL.
+    sustituido_por_id: Mapped[str | None] = mapped_column(String(36))   # sv3
+    sustituido_at_utc: Mapped[str | None] = mapped_column(String(64))   # sv3
 
     # --- Trazabilidad --- #
     raw_extraction_json: Mapped[str | None] = mapped_column(Text)
@@ -580,6 +598,122 @@ class RepartoPendienteOrm(Base):
         String(64), nullable=False, server_default=""
     )
     materializado_at_utc: Mapped[str | None] = mapped_column(String(64))
+
+
+#: Estados de `franquicia_ajuste` (F-056, design §3). sv4 los cambia
+#: siempre por CAS sobre `estado`: «Ajustar» o «Recalcular» -> `decidido`;
+#: «No ajustar» -> `rechazado`; aplicar en sv5 -> `aplicado` o `error`.
+FRANQUICIA_DECIDIDO = "decidido"
+FRANQUICIA_APLICADO = "aplicado"
+FRANQUICIA_RECHAZADO = "rechazado"
+FRANQUICIA_ERROR = "error"
+ESTADOS_FRANQUICIA: tuple[str, ...] = (
+    FRANQUICIA_DECIDIDO, FRANQUICIA_APLICADO, FRANQUICIA_RECHAZADO,
+    FRANQUICIA_ERROR,
+)
+
+
+class FranquiciaAjusteOrm(Base):
+    """El ajuste de la franquicia de un (recurso, mes de nomina) (F-056,
+    R15-R21, R34, design §3 y §5).
+
+    Una fila por ``(recurso_ide, periodo)`` (indice UNICO): su ``id`` da la
+    synckey de la linea en Sigrid, ``partes:franquicia:<id>``. Dia, obra y
+    partida se fijan al crearla y no cambian (R8). ``franquicia`` (la X que
+    uso sv5, NULL hasta la primera aplicacion), ``extras``, ``ajuste``,
+    ``hmores_ide``, ``hmoide``, ``parte_cod`` y ``resultado`` son lo ultimo
+    que respondio sv5. Quien decide y quien aplica quedan aqui: no entra en
+    ``undo_log`` (en Sigrid no hay deshacer).
+
+    Sin nombres ni DNIs: el trabajador es su ``recurso_ide`` de Sigrid.
+    TODA columna ``NOT NULL`` lleva ``server_default``.
+    """
+    __tablename__ = "franquicia_ajuste"
+    __table_args__ = (
+        Index("ux_franquicia_ajuste_periodo", "recurso_ide", "periodo",
+              unique=True),
+        Index("ix_franquicia_ajuste_estado", "estado"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    recurso_ide: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    #: Mes de nomina `YYYY-MM` (el del dia 15).
+    periodo: Mapped[str] = mapped_column(
+        String(7), nullable=False, server_default=""
+    )
+    fecha_int: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    obra_ide: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    obra_codigo: Mapped[str | None] = mapped_column(String(32))
+    partida_ide: Mapped[int | None] = mapped_column(Integer)
+    partida_cod: Mapped[str | None] = mapped_column(String(32))
+    #: X que uso sv5 en la ultima aplicacion (campo extendido); NULL hasta
+    #: aplicar.
+    franquicia: Mapped[float | None] = mapped_column(Float)
+    extras: Mapped[float | None] = mapped_column(Float)
+    ajuste: Mapped[float | None] = mapped_column(Float)
+    estado: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="decidido"
+    )
+    #: ajustar | no_ajustar | recalcular (la ultima que cambio la fila).
+    decision: Mapped[str | None] = mapped_column(String(16))
+    hmores_ide: Mapped[int | None] = mapped_column(Integer)
+    hmoide: Mapped[int | None] = mapped_column(Integer)
+    parte_cod: Mapped[str | None] = mapped_column(String(32))
+    resultado: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(String(255))
+    decidido_por: Mapped[str | None] = mapped_column(String(120))
+    aplicado_por: Mapped[str | None] = mapped_column(String(120))
+    decidido_at_utc: Mapped[str | None] = mapped_column(String(64))
+    aplicado_at_utc: Mapped[str | None] = mapped_column(String(64))
+    creado_at_utc: Mapped[str] = mapped_column(
+        String(64), nullable=False, server_default=""
+    )
+    actualizado_at_utc: Mapped[str] = mapped_column(
+        String(64), nullable=False, server_default=""
+    )
+
+
+class FestivoTrabajadorOrm(Base):
+    """Los festivos de Sesame de un trabajador en un ano (F-032, R1).
+
+    Una fila por ``(dni_norm, ano)`` (indice UNICO): solo de personas que
+    Sesame conoce. Un 404 de Sesame no guarda nada (DA19 = B: sin fila,
+    cada servicio usa su respaldo de siempre), asi que no hay fila ``*`` ni
+    columna ``origen``. ``festivos_json`` es ``{fecha ISO: nombre o null}``
+    con solo dias de ``ano``; ``n_festivos``, su tamano.
+
+    El DNI es un DATO PERSONAL: nunca va a un log. Solo sv3 escribe (upsert
+    al ingerir un parte); sv3 y sv4 leen. TODA columna ``NOT NULL`` lleva
+    ``server_default``.
+    """
+    __tablename__ = "festivos_trabajador"
+    __table_args__ = (
+        Index("ux_festivos_trabajador_dni_ano", "dni_norm", "ano",
+              unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dni_norm: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default=""
+    )
+    ano: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    festivos_json: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default="{}"
+    )
+    n_festivos: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
+    leido_en_utc: Mapped[str] = mapped_column(
+        String(40), nullable=False, server_default="1970-01-01T00:00:00Z"
+    )
 
 
 #: DDL de PostgreSQL que el ORM no sabe expresar de forma portable y que

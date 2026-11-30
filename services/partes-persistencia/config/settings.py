@@ -4,8 +4,10 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.parse import quote_plus
 
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from application.services.obras_agrupadas import Ajustes, ajustes_de
 
 _ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
@@ -67,8 +69,14 @@ class Settings(BaseSettings):
         None, alias="SIGRID_API_FUNCTION_KEY"
     )
     sigrid_api_database: str | None = Field(None, alias="SIGRID_API_DATABASE")
-    sigrid_api_timeout_s: float = Field(30.0, alias="SIGRID_API_TIMEOUT_S")
-    sigrid_api_max_rows: int = Field(10000, alias="SIGRID_API_MAX_ROWS")
+    # F-038 (R14, DA4): (0, 200]; el balanceador de sigrid-api corta a 230 s.
+    sigrid_api_timeout_s: float = Field(30.0, alias="SIGRID_API_TIMEOUT_S",
+                                        gt=0, le=200)
+    # F-038 (R2, R3; DA1 = B, DA2 = A): opcional, 1..500.000 (tope de la
+    # instancia); el defecto es el MAX_ROWS_DEFECTO del cliente. Las
+    # lecturas paginadas no lo usan (piden PAGINA_FILAS + 1).
+    sigrid_api_max_rows: int = Field(500_000, alias="SIGRID_API_MAX_ROWS",
+                                     ge=1, le=500_000)
 
     # F-023 (DA5): SIGRID_EMPRESA ya no existe aqui. Los maestros son de
     # TODAS las empresas y la empresa de cada parte sale del membrete, la
@@ -149,23 +157,41 @@ class Settings(BaseSettings):
 
     # Calendario laboral (fin de semana + festivos). En fin de semana o
     # festivo no hay horas ordinarias: el reparto las manda todas a extra.
-    # Con SESAME_API_* configurado manda Sesame y este JSON queda de
-    # RESPALDO; sin ellas, es la unica fuente (F-003).
+    # Con SESAME_BASE_URL/SESAME_TOKEN configurados manda Sesame y este
+    # JSON queda de RESPALDO; sin ellas, es la unica fuente (F-003).
     calendario_laboral_path: str = Field(
         "config/calendario_laboral.json", alias="CALENDARIO_LABORAL_PATH"
     )
 
     # ------------------------------------------------------------ #
-    # sesame-api (F-003) — festivos REALES por trabajador. Pasarela de
-    # solo lectura sobre Sesame HR, con clave propia en 'x-api-key'.
+    # Sesame HR (F-003, F-077) — festivos REALES por trabajador, leidos
+    # de la API oficial de Sesame HR con un token Bearer (solo GET). sv3
+    # es el UNICO servicio que llama a Sesame; ya no hay pasarela.
     #
-    # OPCIONAL: sin las dos variables el calendario es el JSON de
-    # siempre y no se hace ni una llamada (R10).
+    # OPCIONAL: sin SESAME_BASE_URL y SESAME_TOKEN el calendario es el
+    # JSON de siempre y no se hace ni una llamada (R10 de F-003). Una URL
+    # que no empiece por https:// no arranca (DA14).
+    #
+    # F-032: con ellas, la ingesta guarda los festivos de cada trabajador
+    # en `festivos_trabajador` y el computo de extras lee esa tabla. Una
+    # respuesta con menos de SESAME_FESTIVOS_MINIMOS festivos del ano no
+    # se guarda y cuenta como fallo (0 no controla; negativo o no entero
+    # no arranca, R6).
     # ------------------------------------------------------------ #
-    sesame_api_base_url: str | None = Field(None, alias="SESAME_API_BASE_URL")
-    sesame_api_key: str | None = Field(None, alias="SESAME_API_KEY")
-    sesame_api_timeout_s: float = Field(10.0, alias="SESAME_API_TIMEOUT_S")
-    sesame_cache_ttl_s: int = Field(21600, alias="SESAME_CACHE_TTL_S")
+    sesame_base_url: str | None = Field(None, alias="SESAME_BASE_URL")
+    sesame_token: str | None = Field(None, alias="SESAME_TOKEN")
+    sesame_timeout_s: float = Field(10.0, alias="SESAME_TIMEOUT_S", gt=0)
+    sesame_festivos_minimos: int = Field(
+        1, alias="SESAME_FESTIVOS_MINIMOS", ge=0)
+
+    @field_validator("sesame_base_url")
+    @classmethod
+    def _sesame_solo_https(cls, valor: str | None) -> str | None:
+        """F-077 (R16, DA14): con valor, solo `https://` (sin espacios)."""
+        texto = (valor or "").strip()
+        if texto and not texto.startswith("https://"):
+            raise ValueError("SESAME_BASE_URL debe empezar por https://")
+        return texto or None
 
     # ------------------------------------------------------------ #
     # SharePoint (Microsoft Graph). Archiva el PDF del parte. Best-effort:
@@ -236,14 +262,14 @@ class Settings(BaseSettings):
 
     @property
     def sesame_enabled(self) -> bool:
-        """Hay pasarela de Sesame cableada (mismo patron que Sigrid).
+        """Hay Sesame HR cableado: URL y token no en blanco (R16).
 
         Mientras sea False, F-003 esta APAGADA en sv3: los festivos
         salen del JSON local, exactamente como antes.
         """
         return bool(
-            (self.sesame_api_base_url or "").strip()
-            and (self.sesame_api_key or "").strip()
+            (self.sesame_base_url or "").strip()
+            and (self.sesame_token or "").strip()
         )
 
     @property
@@ -261,3 +287,31 @@ class Settings(BaseSettings):
                 and (self.sharepoint_site_path or "").strip()
             )
         return False
+
+    # ------------------------------------------------------------ #
+    # F-072 · obras agrupadas (postventa y VAR como entradas). SIN
+    # valores en el codigo (DA11): vacio = apagado. Con VAR_OBRA_COD,
+    # VAR_PARTIDA_DESDE es un entero >= 0 o no arranca (R2). sv3 casa la entrada (R14-R18).
+    # ------------------------------------------------------------ #
+    postventa_obra_cod: str | None = Field(None, alias="POSTVENTA_OBRA_COD")
+    postventa_alias: str | None = Field(None, alias="POSTVENTA_ALIAS")
+    var_obra_cod: str | None = Field(None, alias="VAR_OBRA_COD")
+    var_alias: str | None = Field(None, alias="VAR_ALIAS")
+    var_partida_desde: str | None = Field(None, alias="VAR_PARTIDA_DESDE")
+
+    @property
+    def obras_agrupadas(self) -> Ajustes:
+        """Ajustes validados de las obras agrupadas (gemelo F-072)."""
+        return ajustes_de(
+            postventa_cod=self.postventa_obra_cod,
+            var_cod=self.var_obra_cod,
+            var_desde=self.var_partida_desde,
+            postventa_alias=self.postventa_alias,
+            var_alias=self.var_alias,
+        )
+
+    @model_validator(mode="after")
+    def _validar_obras_agrupadas(self) -> Settings:
+        """R2: el error nombra VAR_PARTIDA_DESDE y el servicio no arranca."""
+        self.obras_agrupadas
+        return self

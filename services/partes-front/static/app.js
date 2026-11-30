@@ -82,6 +82,376 @@ function avisarCambioLineas() {
   document.dispatchEvent(new CustomEvent("lineas:cambio"));
 }
 
+/* F-064: los filtros de cada pantalla se guardan por usuario en
+   `localStorage` (`partes.filtros.v1:<clave>`, la clave la pinta el
+   servidor en `<body data-filtros-usuario>`) y se reponen al volver
+   durante 8 h sin actividad. La seleccion de lineas NO se guarda nunca
+   (R21). Las funciones a dos espacios son puras (las ejecuta en node
+   `tests/test_f064_filtros_js.py`). */
+var FiltrosSesion = (function () {
+  "use strict";
+
+  var PREFIJO = "partes.filtros.v1:";
+  var VERSION = 1;
+  var SESION_MS = 8 * 3600 * 1000;    // la cookie de Easy Auth (DA2, M0)
+  var FUTURO_MS = 60000;              // reloj algo adelantado: se tolera
+  var MAX_PANTALLAS = 50;
+  var LISTAS_SERVIDOR = {
+    "/partes": ["search", "pendientes"],
+    "/obras": ["search"],
+    "/trabajadores": ["search"],
+  };
+
+  function _tiene(obj, k) {
+    return !!obj && Object.prototype.hasOwnProperty.call(obj, k);
+  }
+
+  function _esObjeto(x) {
+    return !!x && typeof x === "object" && !Array.isArray(x);
+  }
+
+  // R4, R5, R9: la clave de almacen de un usuario; "" = no se guarda.
+  function claveAlmacen(usuario) {
+    return usuario ? PREFIJO + usuario : "";
+  }
+
+  // La pantalla: la ruta sin barras finales (DA3).
+  function rutaNormal(pathname) {
+    return String(pathname || "").replace(/\/+$/, "") || "/";
+  }
+
+  // R6: el estado leido, o null si es invalido, de otra version, caducado
+  // (8 h o mas sin actividad) o con `t` en el futuro.
+  function estadoVigente(crudo, ahoraMs) {
+    var est;
+    try { est = JSON.parse(crudo); } catch (e) { return null; }
+    if (!_esObjeto(est) || est.v !== VERSION) return null;
+    if (typeof est.t !== "number" || !_esObjeto(est.pantallas)) return null;
+    if (ahoraMs - est.t >= SESION_MS || est.t > ahoraMs + FUTURO_MS) return null;
+    // Una entrada de pantalla mal formada (null, no objeto o sin `t`
+    // numérico) se descarta: el código nunca la escribe y, si llega,
+    // no puede tumbar el init de la página.
+    var pantallas = {};
+    Object.keys(est.pantallas).forEach(function (r) {
+      var p = est.pantallas[r];
+      if (_esObjeto(p) && typeof p.t === "number") pantallas[r] = p;
+    });
+    est.pantallas = pantallas;
+    return est;
+  }
+
+  // R14: sin columnas, ni dias, ni casilla desmarcada, ni busqueda.
+  function fotoVacia(foto) {
+    if (!foto) return true;
+    var cols = foto.cols || {};
+    var conCols = Object.keys(cols).some(function (t) {
+      return Object.keys(cols[t] || {}).length > 0;
+    });
+    var conDias = !!(foto.dias && foto.dias.claves && foto.dias.claves.length);
+    return !conCols && !conDias && foto.sinExtra !== false && !foto.query;
+  }
+
+  // R17: el aviso solo se enciende si se repuso alguna columna o algun dia.
+  function filtrosRepuestos(foto) {
+    return !fotoVacia({ cols: (foto && foto.cols) || {},
+                        dias: (foto && foto.dias) || null });
+  }
+
+  // R7, R10, R14: estado NUEVO con la foto de `ruta` (o sin ella si esta
+  // vacia), `t` renovado y como mucho las 50 pantallas mas recientes.
+  function conPantalla(estado, ruta, foto, ahoraMs) {
+    var previas = (estado && _esObjeto(estado.pantallas)) ? estado.pantallas : {};
+    var pantallas = {};
+    Object.keys(previas).forEach(function (r) {
+      if (r !== ruta) pantallas[r] = previas[r];
+    });
+    if (!fotoVacia(foto)) {
+      var nueva = JSON.parse(JSON.stringify(foto));
+      nueva.t = ahoraMs;
+      pantallas[ruta] = nueva;
+    }
+    var orden = Object.keys(pantallas).sort(function (a, b) {
+      return (pantallas[b].t || 0) - (pantallas[a].t || 0);
+    });
+    orden.slice(MAX_PANTALLAS).forEach(function (r) { delete pantallas[r]; });
+    return { v: VERSION, t: ahoraMs, pantallas: pantallas };
+  }
+
+  // R19: la busqueda de una lista del servidor, normalizada (permitidos en
+  // orden fijo y sin vacios; "" si no queda ninguno). null si la ruta no
+  // es una de las tres listas o la consulta trae otro parametro.
+  function consultaDeLista(ruta, search) {
+    if (!_tiene(LISTAS_SERVIDOR, ruta)) return null;
+    var permitidos = LISTAS_SERVIDOR[ruta];
+    var params = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+    var ajeno = false;
+    params.forEach(function (_v, k) {
+      if (permitidos.indexOf(k) < 0) ajeno = true;
+    });
+    if (ajeno) return null;
+    return permitidos.filter(function (k) { return !!params.get(k); })
+      .map(function (k) {
+        return encodeURIComponent(k) + "=" + encodeURIComponent(params.get(k));
+      }).join("&");
+  }
+
+  // R19: a donde volver al llegar a una lista SIN consulta con una
+  // busqueda guardada no vacia; null si no toca.
+  function destinoRestaurar(ruta, search, pantalla) {
+    if (!_tiene(LISTAS_SERVIDOR, ruta) || search !== "") return null;
+    if (!pantalla || !pantalla.query) return null;
+    return ruta + "?" + pantalla.query;
+  }
+
+  // R12, R16: los dias guardados que existen en la pagina, en su orden,
+  // y solo si son del mismo periodo.
+  function diasRestaurables(guardados, periodo, disponibles) {
+    if (!guardados || guardados.periodo !== periodo) return [];
+    var claves = Array.isArray(guardados.claves) ? guardados.claves : [];
+    return (disponibles || []).filter(function (k) {
+      return claves.indexOf(k) >= 0;
+    });
+  }
+
+  // ---- Con DOM. Todo acceso a localStorage va en try/catch (R5). ---- //
+  var AVISO_ID = "filtros-sesion-aviso";
+  var DIAS_NULOS = {
+    claves: function () { return []; },
+    disponibles: function () { return []; },
+    seleccionar: function () {},
+    limpiar: function () {},
+  };
+  var dias = DIAS_NULOS;
+  var restaurando = false;            // sin escrituras mientras se repone
+
+  function usuario() {
+    try { return (document.body && document.body.dataset.filtrosUsuario) || ""; }
+    catch (e) { return ""; }
+  }
+  function almacen() {
+    try { return window.localStorage || null; } catch (e) { return null; }
+  }
+  function ruta() { return rutaNormal(window.location.pathname); }
+
+  // R6, R9: el estado vigente de ESTE usuario; si no lo es, se borra.
+  function leer() {
+    var clave = claveAlmacen(usuario()), ls = almacen();
+    if (!clave || !ls) return null;
+    try {
+      var crudo = ls.getItem(clave);
+      if (crudo === null) return null;
+      var est = estadoVigente(crudo, Date.now());
+      if (!est) ls.removeItem(clave);
+      return est;
+    } catch (e) { return null; }
+  }
+  function escribir(estado) {
+    var clave = claveAlmacen(usuario()), ls = almacen();
+    if (!clave || !ls) return;
+    try {
+      if (!Object.keys(estado.pantallas).length) ls.removeItem(clave);
+      else ls.setItem(clave, JSON.stringify(estado));
+    } catch (e) { /* almacen lleno o bloqueado: se sigue sin guardar */ }
+  }
+  // R8: borra las claves caducadas o rotas de CUALQUIER usuario.
+  function barrerCaducados(ahora) {
+    var ls = almacen();
+    if (!ls) return;
+    try {
+      var claves = [];
+      for (var i = 0; i < ls.length; i++) claves.push(ls.key(i));
+      claves.forEach(function (k) {
+        if (k && k.indexOf(PREFIJO) === 0 &&
+            !estadoVigente(ls.getItem(k), ahora)) ls.removeItem(k);
+      });
+    } catch (e) { /* sin almacen: nada que barrer */ }
+  }
+
+  // R11: tabla por id (o «matriz»/«tabla») y columna por su cabecera.
+  function claveTabla(table) {
+    if (table.id) return table.id;
+    return table.classList.contains("matrix") ? "matriz" : "tabla";
+  }
+  function claveColumna(table, input) {
+    var th = input.closest("th");
+    var thead = table.querySelector("thead");
+    var fila = thead ? thead.querySelector("tr") : null;
+    var cab = (th && fila) ? fila.children[th.cellIndex] : null;
+    if (!cab) return "";
+    return (cab.getAttribute("data-col-key") || cab.textContent || "").trim();
+  }
+  function tablasConFiltro() {
+    return Array.prototype.filter.call(document.querySelectorAll("table"),
+      function (t) { return !!t.querySelector("thead tr.filter-row"); });
+  }
+  function filtrosDe(table) {
+    return Array.prototype.slice.call(table.querySelector("thead tr.filter-row")
+      .querySelectorAll(".col-filter"));
+  }
+  // R12: valor de #period + "|" + modo del formulario; "" sin formulario.
+  function periodo() {
+    var form = document.querySelector("form.cal-period");
+    if (!form) return "";
+    var p = document.getElementById("period");
+    var m = form.querySelector('input[name="modo"]');
+    return (p ? p.value : "") + "|" + (m ? m.value : "");
+  }
+  function casillaSinExtra() { return document.getElementById("hide-sin-extra"); }
+
+  // La foto de la pantalla. Conserva de `previa` lo que esta pagina no
+  // puede ver: la busqueda si la consulta trae otro parametro (R19) y los
+  // dias de OTRO periodo si ahora no hay ninguno marcado (R12).
+  function foto(previa) {
+    var f = { cols: {} };
+    tablasConFiltro().forEach(function (table) {
+      filtrosDe(table).forEach(function (inp) {
+        var col = claveColumna(table, inp);
+        if (!col || !String(inp.value || "").trim()) return;
+        var t = claveTabla(table);
+        (f.cols[t] = f.cols[t] || {})[col] = inp.value;
+      });
+    });
+    var per = periodo(), claves = dias.claves();
+    if (claves.length) f.dias = { periodo: per, claves: claves };
+    else if (previa && previa.dias && previa.dias.periodo !== per) f.dias = previa.dias;
+    var casilla = casillaSinExtra();
+    if (casilla && !casilla.checked) f.sinExtra = false;
+    var q = consultaDeLista(ruta(), window.location.search);
+    if (q === null) q = (previa && previa.query) || "";
+    if (q) f.query = q;
+    return f;
+  }
+
+  // R7, R10: guarda la foto de la pantalla (y renueva `t`).
+  function guardar() {
+    if (restaurando || !usuario() || !almacen()) return;
+    var estado = leer(), r = ruta();
+    var previa = estado ? estado.pantallas[r] : null;
+    escribir(conPantalla(estado, r, foto(previa), Date.now()));
+  }
+
+  // R19: lista sin consulta con busqueda guardada => vuelve a ella.
+  function redirigir() {
+    try {
+      if (!usuario()) return false;
+      var estado = leer(), r = ruta();
+      var destino = destinoRestaurar(r, window.location.search,
+                                     estado ? estado.pantallas[r] : null);
+      if (!destino) return false;
+      window.location.replace(destino);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function quitarAviso() {
+    var a = document.getElementById(AVISO_ID);
+    if (a) a.remove();
+  }
+  // R17: el aviso con «Quitar filtros», al principio del contenido.
+  function pintarAviso() {
+    quitarAviso();
+    var aviso = document.createElement("div");
+    aviso.id = AVISO_ID;
+    aviso.className = "alert info";
+    aviso.setAttribute("role", "status");
+    var texto = document.createElement("span");
+    texto.textContent = "Filtros recuperados de tu sesión. ";
+    var boton = document.createElement("button");
+    boton.setAttribute("type", "button");
+    boton.className = "btn secondary small";
+    boton.textContent = "Quitar filtros";
+    boton.addEventListener("click", quitarTodo);
+    aviso.appendChild(texto);
+    aviso.appendChild(boton);
+    var shell = document.querySelector("main.page-shell");
+    var cont = (shell && shell.querySelector(".container")) || document.body;
+    cont.insertBefore(aviso, cont.firstChild);
+  }
+
+  // R17: vacia columnas y dias, vuelve a marcar la casilla y borra la
+  // entrada de la pantalla.
+  function quitarTodo() {
+    restaurando = true;
+    try {
+      tablasConFiltro().forEach(function (table) {
+        var limpiar = table.querySelector("thead tr.filter-row .filter-clear");
+        if (limpiar) { limpiar.click(); return; }
+        filtrosDe(table).forEach(function (inp) {
+          if (inp.value === "") return;
+          inp.value = "";
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      });
+      dias.limpiar();
+      var casilla = casillaSinExtra();
+      if (casilla && !casilla.checked) {
+        casilla.checked = true;
+        casilla.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    } finally { restaurando = false; }
+    var estado = leer();
+    if (estado) escribir(conPantalla(estado, ruta(), null, Date.now()));
+    quitarAviso();
+  }
+
+  // R15-R18: repone la foto guardada de esta pantalla (columnas, dias del
+  // mismo periodo y casilla), hace UNA escritura y engancha el guardado.
+  function restaurar(manejador) {
+    dias = manejador || DIAS_NULOS;
+    barrerCaducados(Date.now());
+    if (!usuario() || !almacen()) return;           // R5
+    var estado = leer();
+    var previa = estado ? estado.pantallas[ruta()] : null;
+    var repuesto = { cols: {}, dias: null };
+    restaurando = true;
+    try {
+      if (previa) {
+        tablasConFiltro().forEach(function (table) {
+          var t = claveTabla(table);
+          var guardadas = (previa.cols || {})[t];
+          if (!guardadas) return;
+          filtrosDe(table).forEach(function (inp) {
+            var col = claveColumna(table, inp);
+            var valor = col ? guardadas[col] : undefined;
+            if (typeof valor !== "string" || !valor.trim()) return;  // R16
+            (repuesto.cols[t] = repuesto.cols[t] || {})[col] = valor;
+            if (inp.value === valor) return;
+            inp.value = valor;
+            inp.dispatchEvent(new Event("input", { bubbles: true }));  // R18
+          });
+        });
+        var lista = diasRestaurables(previa.dias, periodo(), dias.disponibles());
+        if (lista.length) {
+          dias.seleccionar(lista);
+          repuesto.dias = { periodo: periodo(), claves: lista };
+        }
+        var casilla = casillaSinExtra();
+        if (previa.sinExtra === false && casilla && casilla.checked) {
+          casilla.checked = false;
+          casilla.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+    } finally { restaurando = false; }
+    guardar();                                      // la UNICA escritura
+    if (filtrosRepuestos(repuesto)) pintarAviso();
+    document.addEventListener("lineas:cambio", guardar);
+    var casillaSE = casillaSinExtra();
+    if (casillaSE) casillaSE.addEventListener("change", guardar);
+  }
+
+  return {
+    redirigir: redirigir,
+    restaurar: restaurar,
+    puras: {
+      claveAlmacen: claveAlmacen, rutaNormal: rutaNormal,
+      estadoVigente: estadoVigente, fotoVacia: fotoVacia,
+      filtrosRepuestos: filtrosRepuestos, conPantalla: conPantalla,
+      consultaDeLista: consultaDeLista, destinoRestaurar: destinoRestaurar,
+      diasRestaurables: diasRestaurables,
+    },
+  };
+})();
+
 (function () {
   "use strict";
 
@@ -94,9 +464,11 @@ function avisarCambioLineas() {
   }
 
   function buildOptions(select, items, current) {
-    // Agrupa Normales / Extra para facilitar la eleccion.
-    var normales = items.filter(function (t) { return t.ext !== 1; });
-    var extra = items.filter(function (t) { return t.ext === 1; });
+    // Agrupa Normales / Extra para facilitar la eleccion. F-066: la clase
+    // la manda el servidor (`extra`, regla de clase_hora.py); aqui no hay
+    // regla propia.
+    var normales = items.filter(function (t) { return t.extra !== true; });
+    var extra = items.filter(function (t) { return t.extra === true; });
 
     function addGroup(label, list) {
       if (!list.length) return;
@@ -133,6 +505,25 @@ function avisarCambioLineas() {
 
   function onChange(ev) {
     var select = ev.target;
+    // F-085 (R13, D16): el aviso de las lineas de una seleccion que NO se
+    // guardaron (p. ej. el 409 de F-043: con la cola, las de un mismo parte
+    // van de una en una). Agrupa por el texto del servidor y nombra las
+    // lineas por su id, sin datos personales. Local: F-047 R23 vigila las
+    // funciones con nombre de `app.js`.
+    var avisoNoGuardadas = function (mal, total) {
+      var grupos = {}, orden = [];
+      mal.forEach(function (x) {
+        var m = (x.e && x.e.message) || "Error";
+        if (!grupos[m]) { grupos[m] = []; orden.push(m); }
+        grupos[m].push(x.id);
+      });
+      return mal.length + " de " + total + " línea(s) no se han guardado:\n" +
+        orden.map(function (m) {
+          var ids = grupos[m];
+          return "- " + m + " (" + (ids.length > 1 ? "líneas " : "línea ") +
+            ids.join(", ") + ")";
+        }).join("\n");
+    };
     var registroId = select.getAttribute("data-registro-id");
     var value = select.value;
     var row = select.closest("tr");
@@ -144,10 +535,36 @@ function avisarCambioLineas() {
                 PartidaSel.has(registroId) && PartidaSel.count() > 1);
     if (bulk) ids = PartidaSel.ids();
     select.disabled = true;
-    Promise.all(ids.map(function (id) { return patchHora(id, value); }))
-      .then(function (results) {
+    Promise.all(ids.map(function (id) {
+      // F-085 (D16): cada peticion se resuelve sola, para saber cuales
+      // fallaron sin perder las que se guardaron.
+      return patchHora(id, value).then(
+        function (r) { return { id: id, ok: true, r: r }; },
+        function (e) { return { id: id, ok: false, e: e }; });
+    }))
+      .then(function (todas) {
+        var mal = todas.filter(function (x) { return !x.ok; });
+        var results = todas.filter(function (x) { return x.ok; })
+          .map(function (x) { return x.r; });
+        if (mal.length && !bulk) throw mal[0].e;   // una sola: como hoy
+        if (mal.length) {
+          // D16: fallo parcial de una seleccion. El `alert` bloquea, asi
+          // que la recarga espera a que se lea (como F-004 R13).
+          alert(avisoNoGuardadas(mal, todas.length));
+          if (!results.length) {
+            flash(select, "error");
+            select.title = mal[0].e.message || "Error";
+            return;
+          }
+          // Alguna se guardo (y quiza cambio de clase): sigue como la
+          // seleccion sin fallos, que recarga para pintarla.
+        }
         flash(select, "saved");
         if (bulk) { window.location.reload(); return; }
+        // F-085 (R13): una línea que pasa a incidencia (o vuelve a horas)
+        // cambia la insignia Tipo, la matriz y la celda de horas.
+        var cambiada = results.some(function (r) { return r && r.clase_cambiada; });
+        if (cambiada) { window.location.reload(); return; }
         var data = results[0];
         if (current) {
           current.textContent = (data.hora_codigo || "") +
@@ -315,6 +732,7 @@ function avisarCambioLineas() {
   var VISTA_MAX_MS = 60000;
   var recalculoVigilados = {};        // document_id -> fecha (ISO)
   var recalculoSondeo = null;         // {ultimaValida: ms} mientras sondea
+  var recalculoMotivos = {};          // document_id -> motivo (F-047)
 
   // R25: que hacer con el estado de `GET /api/recalculo`.
   function accionPorEstado(estado) {
@@ -333,8 +751,26 @@ function avisarCambioLineas() {
     return (edad >= 0 && edad < VISTA_MAX_MS) ? guardada : null;
   }
 
-  function textoAvisoRecalculo(tipo, fecha) {
+  // F-047 (R19-R21): con `motivo` "nuevo", los textos del parte que sv3
+  // aun no ha repartido; si no, los de F-043 tal cual (R22).
+  function textoAvisoRecalculo(tipo, fecha, motivo) {
     var d = fmtFechaEs(fecha);
+    if (motivo === "nuevo") {
+      if (tipo === "espera") {
+        return "Procesando el parte nuevo del " + d + ": se están " +
+          "repartiendo sus horas normales y extra (suele tardar menos de " +
+          "1 min; con más partes en cola, unos minutos). Puedes seguir " +
+          "trabajando con el resto.";
+      }
+      if (tipo === "terminado") {
+        return "Parte nuevo del " + d + " procesado: horas repartidas.";
+      }
+      if (tipo === "vencido") {
+        return "No se ha podido confirmar el reparto de horas del parte " +
+          "nuevo del " + d + ". Pulsa Actualizar; si siguen sin repartir, " +
+          "avisa a quien mantiene el portal.";
+      }
+    }
     if (tipo === "espera") {
       return "Recalculando extras del parte del " + d + " (suele tardar " +
         "1–2 min). Puedes seguir trabajando con el resto.";
@@ -349,12 +785,13 @@ function avisarCambioLineas() {
     return estadoRecalculo("fallo")[0];
   }
 
-  // Filas del parte (vistas de obra y trabajador) y contenedores del
-  // detalle del parte (R37).
+  // Filas del parte (vistas de obra y trabajador, listado), contenedores
+  // del detalle del parte (R37) y su barra de acciones (F-047 R18).
   function contenedoresEspera(docId) {
     return Array.prototype.slice.call(document.querySelectorAll(
       'tr[data-document-id="' + docId + '"], ' +
-      '[data-parte-contenido][data-document-id="' + docId + '"]'));
+      '[data-parte-contenido][data-document-id="' + docId + '"], ' +
+      '[data-parte-acciones][data-document-id="' + docId + '"]'));
   }
 
   // La marca junto a la fecha (o al final de la primera celda); `texto`
@@ -379,7 +816,10 @@ function avisarCambioLineas() {
 
   // R18: deshabilita los controles del parte recordando cuales ya lo
   // estaban, para que `soltarEspera` los devuelva tal cual (R23).
-  function ponerEnEspera(docId) {
+  // F-047: `motivo` "nuevo" (parte que sv3 aun no reparte) cambia la marca
+  // y los textos; sin el (cambio de fecha de `wireFechaInput`), F-043.
+  function ponerEnEspera(docId, motivo) {
+    recalculoMotivos[docId] = motivo || "";
     contenedoresEspera(docId).forEach(function (cont) {
       cont.setAttribute("data-recalculando", "1");
       Array.prototype.forEach.call(
@@ -388,7 +828,8 @@ function avisarCambioLineas() {
           c.setAttribute("data-espera-previo", c.disabled ? "1" : "0");
           c.disabled = true;
         });
-      marcarEspera(cont, "recalculando…");
+      marcarEspera(cont, recalculoMotivos[docId] === "nuevo"
+        ? "procesando…" : "recalculando…");
     });
   }
 
@@ -428,7 +869,8 @@ function avisarCambioLineas() {
     tarjeta.setAttribute("data-document-id", docId);
     var texto = document.createElement("span");
     texto.className = "recalculo-texto";
-    texto.textContent = textoAvisoRecalculo(tipo, fecha);
+    texto.textContent = textoAvisoRecalculo(tipo, fecha,
+                                            recalculoMotivos[docId]);
     tarjeta.appendChild(texto);
     if (tipo === "terminado" || tipo === "vencido") {
       var actualizar = document.createElement("button");
@@ -494,8 +936,11 @@ function avisarCambioLineas() {
     if (accion === "terminado" || accion === "vencido") {
       // R20/R22: siguen deshabilitadas: sus datos estan viejos.
       contenedoresEspera(docId).forEach(function (cont) {
-        marcarEspera(cont, accion === "terminado"
-          ? "recalculado · pulsa Actualizar" : "sin confirmar · pulsa Actualizar");
+        marcarEspera(cont, accion !== "terminado"
+          ? "sin confirmar · pulsa Actualizar"
+          : (recalculoMotivos[docId] === "nuevo"
+            ? "procesado · pulsa Actualizar"
+            : "recalculado · pulsa Actualizar"));
       });
       avisoRecalculo(docId, accion, fecha);
       return;
@@ -553,7 +998,7 @@ function avisarCambioLineas() {
   // R18/R26: los partes que el servidor pinta en espera (R37) esperan al
   // cargar, con su aviso y un unico sondeo.
   function esperasDeLaPagina() {
-    var vistos = {};
+    var vistos = {}, motivos = {};
     Array.prototype.forEach.call(document.querySelectorAll(
       '[data-recalculando="1"][data-document-id]'), function (cont) {
         var docId = cont.getAttribute("data-document-id");
@@ -563,9 +1008,13 @@ function avisarCambioLineas() {
           fecha = inp ? inp.defaultValue : "";
         }
         if (!vistos[docId]) vistos[docId] = fecha || "";
+        // F-047 (R19): el motivo, del primer contenedor del documento.
+        if (!(docId in motivos)) {
+          motivos[docId] = cont.getAttribute("data-recalculo-motivo") || "";
+        }
       });
     Object.keys(vistos).forEach(function (docId) {
-      ponerEnEspera(docId);
+      ponerEnEspera(docId, motivos[docId]);
       avisoRecalculo(docId, "espera", vistos[docId]);
       vigilarRecalculo(docId, vistos[docId]);
     });
@@ -759,7 +1208,9 @@ function avisarCambioLineas() {
       return fetch("/api/partes/" + d + "/obra", {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ codigo: o.codigo, ide: o.ide, nombre: o.nombre }),
+        // F-072 (R35): una entrada de obra agrupada manda su partida.
+        body: JSON.stringify({ codigo: o.codigo, ide: o.ide, nombre: o.nombre,
+                               partida_ide: o.partida_ide != null ? o.partida_ide : null }),
       });
     }
     function pick(o) {
@@ -897,9 +1348,9 @@ function avisarCambioLineas() {
   // filtro por columnas (que usa display inline) gracias al !important.
   // ---------------------------------------------------------------- //
   function _setupDaySelection(cells, table, keyFromCell, keyFromRow, stopProp) {
-    if (!cells.length || !table) return;
+    if (!cells.length || !table) return null;
     var tbody = table.querySelector("tbody");
-    if (!tbody) return;
+    if (!tbody) return null;
     var selected = new Set();
     var badge = document.querySelector("[data-day-badge]");
     var countEl = badge ? badge.querySelector("[data-count]") : null;
@@ -942,17 +1393,53 @@ function avisarCambioLineas() {
       });
     });
     if (clearBtn) clearBtn.addEventListener("click", clearAll);
+
+    // F-064 (R12, R15-R17): el manejador con el que FiltrosSesion lee,
+    // repone y limpia la seleccion de dias. El clic y «Quitar filtro»
+    // siguen como estaban.
+    function disponibles() {
+      var vistas = [];
+      cells.forEach(function (c) {
+        var k = keyFromCell(c);
+        if (k && vistas.indexOf(k) < 0) vistas.push(k);
+      });
+      return vistas;
+    }
+    return {
+      claves: function () { return Array.from(selected); },
+      disponibles: disponibles,
+      seleccionar: function (lista) {
+        var hay = disponibles();
+        (lista || []).forEach(function (k) {
+          if (hay.indexOf(k) >= 0) selected.add(k);
+        });
+        cells.forEach(function (c) {
+          if (selected.has(keyFromCell(c))) c.classList.add("day-selected");
+        });
+        apply();
+      },
+      limpiar: clearAll,
+    };
   }
 
+  // F-064: devuelve el manejador de dias de la pagina (calendario o
+  // matriz; una pagina tiene uno o ninguno) o uno nulo que no hace nada.
   function wireDayFilters() {
+    var nulo = {
+      claves: function () { return []; },
+      disponibles: function () { return []; },
+      seleccionar: function () {},
+      limpiar: function () {},
+    };
+    var manejador = null;
     var table = document.getElementById("lines-table");
-    if (!table) return;
+    if (!table) return nulo;
     // Vista TRABAJADOR: calendario .cal-grid, casillas .cal-pick[data-fecha].
     var cal = document.querySelector(".cal-grid");
     if (cal) {
       var calCells = Array.prototype.slice.call(
         cal.querySelectorAll(".cal-pick[data-fecha]"));
-      _setupDaySelection(
+      manejador = _setupDaySelection(
         calCells, table,
         function (c) { return c.getAttribute("data-fecha") || ""; },
         function (r) { return r.getAttribute("data-fecha") || ""; },
@@ -963,7 +1450,7 @@ function avisarCambioLineas() {
     if (matrix) {
       var mxCells = Array.prototype.slice.call(
         matrix.querySelectorAll("td.mx-pick[data-fecha]"));
-      _setupDaySelection(
+      manejador = _setupDaySelection(
         mxCells, table,
         function (c) {
           return _norm(c.getAttribute("data-trabajador")) + "|" +
@@ -973,8 +1460,9 @@ function avisarCambioLineas() {
           return _norm(r.getAttribute("data-trabajador")) + "|" +
                  (r.getAttribute("data-fecha") || "");
         },
-        true);
+        true) || manejador;
     }
+    return manejador || nulo;
   }
 
   // ---------------------------------------------------------------- //
@@ -1035,6 +1523,22 @@ function avisarCambioLineas() {
   // ---------------------------------------------------------------- //
   // Conciliacion de trabajadores: casar (confirmar) + buscar manual.
   // ---------------------------------------------------------------- //
+  // F-068 (R14-R16, D6-a): que dice la tarjeta del recalculo de extras que
+  // pidio el casado. `[texto, clase]`, o null si no hay nada que decir
+  // (`recalculo` null o una respuesta de un sv4 anterior, sin la clave).
+  function textoRecalculoCasado(recalculo, partes) {
+    if (recalculo === "pedido")
+      return ["· recalculando extras de " + partes + " parte(s) (1–2 min)",
+              "recon-recalculo"];
+    if (recalculo === "sin_cola")
+      return ["(sin recálculo automático)", "recon-recalculo"];
+    if (recalculo === "fallo")
+      return ["Casado guardado, pero no se pudo pedir el recálculo de " +
+              "extras: se hará en la siguiente pasada. No apruebes esos " +
+              "partes hasta ver sus extras.", "recon-status error"];
+    return null;
+  }
+
   // F-035 (R11): se casa con un RECURSO activo (con o sin ficha de empleado).
   function _confirmarCasado(nombre, recursoIde, card, statusEl) {
     if (statusEl) { statusEl.textContent = "Casando…"; statusEl.className = "recon-status"; }
@@ -1057,12 +1561,19 @@ function avisarCambioLineas() {
           return;
         }
         if (card) {
+          // F-068: el fallo va aparte y se queda (estilo de error); el
+          // pedido y el «sin cola», a continuacion del recuento.
+          var rec = textoRecalculoCasado(res.d.recalculo, res.d.partes_recalculo);
+          var esFallo = rec && rec[1] !== "recon-recalculo";
           card.classList.add("recon-done");
           card.innerHTML = '<div class="recon-head"><div class="recon-id">' +
             '<span class="recon-name">' + _esc(nombre) + '</span>' +
             '<span class="recon-meta">✓ Casado con <strong>' + _esc(label) + '</strong> · ' +
-            res.d.updated + ' registro(s) actualizados</span></div>' +
-            '<span class="badge ok">Hecho</span></div>';
+            res.d.updated + ' registro(s) actualizados' +
+            (rec && !esFallo ? ' <span class="' + rec[1] + '">' + _esc(rec[0]) + '</span>' : '') +
+            '</span></div>' +
+            '<span class="badge ok">Hecho</span></div>' +
+            (esFallo ? '<div class="' + rec[1] + '">' + _esc(rec[0]) + '</div>' : '');
         }
       }).catch(function (e) {
         if (statusEl) { statusEl.textContent = "✗ " + (e.message || "Error"); statusEl.className = "recon-status error"; }
@@ -1193,6 +1704,10 @@ function avisarCambioLineas() {
           return;
         }
         flashEl(input, "saved");
+        // F-068 (R18): la recarga ya pinta el parte en espera; si no se
+        // pudo pedir el recalculo, se avisa ANTES de recargar.
+        if (res.d.recalculo === "fallo")
+          alert(textoRecalculoCasado("fallo", res.d.partes_recalculo)[0]);
         // El agrupado por trabajador cambia: recargamos para reflejarlo.
         window.location.reload();
       }).catch(function () {
@@ -1350,6 +1865,78 @@ function avisarCambioLineas() {
     if (frame) { frame.src = "about:blank"; }
   }
 
+  // ---------------------------------------------------------------- //
+  // F-084 (R25): contador de «Problemas» en la navegacion. Un fallo de
+  // la peticion se traga: no se pinta nada y la pagina sigue.
+  // ---------------------------------------------------------------- //
+  function wireProblemasBadge() {
+    var badge = document.getElementById("problemas-badge");
+    if (!badge) return;
+    fetch("/api/problemas/resumen", { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var total = (data && data.ok && data.total) || 0;
+        if (total > 0) {
+          badge.textContent = String(total);
+          badge.title = total + " parte(s) con problemas";
+          badge.hidden = false;
+        }
+      })
+      .catch(function () { badge.hidden = true; });
+  }
+
+  // F-084 (R17-R22): «Recuperar» un parte sustituido desde /problemas.
+  // Pide la fecha (la actual por defecto; vacia = sin cambio), confirma y
+  // hace el POST; un 409 de choque lista los otros partes.
+  function _isoADma(iso) {
+    return iso && iso.length >= 10
+      ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
+  }
+
+  function wireRecuperar() {
+    document.body.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-recuperar]");
+      if (!btn) return;
+      e.preventDefault();
+      var docId = btn.getAttribute("data-recuperar");
+      var actual = _isoADma(btn.getAttribute("data-fecha") || "");
+      var fecha = window.prompt(
+        "Fecha del parte (dd/mm/aaaa). Déjala como está si es correcta:", actual);
+      if (fecha === null) return;
+      fecha = fecha.trim();
+      if (!window.confirm("¿Recuperar este parte" +
+          (fecha && fecha !== actual ? " con fecha " + fecha : "") + "?")) return;
+      var cuerpo = (fecha && fecha !== actual) ? { fecha: fecha } : {};
+      btn.disabled = true;
+      fetch("/api/partes/" + encodeURIComponent(docId) + "/recuperar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(cuerpo),
+      }).then(function (r) {
+        return r.json().then(function (d) { return { ok: r.ok, d: d || {} }; });
+      }).then(function (res) {
+        if (!res.ok || !res.d.ok) {
+          var texto = res.d.error || res.d.detail || "No se pudo recuperar.";
+          (res.d.partes || []).forEach(function (p) {
+            texto += "\n· " + _isoADma(p.fecha || "") + " · " + (p.obra || "") +
+              " → /partes/" + p.id;
+          });
+          window.alert(texto);
+          btn.disabled = false;
+          return;
+        }
+        var msg = "Parte recuperado";
+        if (res.d.recalculo === "fallo") {
+          msg += ". Ojo: no se pudo pedir el recálculo de extras; vuelve a guardar la fecha.";
+        }
+        window.location.href = "/problemas?message=" + encodeURIComponent(msg);
+      }).catch(function () {
+        window.alert("No se pudo recuperar el parte.");
+        btn.disabled = false;
+      });
+    });
+  }
+
   function wirePdfModal() {
     var modal = document.getElementById("pdf-modal");
     if (!modal) return;
@@ -1376,7 +1963,7 @@ function avisarCambioLineas() {
     return ({
       empleado: "Trabajador", registro_edit: "Horas",
       registro_hora: "Codigo hora", parte_fecha: "Fecha",
-      parte_obra: "Obra",
+      parte_obra: "Obra", parte_recuperar: "Recuperar parte",
     })[a] || "Cambio";
   }
 
@@ -1457,6 +2044,33 @@ function avisarCambioLineas() {
     });
   }
 
+  // F-061 (R12): tras borrar líneas, ¿se retiró algún parte por quedarse
+  // sin líneas vivas? Si estamos en su detalle, recargar daría 404: se va
+  // a /partes. `respuestas` son los JSON de cada borrado (en bloque, N).
+  function destinoTrasBorrar(respuestas, ruta) {
+    var aviso = "El parte se ha quedado sin líneas y se ha retirado; " +
+      "sus líneas siguen en la papelera.";
+    var retirados = (respuestas || []).filter(function (d) {
+      return d && d.parte_retirado;
+    });
+    if (!retirados.length) return { aviso: null, destino: null };
+    var aqui = String(ruta || "").replace(/\/+$/, "");
+    var enSuDetalle = retirados.some(function (d) {
+      return aqui === "/partes/" + d.document_id;
+    });
+    return { aviso: aviso, destino: enSuDetalle ? "/partes" : null };
+  }
+
+  // Avisa y, si toca, navega a /partes. Devuelve false si quien llama
+  // debe recargar como siempre.
+  function _irTrasBorrar(respuestas) {
+    var r = destinoTrasBorrar(respuestas, window.location.pathname);
+    if (r.aviso) alert(r.aviso);
+    if (!r.destino) return false;
+    window.location.href = r.destino;
+    return true;
+  }
+
   function wireBorrado() {
     // Borrar LINEA (✕ en filas) -> soft delete -> papelera.
     _bindClick(".line-del", function (btn) {
@@ -1466,7 +2080,7 @@ function avisarCambioLineas() {
       if (!confirm("¿Mover esta línea a la papelera?")) return;
       btn.disabled = true;
       _postJSON("/api/registro/" + id + "/delete").then(function (d) {
-        if (d && d.ok) { window.location.reload(); }
+        if (d && d.ok) { if (!_irTrasBorrar([d])) window.location.reload(); }
         else {
           btn.disabled = false;
           // F-004 R16: si el 409 es de congelacion, trae el motivo.
@@ -1514,7 +2128,11 @@ function avisarCambioLineas() {
     _bindClick("[data-restore-doc]", function (btn) {
       btn.disabled = true;
       _postJSON("/api/documento/" + btn.getAttribute("data-restore-doc") + "/restore")
-        .then(function (d) { if (d && d.ok) window.location.reload(); else btn.disabled = false; });
+        .then(function (d) {
+          if (d && d.ok) { window.location.reload(); return; }
+          btn.disabled = false;
+          if (d && d.error) alert(d.error);   // F-061 R7
+        });
     });
     _bindClick("[data-hard-doc]", function (btn) {
       var label = btn.getAttribute("data-label") || "este parte";
@@ -1530,7 +2148,11 @@ function avisarCambioLineas() {
     _bindClick("[data-restore-line]", function (btn) {
       btn.disabled = true;
       _postJSON("/api/registro/" + btn.getAttribute("data-restore-line") + "/restore")
-        .then(function (d) { if (d && d.ok) window.location.reload(); else btn.disabled = false; });
+        .then(function (d) {
+          if (d && d.ok) { window.location.reload(); return; }
+          btn.disabled = false;
+          if (d && d.error) alert(d.error);   // F-061 R7
+        });
     });
     _bindClick("[data-hard-line]", function (btn) {
       var label = btn.getAttribute("data-label") || "esta línea";
@@ -1937,9 +2559,12 @@ function avisarCambioLineas() {
       updateBtn();
     }
     if (selEmpresa) selEmpresa.addEventListener("change", trabajadorDeOtraEmpresa);
+    // F-072 (R35): la partida de la entrada elegida (null = obra normal).
+    var obraEntradaPartida = null;
     _comboSimple("obra-combo", "obra-input", "obra-panel", "/api/sigrid/obras",
       obraLabel,
       function (o) {
+        obraEntradaPartida = o.partida_ide != null ? o.partida_ide : null;
         document.getElementById("obra-ide").value = o.ide != null ? o.ide : "";
         document.getElementById("obra-codigo").value = o.codigo || "";
         document.getElementById("obra-nombre").value = o.nombre || "";
@@ -2006,7 +2631,8 @@ function avisarCambioLineas() {
         horas_extra: incSel ? 0
           : (document.getElementById("horas-extra").value || 0),
         incidencia_codigo: incSel || null,
-        partida_ide: document.getElementById("partida-ide").value || null,
+        partida_ide: obraEntradaPartida != null ? obraEntradaPartida
+          : (document.getElementById("partida-ide").value || null),
         partida_cod: document.getElementById("partida-cod").value || null,
         partida_res: document.getElementById("partida-res").value || null,
         partida_capitulo: document.getElementById("partida-capitulo").value || null
@@ -2143,10 +2769,13 @@ function avisarCambioLineas() {
     }
 
     // Combos del modal (una sola vez).
+    // F-072 (R35): la partida de la entrada elegida (null = obra normal).
+    var addlineEntradaPartida = null;
     _comboSimple("addline-obra-combo", "addline-obra-input", "addline-obra-panel",
       "/api/sigrid/obras",
       obraLabel,
       function (o) {
+        addlineEntradaPartida = o.partida_ide != null ? o.partida_ide : null;
         g("addline-obra-ide").value = o.ide != null ? o.ide : "";
         g("addline-obra-codigo").value = o.codigo || "";
         g("addline-obra-nombre").value = o.nombre || "";
@@ -2201,7 +2830,8 @@ function avisarCambioLineas() {
         dias: [fecha],
         horas_ordinaria: g("addline-ord").value || 0,
         horas_extra: g("addline-extra").value || 0,
-        partida_ide: g("addline-partida-ide").value || null,
+        partida_ide: addlineEntradaPartida != null ? addlineEntradaPartida
+          : (g("addline-partida-ide").value || null),
         partida_cod: g("addline-partida-cod").value || null,
         partida_res: g("addline-partida-res").value || null,
         partida_capitulo: g("addline-partida-capitulo").value || null
@@ -2516,10 +3146,22 @@ function avisarCambioLineas() {
         bar.appendChild(b);
       });
       panel.appendChild(bar);
+      // F-082: fila fija «Sin partida», SIEMPRE visible (con filtro, con
+      // chips y en una obra sin presupuesto). Manda la partida vacia: el
+      // PATCH deja los cuatro campos a null y el metodo en `manual`.
+      var sin = document.createElement("div");
+      sin.className = "combo-option combo-sin-partida";
+      sin.textContent = "— Sin partida —";
+      sin.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        onPick({ ide: null, cod: null, res: null, capitulo: null });
+      });
+      panel.appendChild(sin);
       if (!list.length) {
         var v = document.createElement("div");
         v.className = "combo-empty";
-        v.textContent = "Sin partidas con ese filtro";
+        v.textContent = items.length ? "Sin partidas con ese filtro"
+                                     : "Esta obra no tiene partidas";
         panel.appendChild(v);
         panel.hidden = false; positionPanel(input, panel); return;
       }
@@ -2753,8 +3395,10 @@ function avisarCambioLineas() {
       var ids = PartidaSel.ids(); if (!ids.length) return;
       if (!confirm("\u00bfMover " + ids.length + " l\u00ednea(s) a la papelera?")) return;
       Promise.all(ids.map(function (id) {
-        return fetch("/api/registro/" + id + "/delete", { method: "POST" });
-      })).then(function () { window.location.reload(); })
+        return _postJSON("/api/registro/" + id + "/delete");
+      })).then(function (respuestas) {   // F-061 R12
+        if (!_irTrasBorrar(respuestas)) window.location.reload();
+      })
         .catch(function () { alert("Error al borrar en bloque."); });
     }
     function closePicker() {
@@ -2795,6 +3439,7 @@ function avisarCambioLineas() {
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    if (FiltrosSesion.redirigir()) return;      // F-064 (R19): lista con busqueda guardada
     // Toggle del visor de PDF.
     var pdfBtn = document.getElementById("pdfToggle");
     var pdfWrap = document.getElementById("pdfWrap");
@@ -2827,11 +3472,13 @@ function avisarCambioLineas() {
     _cablear(".combo-obra", wireObraCombo);
     document.querySelectorAll("table.filterable:not(.matrix)").forEach(wireColumnTools);
     document.querySelectorAll("table").forEach(wireColumnFilters);
-    wireDayFilters();
+    var dias = wireDayFilters();
     document.querySelectorAll("table.filterable:not(.matrix)").forEach(wireSortable);
     _cablear(".combo-emp", wireEmpleadoCombo);
     wireNameEditToggles();
     wirePdfModal();
+    wireProblemasBadge();
+    wireRecuperar();
     wireUndo();
     wireConciliacion();
     wireBorrado();
@@ -2839,7 +3486,9 @@ function avisarCambioLineas() {
     wireBulkSelect();
     wireNuevoParte();
     wireAddLine();
+    // F-064 (R15): los filtros de la sesion del usuario, ANTES que F-043.
     // F-043: la vista que guardo «Actualizar» y los partes en espera.
+    FiltrosSesion.restaurar(dias);
     restaurarVista();
     esperasDeLaPagina();
 
@@ -3562,6 +4211,22 @@ function avisarCambioLineas() {
       + "</ul></div>";
   }
 
+  /* F-060 (R11): lineas aprobadas antes de una incidencia ya registrada
+     (`racha_desordenada`). No bloquean: se avisa para revisar a mano. */
+  function avisosRachaHtml(avisos) {
+    if (!avisos || !avisos.length) return "";
+    return "<div class='ap-ctx ap-racha-avisos'><p>Hay <strong>"
+      + esc(avisos.length) + "</strong> linea(s) aprobadas antes de una "
+      + "incidencia ya registrada en Sigrid. Se registran, pero no mueven "
+      + "el inicio ni el fin de esa racha: revísala a mano:</p>"
+      + "<ul class='ap-list'>"
+      + avisos.map(function (a) {
+          return "<li>" + esc(a.nombre || "?") + " · " + esc(a.fecha || "")
+            + " — " + esc(a.motivo || "") + "</li>";
+        }).join("")
+      + "</ul></div>";
+  }
+
   /* F-022 (R19): la clave de sv5 no lleva la obra; con varias obras cada
      casilla de pisar lleva delante la de su grupo. */
   function claveConGrupo(grupo, clave) {
@@ -3664,33 +4329,18 @@ function avisarCambioLineas() {
     return html;
   }
 
-  /* R23/R25: Sesame configurado pero caido. El calculo de horas pierde
-     los festivos reales, asi que el registro se BLOQUEA. La unica salida
-     es el override manual, que va por la via sincrona y deja las lineas
-     marcadas [SIN-SESAME]: mismo patron que el pisado de conflictos. */
-  function bloqueoSesameHtml(motivo) {
-    return "<div class='ap-warn ap-sesame-bloqueo'><p><strong>No se puede "
-      + "registrar:</strong> " + (motivo || "") + "</p>"
-      + "<p>Sin el calendario de Sesame faltan los festivos reales de cada "
-      + "trabajador, y el reparto entre horas ordinarias y extra puede ser "
-      + "incorrecto. Lo normal es esperar a que Sesame vuelva.</p>"
-      + "<label class='ap-forzar'><input type='checkbox' id='ap-forzar-sesame'> "
-      + "Registrar igualmente bajo mi responsabilidad. Las lineas quedaran "
-      + "marcadas <code>[SIN-SESAME]</code>.</label></div>";
-  }
-
   /* F-022 (R29): que obras van por `ejecutar` (sincrono: hay claves que
-     pisar o se fuerza el bloqueo de Sesame), cuales por `encolar` y cuales
-     no se envian (preflight fallido o bloqueadas sin la casilla). Puro. */
-  function planEnvio(grupos, claves, forzado) {
+     pisar), cuales por `encolar` y cuales no se envian (preflight
+     fallido). F-032 (R21): el calendario ya no bloquea ninguna. Puro. */
+  function planEnvio(grupos, claves) {
     var conClave = {};
     (claves || []).forEach(function (k) {
       conClave[String(k).split(SEPARADOR_CLAVE)[0]] = true;
     });
     var plan = { sincronos: [], cola: [], fuera: [] };
     (grupos || []).forEach(function (g) {
-      if (!g.ok || (g.sesame_bloqueo && !forzado)) plan.fuera.push(g);
-      else if (conClave[g.clave] || g.sesame_bloqueo) plan.sincronos.push(g);
+      if (!g.ok) plan.fuera.push(g);
+      else if (conClave[g.clave]) plan.sincronos.push(g);
       else plan.cola.push(g);
     });
     return plan;
@@ -3713,20 +4363,25 @@ function avisarCambioLineas() {
     });
   }
 
-  /* Confirmar: primero lo sincrono (pisar o forzar es una decision humana
-     que no viaja por la cola) y luego lo encolado; cada llamada lleva los
-     ids de SUS obras y el mismo `ambito`, y el servidor reparte igual. */
-  function confirmar(peticion, plan, claves, forzado, boton, contexto,
-                     decisiones) {
+  /* Confirmar: primero lo sincrono (pisar es una decision humana que no
+     viaja por la cola) y luego lo encolado; cada llamada lleva los ids de
+     SUS obras y el mismo `ambito`, y el servidor reparte igual. */
+  function confirmar(peticion, plan, claves, boton, contexto, decisiones,
+                     franq) {
     if (boton) { boton.disabled = true; boton.textContent = "Registrando…"; }
     var base = { ambito: peticion.ambito,
                  incluir_borradas: peticion.incluir_borradas };
     // F-046 (R32): cada decision de reparto va con la llamada que lleva
     // sus lineas (y una sola vez).
     var enviadas = {};
+    var enviadasFranq = {};
     function conDecisiones(cuerpo) {
       var dec = decisionesPara(decisiones, cuerpo.registro_ids, enviadas);
       if (dec.length) cuerpo.repartos = dec;
+      // F-056 (R15): igual con las decisiones de franquicia.
+      var fr = franquiciasPara(franq && franq.decisiones, cuerpo.registro_ids,
+                               enviadasFranq);
+      if (fr.length) cuerpo.franquicias = fr;
       return cuerpo;
     }
     var respuestas = { sincrono: null, cola: null };
@@ -3736,7 +4391,6 @@ function avisarCambioLineas() {
         var cuerpo = conDecisiones(Object.assign({}, base, {
           registro_ids: idsDe(plan.sincronos),
           pisar_claves: clavesDe(plan.sincronos, claves) }));
-        if (forzado) cuerpo.forzar_sin_sesame = true;
         return post("/api/aprobar/ejecutar", cuerpo).then(function (r) {
           respuestas.sincrono = r;
         });
@@ -3751,7 +4405,7 @@ function avisarCambioLineas() {
       });
     }
     paso.then(function () {
-      mostrarResultadoGrupos(peticion, plan, respuestas, forzado, contexto);
+      mostrarResultadoGrupos(peticion, plan, respuestas, contexto, franq);
     }).catch(function (e) {
       modal("Error de red", "<p class='ap-warn'>" + esc(e) + "</p>",
             [{ texto: "Cerrar", onClick: cerrar }]);
@@ -3787,11 +4441,19 @@ function avisarCambioLineas() {
   /* El resultado por obra de las dos llamadas, mas las obras que no se
      enviaron con su motivo. Si alguna obra se encolo, sondea su estado
      (F-024 R29, por obra); si quedan conflictos, ofrece pisarlos. */
-  function mostrarResultadoGrupos(peticion, plan, respuestas, forzado, contexto) {
-    var html = "", sondeos = [], pendientes = [];
+  function mostrarResultadoGrupos(peticion, plan, respuestas, contexto,
+                                  franq) {
+    var html = "", sondeos = [], pendientes = [], decididas = [];
     [respuestas.sincrono, respuestas.cola].forEach(function (r) {
       if (!r) return;
       html += resultadoRepartosHtml(r.repartos);           // F-046
+      // F-056 (R16): lo que se decidio de la franquicia en esta llamada.
+      (r.franquicias || []).forEach(function (f) {
+        if (f.estado === "decidido") decididas.push(f);
+        else html += "<p class='ap-ctx'>Recurso " + esc(f.recurso_ide)
+          + " · " + esc(f.periodo) + ": ajuste de franquicia "
+          + esc(f.estado) + ".</p>";
+      });
       if (r.aviso) html += "<p class='ap-ctx'>" + esc(r.aviso) + "</p>";
       if (!r.grupos) {
         html += "<p class='ap-warn'>" + esc(r.error || "error desconocido")
@@ -3810,8 +4472,12 @@ function avisarCambioLineas() {
     });
     plan.fuera.forEach(function (g) {
       html += seccionObra(g, "<p class='ap-warn'>Sin registrar: "
-        + esc(g.sesame_bloqueo || g.error || "error desconocido") + "</p>");
+        + esc(g.error || "error desconocido") + "</p>");
     });
+    if (decididas.length) {
+      html += "<div class='ap-franquicias-res'><p class='ap-ctx'>Ajuste de "
+        + "franquicia: se aplicara al terminar el registro…</p></div>";
+    }
     pendientes.forEach(function (g) {
       html += "<hr><p><strong>" + esc(obraTexto(g)) + "</strong></p>"
         + conflictosHtml(g.pendientes_confirmacion, g.clave);
@@ -3827,8 +4493,8 @@ function avisarCambioLineas() {
             });
           sondeo.soltar();
           if (!claves.length) { cerrar(); window.location.reload(); return; }
-          confirmar(peticion, planEnvio(pendientes, claves, forzado), claves,
-                    forzado, b, contexto);
+          confirmar(peticion, planEnvio(pendientes, claves), claves, b,
+                    contexto);
         } });
       acciones.push({ texto: "Dejarlo asi", onClick: function () {
         sondeo.soltar(); cerrar(); window.location.reload();
@@ -3842,6 +4508,9 @@ function avisarCambioLineas() {
     }
     var caja = modal("Registro en Sigrid", html, acciones);
     if (sondeos.length) sondeo = sondearGrupos(caja, sondeos);
+    // F-056 (R17): aplicar cada ajuste decidido cuando termine el registro.
+    aplicarFranquicias(caja, decididas, function () { return sondeo; },
+                       franq && franq.x);
   }
 
   /* F-024 (R29) por obra: tras encolar, el modal NO recarga la pagina (la
@@ -4257,7 +4926,8 @@ function avisarCambioLineas() {
 
   /* R27, R28: una seccion por obra. Resumen siempre visible en el
      <summary>; dentro, partes, avisos y el listado (plegado si el total
-     pasa del umbral); FUERA del pliegue, errores, bloqueo y conflictos. */
+     pasa del umbral); FUERA del pliegue, errores, el aviso de Sesame
+     (F-032 R22: solo aviso, no bloquea) y conflictos. */
   function grupoHtml(g, plegar) {
     var dentro = (g.ok ? resumenHtml(g) + avisosCalendarioHtml(g.avisos_calendario)
                        : "") + listadoHtml(g.listado);
@@ -4266,8 +4936,9 @@ function avisarCambioLineas() {
       fuera += "<p class='ap-warn'>No se registra: "
         + esc(g.error || "error desconocido") + "</p>";
     }
-    if (g.sesame_bloqueo) {
-      fuera += "<p class='ap-warn'>Bloqueada: " + esc(g.sesame_bloqueo) + "</p>";
+    if (g.aviso_sesame) {
+      fuera += "<p class='ap-warn ap-aviso-sesame'>⚠ " + esc(g.aviso_sesame)
+        + "</p>";
     }
     if ((g.conflictos || []).length) fuera += conflictosHtml(g.conflictos, g.clave);
     return "<section class='ap-grupo' data-grupo=\"" + esc(g.clave) + "\">"
@@ -4422,6 +5093,245 @@ function avisarCambioLineas() {
     }).join("") + "</div>";
   }
 
+  /* F-056 (R9-R13, R44): el aviso de franquicia de extras en el modal de
+     aprobar. Por trabajador y periodo: X, E (en Sigrid) y las extras de
+     esta aprobacion, A estimado («antes → despues» si ya hay linea), dia,
+     obra y parte, y la decision. Lo que no se puede ajustar sale con su
+     motivo y sin decision; el aviso de R44 no bloquea. */
+  var TEXTO_DECISION_FRANQUICIA = {
+    ajustar: "Ajustar: crear la linea de ajuste en Sigrid al terminar el "
+      + "registro",
+    no_ajustar: "No ajustar (se puede cambiar despues)",
+    recalcular: "Recalcular la linea de ajuste con los datos de ahora",
+    mantener: "Mantener la linea de ajuste como esta",
+  };
+
+  function numFranquicia(v) {
+    return (v === null || v === undefined || v === "") ? "—" : String(v);
+  }
+
+  function franquiciasHtml(bloque) {
+    if (!bloque || (!bloque.aviso && !(bloque.items || []).length)) return "";
+    var html = "<div class='ap-franquicias'><p><strong>Franquicia de horas "
+      + "extra.</strong> Las extras del periodo por encima de la franquicia "
+      + "se descuentan con una linea de ajuste en Sigrid.</p>";
+    if (bloque.aviso) {
+      html += "<p class='ap-warn'>" + esc(bloque.aviso) + "</p>";
+    }
+    (bloque.items || []).forEach(function (it) {
+      var obra = it.obra ? (it.obra.codigo || it.obra.ide) : null;
+      var tieneActual = it.actual !== null && it.actual !== undefined;
+      html += "<section class='ap-franquicia' data-clave=\"" + esc(it.clave)
+        + "\"><h4>" + esc(it.nombre || ("recurso " + it.recurso_ide))
+        + " · periodo " + esc(it.periodo) + " (" + esc(it.inicio) + " a "
+        + esc(it.fin) + ")</h4><table class='ap-franquicia-datos'><tbody>"
+        + "<tr><th>Franquicia (X)</th><td>" + esc(numFranquicia(it.franquicia))
+        + (it.franquicia_estado && it.franquicia_estado !== "activa"
+           ? " (" + esc(it.franquicia_estado) + ")" : "") + "</td></tr>"
+        + "<tr><th>Extras en Sigrid (E)</th><td>" + esc(numFranquicia(it.extras))
+        + (it.extras_pendientes
+           ? " + " + esc(it.extras_pendientes) + " de esta aprobacion" : "")
+        + "</td></tr><tr><th>Ajuste (A)</th><td>"
+        + (tieneActual ? esc(numFranquicia(it.actual)) + " → " : "")
+        + esc(numFranquicia(it.objetivo)) + "</td></tr>"
+        + "<tr><th>Dia</th><td>" + esc(numFranquicia(it.dia)) + "</td></tr>"
+        + "<tr><th>Obra</th><td>" + esc(numFranquicia(obra))
+        + (it.partida_cod ? " · " + esc(it.partida_cod) : "") + "</td></tr>"
+        + "<tr><th>Parte Sigrid</th><td>" + esc(numFranquicia(it.parte_cod))
+        + "</td></tr></tbody></table>";
+      if (it.motivo) html += "<p class='ap-warn'>" + esc(it.motivo) + "</p>";
+      (it.decisiones || []).forEach(function (op) {
+        html += "<label class='ap-decision'><input type='radio' "
+          + "name=\"franq-" + esc(it.clave) + "\" value=\"" + esc(op) + "\"> "
+          + esc(TEXTO_DECISION_FRANQUICIA[op] || op) + "</label>";
+      });
+      html += "</section>";
+    });
+    return html + "</div>";
+  }
+
+  /* F-056 (R13, R15): las decisiones marcadas, o null si falta la de
+     algun trabajador que la pide. */
+  function decisionesFranquicia(caja, bloque) {
+    var out = [];
+    var items = (bloque && bloque.items) || [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it.pide_decision) continue;
+      var marcada = caja.querySelector(
+        "input[name=\"franq-" + it.clave + "\"]:checked");
+      if (!marcada) return null;
+      out.push({ recurso_ide: it.recurso_ide, periodo: it.periodo,
+                 decision: marcada.value,
+                 registro_ids: it.registro_ids || [] });
+    }
+    return out;
+  }
+
+  /* F-056 (R13): «Registrar» no se habilita hasta que cada trabajador del
+     bloque que pide decision la tenga. */
+  function vigilarDecisionesFranquicia(caja, bloque) {
+    var pide = ((bloque && bloque.items) || []).some(function (it) {
+      return it.pide_decision;
+    });
+    var boton = caja.querySelector(".ap-actions .btn.ok");
+    if (!pide || !boton) return;
+    function revisar() {
+      boton.disabled = decisionesFranquicia(caja, bloque) === null;
+    }
+    caja.addEventListener("change", revisar);
+    revisar();
+  }
+
+  /* F-056 (R15): las decisiones que viajan en una llamada: las de los
+     trabajadores con alguna linea entre `ids`, y cada una UNA sola vez
+     (el servidor rechaza la de una clave ajena a la seleccion). */
+  function franquiciasPara(decisiones, ids, enviadas) {
+    var de = {};
+    (ids || []).forEach(function (i) { de[i] = true; });
+    return (decisiones || []).filter(function (d) {
+      var clave = d.recurso_ide + "|" + d.periodo;
+      if (enviadas[clave]) return false;
+      var mia = (d.registro_ids || []).some(function (i) { return de[i]; });
+      if (mia) enviadas[clave] = true;
+      return mia;
+    }).map(function (d) {
+      return { recurso_ide: d.recurso_ide, periodo: d.periodo,
+               decision: d.decision };
+    });
+  }
+
+  /* F-056 (DA22): la X de cada trabajador en el aviso, para avisar si la
+     que uso sv5 al aplicar es otra. */
+  function xAvisoDe(bloque) {
+    var x = {};
+    ((bloque && bloque.items) || []).forEach(function (it) {
+      x[it.clave] = it.franquicia;
+    });
+    return x;
+  }
+
+  /* F-056 (R17, DA22): lo que paso al aplicar un ajuste. */
+  function resultadoFranquiciaHtml(r, xAviso) {
+    var a = (r && r.ajuste) || {};
+    var quien = a.recurso_ide
+      ? "Recurso " + a.recurso_ide + " · " + a.periodo + ": " : "";
+    if (!r || !r.ok) {
+      return "<p class='ap-warn'>" + esc(quien) + "ajuste de franquicia NO "
+        + "aplicado: " + esc((r && r.error) || "error desconocido")
+        + ". Queda pendiente: se puede aplicar desde la vista del "
+        + "trabajador.</p>";
+    }
+    var html = "<p class='ap-ctx'>" + esc(quien) + "ajuste de franquicia "
+      + esc(a.estado) + " (A = " + esc(numFranquicia(a.ajuste))
+      + (a.parte_cod ? ", parte " + esc(a.parte_cod) : "") + ")";
+    if (xAviso !== null && xAviso !== undefined && a.franquicia !== null
+        && a.franquicia !== undefined
+        && Number(a.franquicia) !== Number(xAviso)) {
+      html += ". Ojo: la franquicia en Sigrid era " + esc(a.franquicia)
+        + " al aplicar (el aviso decia " + esc(xAviso) + ")";
+    }
+    return html + ".</p>";
+  }
+
+  /* F-056 (R17, design §3): al terminar el registro (sincrono: ya; con
+     cola: cuando el sondeo deja de ver lineas `encolado`), aplica cada
+     ajuste decidido y pinta el resultado. Si el modal se cierra antes, el
+     ajuste queda `decidido` y la vista del trabajador ofrece «Aplicar». */
+  function aplicarFranquicias(caja, decididas, sondeo, xAviso) {
+    if (!decididas.length) return;
+    var zona = caja.querySelector(".ap-franquicias-res");
+    var inicio = Date.now();
+    function pintar(html) { if (zona) zona.innerHTML += html; }
+    function cuandoTermine() {
+      if (!caja.isConnected) return;
+      if (!sondeo().terminado && Date.now() - inicio < PLAZO_MODAL_MS) {
+        setTimeout(cuandoTermine, SONDEO_MODAL_MS);
+        return;
+      }
+      decididas.reduce(function (paso, f) {
+        return paso.then(function () {
+          return post("/api/franquicia/" + encodeURIComponent(f.id)
+                      + "/aplicar", {}).then(function (r) {
+            pintar(resultadoFranquiciaHtml(
+              r, (xAviso || {})[f.recurso_ide + "|" + f.periodo]));
+          }).catch(function (e) {
+            pintar(resultadoFranquiciaHtml({ ok: false, error: String(e) },
+                                           null));
+          });
+        });
+      }, Promise.resolve());
+    }
+    cuandoTermine();
+  }
+
+  /* F-056 (R45, R46; DA28): «Ajustar» o «Recalcular» desde la vista del
+     trabajador: `decidir` (las comprobaciones del modal) y, si sale bien,
+     `aplicar` el `id` devuelto. Un 4xx ensena su error. Sin recarga nueva
+     (F-043): el «Actualizar» de siempre. */
+  function decidirDesdeVista(boton) {
+    var decision = boton.dataset.franquiciaDecidir;
+    var cuerpo = { recurso_ide: parseInt(boton.dataset.recurso, 10),
+                   periodo: boton.dataset.periodo, decision: decision };
+    var texto = decision === "recalcular"
+      ? "Se recalculara la linea de ajuste con la franquicia y las extras de "
+        + "ahora y se escribira en Sigrid."
+      : "Se creara la linea de ajuste de franquicia del periodo y se "
+        + "escribira en Sigrid.";
+    function fallo(error) {
+      modal("Ajuste de franquicia", "<p class='ap-warn'>" + esc(error)
+            + "</p><p>" + botonActualizar() + "</p>",
+            [{ texto: "Cerrar", onClick: cerrar }]);
+    }
+    modal(decision === "recalcular" ? "Recalcular el ajuste de franquicia"
+                                    : "Ajustar la franquicia",
+          "<p>" + esc(texto) + "</p>", [
+      { texto: decision === "recalcular" ? "Recalcular" : "Ajustar",
+        clase: "ok", onClick: function (cj, b) {
+          b.disabled = true;
+          b.textContent = "Aplicando…";
+          post("/api/franquicia/decidir", cuerpo).then(function (r) {
+            if (!r.ok || !r.ajuste) {
+              fallo(r.error || "error desconocido");
+              return null;
+            }
+            return post("/api/franquicia/" + encodeURIComponent(r.ajuste.id)
+                        + "/aplicar", {}).then(function (ra) {
+              modal("Ajuste de franquicia", resultadoFranquiciaHtml(ra, null)
+                    + "<p>" + botonActualizar() + "</p>",
+                    [{ texto: "Cerrar", onClick: cerrar }]);
+            });
+          }).catch(function (e) { fallo(String(e)); });
+        } },
+      { texto: "Cancelar", onClick: cerrar },
+    ]);
+  }
+
+  /* F-056 (R20): «Aplicar» un ajuste decidido o con error desde la vista
+     del trabajador. */
+  function aplicarDesdeVista(boton) {
+    var id = boton.dataset.franquiciaAplicar;
+    modal("Aplicar el ajuste de franquicia", "<p>Se escribira la linea de "
+          + "ajuste en Sigrid con la franquicia y las extras de ahora.</p>", [
+      { texto: "Aplicar", clase: "ok", onClick: function (cj, b) {
+          b.disabled = true;
+          b.textContent = "Aplicando…";
+          post("/api/franquicia/" + encodeURIComponent(id) + "/aplicar", {})
+            .then(function (r) {
+              // F-043 (R19, R40): sin recarga nueva; el «Actualizar» de
+              // siempre recarga la vista cuando la persona quiera.
+              modal("Ajuste de franquicia", resultadoFranquiciaHtml(r, null)
+                    + "<p>" + botonActualizar() + "</p>",
+                    [{ texto: "Cerrar", onClick: cerrar }]);
+            }).catch(function (e) {
+              modal("Error de red", "<p class='ap-warn'>" + esc(e) + "</p>",
+                    [{ texto: "Cerrar", onClick: cerrar }]);
+            });
+        } },
+      { texto: "Cancelar", onClick: cerrar },
+    ]);
+  }
+
   function aprobar(peticion, contexto) {
     modal("Comprobando en Sigrid…", "<p>Analizando el parte, el mes y las "
           + "lineas existentes…</p>", []);
@@ -4442,8 +5352,6 @@ function avisarCambioLineas() {
         return;
       }
       var grupos = pf.grupos || [];
-      var evaluables = grupos.filter(function (g) { return g.ok; });
-      var bloqueadas = evaluables.filter(function (g) { return g.sesame_bloqueo; });
       var conflictos = pf.conflictos || [];
       var plegar = filasListado(grupos) > (pf.umbral_plegado || 40);
       // F-025 (R19): los avisos de incidencia de todas las obras, juntos
@@ -4451,10 +5359,16 @@ function avisarCambioLineas() {
       var avisosIncid = grupos.reduce(function (todos, g) {
         return todos.concat(g.avisos_incidencia || []);
       }, []);
+      // F-060 (R11): los de racha desordenada, en su propio bloque.
+      var avisosRacha = grupos.reduce(function (todos, g) {
+        return todos.concat(g.avisos_racha || []);
+      }, []);
       var html = cabeceraHtml(pf, contexto)
         + repartosHtml(pf.repartos)                          // F-046 (R31)
+        + franquiciasHtml(pf.franquicias)                    // F-056 (R13)
         + incompatiblesHtml(excl.incompatible)
         + avisosIncidenciaHtml(avisosIncid)
+        + avisosRachaHtml(avisosRacha)                       // F-060 (R11)
         + grupos.map(function (g) { return grupoHtml(g, plegar); }).join("")
         + excluidasDetalleHtml(pf.excluidas_detalle,
                                contexto ? contexto.ocultas : 0);
@@ -4471,17 +5385,14 @@ function avisarCambioLineas() {
           + "id='ap-incluir-borradas'> Incluirlas (se volveran a escribir en "
           + "Sigrid)</label></div>";
       }
-      if (bloqueadas.length) {
-        html += "<hr>" + bloqueoSesameHtml(esc(pf.sesame_bloqueo) + " ("
-          + esc(bloqueadas.map(obraTexto).join(", ")) + ")");
-      }
       var titulo = "Confirmar registro en Sigrid";
-      if (bloqueadas.length && bloqueadas.length === evaluables.length) {
-        titulo = "Bloqueado: Sesame no disponible";
-      } else if (conflictos.length) {
+      if (conflictos.length) {
         titulo = "Confirmar: hay lineas que se pisarian";
       } else if ((pf.repartos || []).length) {
         titulo = "Confirmar: hay un reparto de jornada pendiente";
+      } else if (((pf.franquicias || {}).items || []).some(function (it) {
+        return it.pide_decision; })) {
+        titulo = "Confirmar: hay un ajuste de franquicia de extras";
       }
       var cajaPf = modal(titulo, html, [
           { texto: conflictos.length ? "Registrar (pisando las marcadas)"
@@ -4491,8 +5402,6 @@ function avisarCambioLineas() {
                 cj.querySelectorAll(".ap-pisar:checked")).map(function (i) {
                   return i.value;
                 });
-              var casilla = cj.querySelector("#ap-forzar-sesame");
-              var forzado = !!(casilla && casilla.checked);
               // F-046 (R32): sin decision, las lineas del dia no viajan.
               var decisiones = decisionesReparto(cj, pf.repartos);
               if (decisiones === null) {
@@ -4500,19 +5409,21 @@ function avisarCambioLineas() {
                   + "cada dia con reparto pendiente.");
                 return;
               }
-              var plan = planEnvio(grupos, claves, forzado);
-              if (!plan.sincronos.length && !plan.cola.length) {
-                // El servidor lo rechazaria igual (F-003 R24); avisar aqui
-                // evita un viaje y deja claro que falta la confirmacion.
-                window.alert("Marca la casilla para registrar sin el "
-                  + "calendario de Sesame, o espera a que vuelva.");
+              // F-056 (R13): sin decision de franquicia no se registra.
+              var decFranq = decisionesFranquicia(cj, pf.franquicias);
+              if (decFranq === null) {
+                window.alert("Elige una opcion en cada ajuste de franquicia "
+                  + "de extras.");
                 return;
               }
-              confirmar(peticion, plan, claves, forzado, b, contexto,
-                        decisiones);
+              var plan = planEnvio(grupos, claves);
+              confirmar(peticion, plan, claves, b, contexto, decisiones,
+                        { decisiones: decFranq,
+                          x: xAvisoDe(pf.franquicias) });
             } },
           { texto: "Cancelar", onClick: cerrar },
         ]);
+      vigilarDecisionesFranquicia(cajaPf, pf.franquicias);   // F-056 (R13)
       var incluir = cajaPf.querySelector("#ap-incluir-borradas");
       if (incluir) {
         incluir.addEventListener("change", function () {
@@ -4551,8 +5462,374 @@ function avisarCambioLineas() {
     ]);
   }
 
+  /* ---------------- F-052: «Sincronizar con Sigrid» ---------------- //
+     El boton pide al servidor la comparacion del periodo visible (R7) y
+     pinta el panel: filtros por clase, casillas y acciones (R16). Toda
+     accion se confirma con el numero de lineas ANTES de llamar (R17) y,
+     al terminar, se vuelve a sincronizar (R25). Todo lo que llega del
+     servidor se pinta con esc(). El resultado no se guarda (R14). */
+  function etiquetasClaseSync() {
+    return {
+      igual: "Iguales", distinta: "Distintas",
+      anulada_en_sigrid: "Anuladas en Sigrid",
+      borrada_en_sigrid: "Borradas en Sigrid",
+      en_sigrid_sin_registrar: "En Sigrid sin registrar",
+      pendiente: "Pendientes", no_viaja: "No viajan", en_vuelo: "En vuelo",
+      solo_sigrid_nuestra: "Solo en Sigrid (nuestras)",
+      solo_sigrid_ajena: "Solo en Sigrid (ajenas)",
+      solo_sigrid_manual: "Solo en Sigrid (manuales)",
+      solo_sigrid_auxiliar: "Solo en Sigrid (auxiliares)",
+    };
+  }
+
+  function etiquetasAccionSync() {
+    return {
+      marcar_registrada: "Marcar como registrada",
+      traer_de_sigrid: "Traer las horas de Sigrid",
+      a_papelera: "Mandar a la papelera",
+      reaprobar: "Reaprobar",
+      restaurar: "Restaurar de la papelera",
+    };
+  }
+
+  /* DA13: las lineas a 0 h fuera del portal se ocultan salvo que se pida. */
+  function filtrarItemsSync(items, filtro) {
+    return (items || []).filter(function (it) {
+      if (it.a_cero && !filtro.verACero) return false;
+      return filtro.clase === "todas" || it.clase === filtro.clase;
+    });
+  }
+
+  function textoDiferenciasSync(it) {
+    return (it.diferencias || []).map(function (d) {
+      return d.campo + ": " + num(d.portal) + " → " + num(d.sigrid);
+    }).join("; ");
+  }
+
+  function accionesVisiblesSync(items) {
+    var vistas = [];
+    (items || []).forEach(function (it) {
+      (it.acciones || []).forEach(function (a) {
+        if (vistas.indexOf(a) < 0) vistas.push(a);
+      });
+    });
+    return vistas;
+  }
+
+  function filaSyncHtml(it, idx) {
+    var p = it.portal || {};
+    var s = it.sigrid || {};
+    var notas = (it.notas || []).slice();
+    if (it.donde) notas.push("en el portal: " + it.donde);
+    var sel = (it.acciones || []).length
+      ? '<input type="checkbox" data-sync-sel="' + esc(idx) + '">' : "";
+    return '<tr data-sync-clase="' + esc(it.clase) + '">'
+      + "<td>" + sel + "</td>"
+      + '<td><span class="badge sync-' + esc(it.clase) + '">'
+      + esc(etiquetasClaseSync()[it.clase] || it.clase) + "</span></td>"
+      + "<td>" + esc(fechaLegible(p.fecha_int || s.fecha_int)) + "</td>"
+      + "<td>" + (it.portal ? "#" + esc(it.registro_id) : "—") + "</td>"
+      + "<td>" + (it.portal ? esc(num(p.horas)) + " " + esc(p.hora_codigo)
+                  : "—") + "</td>"
+      + "<td>" + (it.sigrid ? esc(num(s.can)) + " " + esc(s.hora_cod)
+                  + " <span class='muted'>(" + esc(s.hmores_ide) + ")</span>"
+                  : "—") + "</td>"
+      + "<td>" + esc(textoDiferenciasSync(it)) + "</td>"
+      + "<td class='muted'>" + esc(notas.join(" · ")) + "</td></tr>";
+  }
+
+  function panelSyncHtml(resp, filtro, mensajeHtml) {
+    var etq = etiquetasClaseSync();
+    var acc = etiquetasAccionSync();
+    var rec = resp.recuento || { por_clase: {}, total: 0, a_cero: 0 };
+    var items = resp.items || [];
+    var visibles = filtrarItemsSync(items, filtro);
+    var per = resp.periodo || {};
+    var h = "<div class='panel-header sync-head'><h2>Sincronizar con "
+      + "Sigrid · " + esc(fechaLegible(per.desde)) + "–"
+      + esc(fechaLegible(per.hasta)) + "</h2><span class='muted small'>"
+      + "leído " + esc(resp.leido_at) + " · " + esc(rec.total)
+      + " línea(s)</span>"
+      + (resp.seco ? " <span class='badge warn' title='SINCRONIZAR_SECO: "
+         + "la comparación no pasa nada a borrado_sigrid'>modo seco</span>"
+         : "")
+      + " <button type='button' class='btn small' data-sync-repetir>"
+      + "Volver a sincronizar</button> <button type='button' "
+      + "class='btn small secondary' data-sync-cerrar>Cerrar</button></div>";
+    if (mensajeHtml) h += "<div class='sync-mensaje'>" + mensajeHtml + "</div>";
+    var nuestras04 = items.some(function (it) {
+      return it.clase === "solo_sigrid_nuestra" && it.sigrid
+        && String(it.sigrid.obra_cod) === "0404";
+    });
+    if (nuestras04) {
+      h += "<p class='ap-warn'>Obra 0404 (pruebas): sus «partes:» vienen de "
+        + "bases locales y pueden chocar con ids reales; «Solo en Sigrid "
+        + "(nuestras)» no es fiable aquí.</p>";
+    }
+    if ((resp.marcaria_borrado_sigrid || []).length) {
+      h += "<p class='muted small'>Modo seco: se pasarían a borrado_sigrid "
+        + esc(resp.marcaria_borrado_sigrid.length) + " línea(s): "
+        + esc(resp.marcaria_borrado_sigrid.join(", ")) + ".</p>";
+    }
+    h += "<div class='sync-filtros'><button type='button' class='btn small"
+      + (filtro.clase === "todas" ? " ok" : "") + "' data-sync-filtro='todas'>"
+      + "Todas (" + esc(rec.total) + ")</button>";
+    Object.keys(etq).forEach(function (c) {
+      var n = (rec.por_clase || {})[c] || 0;
+      if (!n) return;
+      h += ' <button type="button" class="btn small'
+        + (filtro.clase === c ? " ok" : "") + '" data-sync-filtro="'
+        + esc(c) + '">' + esc(etq[c]) + " (" + esc(n) + ")</button>";
+    });
+    if (rec.a_cero) {
+      h += " <label class='small'><input type='checkbox' data-sync-acero"
+        + (filtro.verACero ? " checked" : "") + "> Ver las " + esc(rec.a_cero)
+        + " línea(s) a 0 h de Sigrid</label>";
+    }
+    h += "</div>";
+    var acciones = accionesVisiblesSync(visibles);
+    if (acciones.length) {
+      h += "<div class='sync-acciones'>";
+      acciones.forEach(function (a) {
+        h += '<button type="button" class="btn small ok" data-sync-accion="'
+          + esc(a) + '" data-sync-alcance="seleccion">' + esc(acc[a] || a)
+          + " · seleccionadas</button> ";
+        if (filtro.clase !== "todas") {
+          var n = visibles.filter(function (it) {
+            return (it.acciones || []).indexOf(a) >= 0;
+          }).length;
+          h += '<button type="button" class="btn small" data-sync-accion="'
+            + esc(a) + '" data-sync-alcance="clase">' + esc(acc[a] || a)
+            + " · todas las de esta clase (" + esc(n) + ")</button> ";
+        }
+      });
+      h += "</div>";
+    }
+    h += "<div class='table-wrap'><table class='sync-tabla'><thead><tr>"
+      + "<th></th><th>Clase</th><th>Fecha</th><th>Portal</th><th>Horas "
+      + "portal</th><th>Sigrid</th><th>Diferencias</th><th>Notas</th></tr>"
+      + "</thead><tbody>"
+      + visibles.map(function (it) {
+          return filaSyncHtml(it, items.indexOf(it));
+        }).join("")
+      + "</tbody></table></div>";
+    return h;
+  }
+
+  /* R17: lo que se va a hacer, antes de llamar al servidor. */
+  function resumenAccionSyncHtml(accion, items) {
+    var acc = etiquetasAccionSync();
+    var h = "<p><strong>" + esc(acc[accion] || accion) + "</strong>: "
+      + esc(items.length) + " línea(s).</p>";
+    var muestra = items.slice(0, 10).map(function (it) {
+      var p = it.portal || {};
+      var s = it.sigrid || {};
+      var cambio = "";
+      if (accion === "traer_de_sigrid") {
+        cambio = "horas " + num(p.horas) + " → "
+          + (it.clase === "anulada_en_sigrid" ? 0 : num(s.can));
+      } else if (accion === "marcar_registrada") {
+        cambio = "estado " + (p.sigrid_estado || "sin estado")
+          + " → registrado (línea " + num(s.hmores_ide) + ")";
+      } else {
+        cambio = etiquetasClaseSync()[it.clase] || it.clase;
+      }
+      return "<li>#" + esc(it.registro_id) + " · "
+        + esc(fechaLegible(p.fecha_int || s.fecha_int)) + " · "
+        + esc(cambio) + "</li>";
+    }).join("");
+    h += "<ul>" + muestra + "</ul>";
+    if (items.length > 10) {
+      h += "<p class='muted'>… y " + esc(items.length - 10) + " más.</p>";
+    }
+    if (accion === "traer_de_sigrid") {
+      h += "<p class='ap-warn'>Cambia líneas ya registradas o aprobadas "
+        + "(nómina y coste) y pide el recálculo de extras del día.</p>";
+    }
+    if (accion === "reaprobar") {
+      h += "<p class='muted'>Se abrirá el modal de aprobar con estas "
+        + "líneas.</p>";
+    }
+    return h;
+  }
+
+  function itemsAplicarSync(items) {
+    return items.map(function (it) {
+      return { registro_id: it.registro_id, firma: it.firma };
+    });
+  }
+
+  function resultadoSyncHtml(r) {
+    var h = "<p><strong>" + esc((r.aplicados || []).length)
+      + "</strong> aplicada(s).</p>";
+    if ((r.descartados || []).length) {
+      h += "<p>No aplicadas:</p><ul>" + r.descartados.map(function (d) {
+        return "<li>#" + esc(d.registro_id) + ": " + esc(d.motivo) + "</li>";
+      }).join("") + "</ul>";
+    }
+    if (r.recalculo === "fallo") {
+      h += "<p class='ap-warn'>El cambio está guardado, pero no se pudo "
+        + "pedir el recálculo de extras: se hará en la siguiente pasada.</p>";
+    }
+    return h;
+  }
+
+  var estadoSync = { boton: null, resp: null,
+                     filtro: { clase: "todas", verACero: false } };
+
+  function ambitoSync(boton) {
+    var amb = { vista: boton.dataset.vista, period: boton.dataset.period,
+                mode: boton.dataset.mode || "nomina" };
+    if (amb.vista === "obra") amb.obra_key = boton.dataset.obraKey;
+    else amb.worker_key = boton.dataset.workerKey;
+    return amb;
+  }
+
+  function pintarSync(mensajeHtml) {
+    var caja = document.getElementById("sincronizar-panel");
+    if (!caja || !estadoSync.resp) return;
+    caja.innerHTML = panelSyncHtml(estadoSync.resp, estadoSync.filtro,
+                                   mensajeHtml);
+    caja.hidden = false;
+  }
+
+  function sincronizarAmbito(boton, mensajeHtml) {
+    var caja = document.getElementById("sincronizar-panel");
+    if (!boton || !caja) return Promise.resolve();
+    estadoSync.boton = boton;
+    boton.disabled = true;
+    caja.hidden = false;
+    caja.innerHTML = "<p class='muted'>Leyendo Sigrid y comparando…</p>";
+    return post("/api/sincronizar", { ambito: ambitoSync(boton) })
+      .then(function (r) {
+        boton.disabled = false;
+        if (!r.ok) {
+          caja.innerHTML = "<p class='ap-warn'>No se pudo sincronizar: "
+            + esc(r.error || "error desconocido") + "</p>";
+          return;
+        }
+        estadoSync.resp = r;
+        pintarSync(mensajeHtml);
+      }).catch(function (e) {
+        boton.disabled = false;
+        caja.innerHTML = "<p class='ap-warn'>Error de red: " + esc(e)
+          + "</p>";
+      });
+  }
+
+  function seleccionSync(accion, alcance) {
+    var items = (estadoSync.resp && estadoSync.resp.items) || [];
+    var elegidos;
+    if (alcance === "clase") {
+      elegidos = filtrarItemsSync(items, estadoSync.filtro);
+    } else {
+      elegidos = Array.prototype.map.call(
+        document.querySelectorAll("#sincronizar-panel [data-sync-sel]:checked"),
+        function (c) { return items[parseInt(c.dataset.syncSel, 10)]; });
+    }
+    return elegidos.filter(function (it) {
+      return it && (it.acciones || []).indexOf(accion) >= 0;
+    });
+  }
+
+  function aplicarSync(accion, items) {
+    var boton = estadoSync.boton;
+    var ambito = ambitoSync(boton);
+    modal("Aplicando…", "<p>Volviendo a leer Sigrid y aplicando…</p>", []);
+    return post("/api/sincronizar/aplicar", {
+      accion: accion, ambito: ambito, items: itemsAplicarSync(items),
+    }).then(function (r) {
+      if (!r.ok) {
+        modal("No se pudo aplicar", "<p class='ap-warn'>"
+              + esc(r.error || "error desconocido") + "</p>",
+              [{ texto: "Cerrar", onClick: cerrar }]);
+        return;
+      }
+      if (accion === "reaprobar") {
+        if (r.abrir_aprobar) {
+          aprobar({ registro_ids: r.aplicados, ambito: ambito,
+                    incluir_borradas: !!r.incluir_borradas }, null);
+        } else {
+          modal("Nada que reaprobar", resultadoSyncHtml(r),
+                [{ texto: "Cerrar", onClick: cerrar }]);
+        }
+        return;
+      }
+      cerrar();
+      return sincronizarAmbito(boton, resultadoSyncHtml(r));   // R25
+    }).catch(function (e) {
+      modal("Error de red", "<p class='ap-warn'>" + esc(e) + "</p>",
+            [{ texto: "Cerrar", onClick: cerrar }]);
+    });
+  }
+
+  function confirmarAccionSync(accion, items) {
+    if (!items.length) {
+      modal("Nada seleccionado", "<p>Marca alguna línea de las que "
+            + "admiten esta acción.</p>",
+            [{ texto: "Cerrar", onClick: cerrar }]);
+      return;
+    }
+    modal("Confirmar · Sincronizar con Sigrid",
+          resumenAccionSyncHtml(accion, items), [
+      { texto: "Aplicar a " + items.length + " línea(s)", clase: "ok",
+        onClick: function () { aplicarSync(accion, items); } },
+      { texto: "Cancelar", onClick: cerrar },
+    ]);
+  }
+
+  /* El clic de los controles del panel; true si era suyo. */
+  function clicSync(ev) {
+    var b = ev.target.closest("#sincronizar-sigrid");
+    if (b) {
+      ev.preventDefault();
+      if (!b.disabled) sincronizarAmbito(b, null);
+      return true;
+    }
+    if (ev.target.closest("[data-sync-repetir]")) {
+      ev.preventDefault();
+      sincronizarAmbito(estadoSync.boton, null);
+      return true;
+    }
+    if (ev.target.closest("[data-sync-cerrar]")) {
+      ev.preventDefault();
+      var caja = document.getElementById("sincronizar-panel");
+      if (caja) { caja.hidden = true; caja.innerHTML = ""; }
+      return true;
+    }
+    var f = ev.target.closest("[data-sync-filtro]");
+    if (f) {
+      ev.preventDefault();
+      estadoSync.filtro.clase = f.dataset.syncFiltro;
+      pintarSync(null);
+      return true;
+    }
+    var a = ev.target.closest("[data-sync-accion]");
+    if (a) {
+      ev.preventDefault();
+      confirmarAccionSync(a.dataset.syncAccion,
+                          seleccionSync(a.dataset.syncAccion,
+                                        a.dataset.syncAlcance));
+      return true;
+    }
+    return false;
+  }
+
   ready(function () {
     document.addEventListener("click", function (ev) {
+      if (clicSync(ev)) return;                          // F-052
+      var decidirF = ev.target.closest("[data-franquicia-decidir]");
+      if (decidirF) {                                      // F-056 (R45)
+        ev.preventDefault();
+        decidirDesdeVista(decidirF);
+        return;
+      }
+      var aplicarF = ev.target.closest("[data-franquicia-aplicar]");
+      if (aplicarF) {                                      // F-056 (R20)
+        ev.preventDefault();
+        aplicarDesdeVista(aplicarF);
+        return;
+      }
       var retirar = ev.target.closest(".retirar-dedicacion");
       if (retirar) {
         ev.preventDefault();
@@ -4588,6 +5865,12 @@ function avisarCambioLineas() {
         var c = conjuntoAprobacion();
         if (!c.ids.length) return;
         aprobar({ registro_ids: c.ids, ambito: ambitoDe(todo) }, c);
+      }
+    });
+    document.addEventListener("change", function (ev) {
+      if (ev.target.closest("[data-sync-acero]")) {      // F-052 (DA13)
+        estadoSync.filtro.verACero = ev.target.checked;
+        pintarSync(null);
       }
     });
     document.addEventListener("lineas:cambio", actualizarBoton);

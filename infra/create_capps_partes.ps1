@@ -40,12 +40,18 @@ $sv2Env = @(
     "IA_PROVIDER=openai", "ENABLE_OPENAI=true",
     "OPENAI_MODEL=gpt-6.1-sol", "OPENAI_API_KEY=secretref:openai-key",
     "OPENAI_TIMEOUT_S=180",
+    # F-058: Gemini ademas relee la cabecera cuando la de OpenAI sale vacia o
+    # su obra no existe en Sigrid (RELECTURA_CABECERA encendida y
+    # RELECTURA_CABECERA_PROVIDER=gemini por defecto: sin variables aqui).
     "ENABLE_GEMINI=true",
     "GEMINI_MODEL=gemini-4-argon",
     "GEMINI_API_KEY=secretref:gemini-key",
     "ENABLE_CLAUDE=false",
     "PROMPT_KEY=parte_trabajo_es", "PROMPTS_YAML_PATH=config/prompts.yaml",
     "MAX_FILE_MB=25",
+    # sigrid-api (solo lectura): catalogo auxhor y, desde F-058, consulta de
+    # existencia de la obra leida por pagina (sql/read parametrizada,
+    # truncated = fallo, tope OBRA_EXISTE_TIMEOUT_S = 5 s por defecto).
     "SIGRID_API_BASE_URL=$SIGRID_BASE_URL",
     "SIGRID_API_FUNCTION_KEY=secretref:sigrid-key",
     "SIGRID_API_DATABASE=$SIGRID_DB",
@@ -93,21 +99,26 @@ $sv3Env = @(
     "SHAREPOINT_LINK_SCOPE=$($SP['SHAREPOINT_LINK_SCOPE'])"
 )
 
-# --- sesame-api (F-003): festivos reales por trabajador ---------------------
+# --- Sesame HR (F-003, F-032, F-077): festivos reales por trabajador --------
 # Solo se cablea si $SESAME_BASE_URL tiene valor (mira 00_vars_partes.ps1).
 # Sin ella, sv3 sale con la integracion APAGADA y usa su calendario de
-# festivos local: exactamente el comportamiento anterior a F-003.
+# festivos local: exactamente el comportamiento anterior a F-003. Para
+# encender o apagar sobre la app ya creada: add_sesame_partes.ps1.
+# F-077: sv3 llama a la API oficial de Sesame HR (token Bearer del secreto
+# SESAME-TOKEN, solo GET), sin la pasarela sesame-api. Guarda los festivos
+# en festivos_trabajador al ingerir; SESAME_FESTIVOS_MINIMOS es el minimo
+# para dar por completa una respuesta.
 if ($SESAME_BASE_URL) {
-    $sv3Secrets += "sesame-key=$(KvRef 'SESAME-API-KEY')"
+    $sv3Secrets += "sesame-token=$(KvRef 'SESAME-TOKEN')"
     $sv3Env += @(
-        "SESAME_API_BASE_URL=$SESAME_BASE_URL",
-        "SESAME_API_KEY=secretref:sesame-key",
-        "SESAME_API_TIMEOUT_S=10",
-        "SESAME_CACHE_TTL_S=21600"
+        "SESAME_BASE_URL=$SESAME_BASE_URL",
+        "SESAME_TOKEN=secretref:sesame-token",
+        "SESAME_TIMEOUT_S=10",
+        "SESAME_FESTIVOS_MINIMOS=$SESAME_FESTIVOS_MINIMOS"
     )
-    Write-Host "[sv3] sesame-api CABLEADO ($SESAME_BASE_URL)" -ForegroundColor Cyan
+    Write-Host "[sv3] Sesame HR CABLEADO ($SESAME_BASE_URL)" -ForegroundColor Cyan
 } else {
-    Write-Host "[sv3] sesame-api NO cableado (SESAME_BASE_URL vacia): festivos locales" -ForegroundColor DarkGray
+    Write-Host "[sv3] Sesame HR NO cableado (SESAME_BASE_URL vacia): festivos locales" -ForegroundColor DarkGray
 }
 $a = @("containerapp","create","-n","ca-sv3-persistencia","-g",$RG,"--environment",$CAE,
        "--image","$ACR_LOGIN/$($IMG['sv3'])",

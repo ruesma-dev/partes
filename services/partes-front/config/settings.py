@@ -4,8 +4,10 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.parse import quote_plus
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from application.services.obras_agrupadas import Ajustes, ajustes_de
 
 _ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
@@ -52,7 +54,14 @@ class Settings(BaseSettings):
         None, alias="SIGRID_API_FUNCTION_KEY"
     )
     sigrid_api_database: str | None = Field(None, alias="SIGRID_API_DATABASE")
-    sigrid_api_timeout_s: float = Field(30.0, alias="SIGRID_API_TIMEOUT_S")
+    # F-038 (R14, DA4): (0, 200]; el balanceador de sigrid-api corta a 230 s.
+    sigrid_api_timeout_s: float = Field(30.0, alias="SIGRID_API_TIMEOUT_S",
+                                        gt=0, le=200)
+    # F-038 (R2, R3; DA1 = B, DA2 = A): opcional, 1..500.000 (tope de la
+    # instancia); el defecto es el MAX_ROWS_DEFECTO del cliente. Las
+    # lecturas paginadas no lo usan (piden PAGINA_FILAS + 1).
+    sigrid_api_max_rows: int = Field(500_000, alias="SIGRID_API_MAX_ROWS",
+                                     ge=1, le=500_000)
 
     # ------------------------------------------------------------ #
     # partes-transfer (sv5) — registro de los partes APROBADOS en
@@ -69,10 +78,48 @@ class Settings(BaseSettings):
         30.0, alias="COMPROBACION_SIGRID_TIMEOUT_S", gt=0)
     comprobacion_sigrid_lote: int = Field(
         500, alias="COMPROBACION_SIGRID_LOTE", ge=1, le=500)
+    # F-052 (R4, design §10): plazo de la lectura de sincronizar en sv5;
+    # por debajo de los 230 s en que corta el balanceador de sigrid-api.
+    sincronizar_timeout_s: float = Field(
+        150.0, alias="SINCRONIZAR_TIMEOUT_S", gt=0, lt=230)
+    # F-052 (DA18, aprobada el 2026-11-03): modo seco de la comparacion.
+    # true (POR DEFECTO) -> «Sincronizar» no escribe nada en la base
+    #   `partes`: R10 pide a sv5 solo el veredicto y dice que lineas
+    #   pasaria a `borrado_sigrid`. Es lo que garantiza M2 en local.
+    # false -> R10 las pasa a `borrado_sigrid` como F-024. Se pone a
+    #   proposito, despues del punto de control (T8).
+    sincronizar_seco: bool = Field(True, alias="SINCRONIZAR_SECO")
+    # F-052 (R18): lineas por accion de «Sincronizar con Sigrid» (marcar,
+    # traer, papelera, reaprobar, restaurar). Tope del navegador: una
+    # accion relee el ambito y escribe linea a linea con CAS.
+    sincronizar_max_items_accion: int = Field(
+        500, alias="SINCRONIZAR_MAX_ITEMS_ACCION", ge=1, le=5000)
     # F-022 (DA15): obras distintas por aprobacion. sv4 manda a sv5 una
     # peticion por obra, una tras otra; el tope acota la espera del modal.
     aprobacion_max_obras: int = Field(
         10, alias="APROBACION_MAX_OBRAS", ge=1, le=50)
+    # F-060 (DA12, R26 bis): racha de incidencia con CIZ movil. Encendido,
+    # el rol de cada incidencia sale del historico de su persona (ventana
+    # del mes anterior, letra, papelera) y cada `fin` lleva
+    # `racha_registro_ids` para que sv5 MUEVA el CIZ de la racha (UPDATE,
+    # nunca DELETE). APAGADO por defecto: el rol de dev 0926857 tal cual,
+    # sin `racha_registro_ids` ni `avisos_racha`. Mismo nombre que en sv5:
+    # se enciende en sv5 y LUEGO aqui; se apaga aqui y LUEGO en sv5.
+    # Apagar los DOS es la vuelta atras completa (lo ya movido en Sigrid
+    # no se deshace). Este encendido con sv5 apagado da un CIZ por dia.
+    # F-062 (DA1): con el mismo interruptor, el `inicio` lleva
+    # `ciz_mismo_dia` (sv5 escribe su CI* y un CIZ el mismo dia; si la
+    # racha sigue, el siguiente `fin` mueve ese CIZ) y en
+    # `racha_registro_ids` su tramo delante. Quitar solo F-062 es volver
+    # sv4 a su revision anterior; sv5 sigue moviendo lo ya escrito.
+    mover_ciz: bool = Field(False, alias="MOVER_CIZ")
+    # F-085 (parte B, R28, R29): con `MOVER_INICIO` (y `MOVER_CIZ`), un
+    # `inicio` aprobado antes del inicio ya registrado de su racha no da
+    # `racha_desordenada` (sv5 recoloca ese inicio) y la linea que lo tenia
+    # queda `omitido` con `inicio_movido`. APAGADO por defecto. Mismo
+    # nombre que en sv5: se enciende en sv5 y LUEGO aqui; se apaga aqui y
+    # LUEGO en sv5. Lo ya movido en Sigrid no se deshace.
+    mover_inicio: bool = Field(False, alias="MOVER_INICIO")
 
     # ------------------------------------------------------------ #
     # Colas de aprobacion asincrona (F-002). TODAS opcionales: sin
@@ -156,28 +203,26 @@ class Settings(BaseSettings):
     jornadas_admin_enabled: bool = Field(True, alias="JORNADAS_ADMIN_ENABLED")
 
     # --- Festivos del calendario --- #
-    # RESPALDO de los festivos: se usa cuando Sesame no esta configurado
-    # (F-003 apagada) o no responde. No se retira hasta que sesame-api
-    # este desplegado y rodado.
+    # RESPALDO de los festivos: se usa con la tabla de Sesame apagada
+    # (F-003 apagada), para quien no tiene fila o si la tabla no se puede
+    # leer. No se retira hasta que Sesame este encendido y rodado.
     holidays_enabled: bool = Field(True, alias="HOLIDAYS_ENABLED")
     holidays_subdiv: str = Field("MD", alias="HOLIDAYS_SUBDIV")
     # Festivos locales extra (CSV de 'YYYY-MM-DD').
     holidays_extra: str | None = Field(None, alias="HOLIDAYS_EXTRA")
 
     # ------------------------------------------------------------ #
-    # sesame-api (F-003) — festivos REALES por trabajador y tipo de
-    # jornada del contrato. Pasarela de solo lectura sobre Sesame HR,
-    # con clave propia en la cabecera 'x-api-key'.
-    #
-    # OPCIONAL: sin las dos variables el portal usa el respaldo
-    # 'holidays' de siempre y no hace ni una llamada (R7).
+    # Festivos por trabajador (F-003, F-032, F-077). sv4 NO llama a
+    # Sesame: lee la tabla `festivos_trabajador`, que llena sv3 al
+    # ingerir cada parte. FESTIVOS_SESAME_ENABLED es el interruptor de
+    # esa tabla y lo fija `infra/add_sesame_partes.ps1` (DA10). Apagado
+    # (defecto), el portal usa el respaldo 'holidays' de siempre y ni
+    # lee la tabla (R7 de F-003). Las variables de la antigua pasarela
+    # (URL, clave, plazo y TTL de cache) ya no se leen: si siguen en un
+    # .env, se ignoran (R20).
     # ------------------------------------------------------------ #
-    sesame_api_base_url: str | None = Field(None, alias="SESAME_API_BASE_URL")
-    sesame_api_key: str | None = Field(None, alias="SESAME_API_KEY")
-    sesame_api_timeout_s: float = Field(10.0, alias="SESAME_API_TIMEOUT_S")
-    # 6 h: los festivos de un ano no cambian casi nunca, y la cache es lo
-    # que evita que un timeout puntual de Sesame bloquee una aprobacion.
-    sesame_cache_ttl_s: int = Field(21600, alias="SESAME_CACHE_TTL_S")
+    festivos_sesame_enabled: bool = Field(
+        False, alias="FESTIVOS_SESAME_ENABLED")
 
     # ------------------------------------------------------------ #
     # Derivados.
@@ -207,15 +252,12 @@ class Settings(BaseSettings):
 
     @property
     def sesame_enabled(self) -> bool:
-        """Hay pasarela de Sesame cableada (mismo patron que Sigrid).
+        """La tabla de festivos de Sesame esta encendida (F-077, R21).
 
         Mientras sea False, F-003 esta APAGADA: festivos del respaldo, ni
         bloqueos ni avisos, comportamiento identico al anterior.
         """
-        return bool(
-            (self.sesame_api_base_url or "").strip()
-            and (self.sesame_api_key or "").strip()
-        )
+        return self.festivos_sesame_enabled
 
     @property
     def transfer_enabled(self) -> bool:
@@ -239,3 +281,27 @@ class Settings(BaseSettings):
             x.strip() for x in (self.holidays_extra or "").split(",")
             if x.strip()
         )
+
+    # ------------------------------------------------------------ #
+    # F-072 · obras agrupadas (postventa y VAR como entradas). SIN
+    # valores en el codigo (DA11): vacio = apagado. Con VAR_OBRA_COD,
+    # VAR_PARTIDA_DESDE es un entero >= 0 o no arranca (R2). sv4 no usa los alias.
+    # ------------------------------------------------------------ #
+    postventa_obra_cod: str | None = Field(None, alias="POSTVENTA_OBRA_COD")
+    var_obra_cod: str | None = Field(None, alias="VAR_OBRA_COD")
+    var_partida_desde: str | None = Field(None, alias="VAR_PARTIDA_DESDE")
+
+    @property
+    def obras_agrupadas(self) -> Ajustes:
+        """Ajustes validados de las obras agrupadas (gemelo F-072)."""
+        return ajustes_de(
+            postventa_cod=self.postventa_obra_cod,
+            var_cod=self.var_obra_cod,
+            var_desde=self.var_partida_desde,
+        )
+
+    @model_validator(mode="after")
+    def _validar_obras_agrupadas(self) -> Settings:
+        """R2: el error nombra VAR_PARTIDA_DESDE y el servicio no arranca."""
+        self.obras_agrupadas
+        return self

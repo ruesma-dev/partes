@@ -71,6 +71,10 @@ from domain.ports.jornada_empleado_port import (
 
 logger = logging.getLogger(__name__)
 
+#: F-085 (R15): `hora_match_method` de un codigo de hora elegido a mano en
+#: el portal (sv4 `set_registro_hora`); el casado de recurso no lo pisa.
+METODO_MANUAL = "manual"
+
 #: Mapa candef -> jornada semanal por defecto (F-015). El de verdad llega
 #: del cableado (`JORNADA_SEMANAL_POR_CANDEF`, espejo del de sv4); este
 #: existe para que los conciliadores construidos sin el —todos los tests
@@ -336,7 +340,13 @@ class RecursoConciliador:
         (clasificacion del recurso), codigo de hora (su hora laborable/extra)
         y la jornada por defecto (candef). Devuelve solo las claves a pisar;
         las incidencias NO pisan la hora (D2). Emite warning si el codigo de
-        hora impuesto difiere del que ya tenia el registro."""
+        hora impuesto difiere del que ya tenia el registro.
+
+        F-085 (R15, R16, D8): un codigo elegido a mano en el portal
+        (`hora_match_method = "manual"`) no se pisa, sea de horas o de
+        incidencia; solo categoria, `hora_candef` y `recurso_precio_hora`.
+        Si el del recurso difiere, INFO `hora_manual_respetada` con el
+        registro y los codigos (sin nombres ni DNIs)."""
         out: dict = {}
         rec = by_ide.get(ride)
         if rec is not None and rec.restip_res:
@@ -349,16 +359,17 @@ class RecursoConciliador:
         ord_row = hsel.get("ord")
         if ord_row is not None and ord_row.pre is not None:
             out["recurso_precio_hora"] = ord_row.pre
-        tipo = (reg.get("tipo_hora") or "").strip().lower()
-        if tipo not in ("", "normal", "extra"):
-            # Incidencia (V|B|AT|FJ|F|H|M): coge SU codigo del grupo del
-            # recurso (reshor), nunca la ordinaria. Si el recurso no tiene ese
-            # codigo de incidencia, no se pisa (se mantiene el resuelto).
-            hora = (hsel.get("incidencias") or {}).get(tipo.upper())
-        elif tipo == "extra":
-            hora = hsel.get("ext") or hsel.get("ord")  # D3: sin extra -> normal
-        else:
-            hora = hsel.get("ord")
+        hora = self._hora_del_recurso(reg, hsel)
+        if reg.get("hora_match_method") == METODO_MANUAL:
+            # F-085 (R15, R16, D8): el codigo elegido a mano en el portal
+            # no se pisa (como la partida); solo categoria, candef y precio.
+            if hora is not None and reg.get("hora_ide") != hora.horide:
+                logger.info(
+                    "[recurso-concil] hora_manual_respetada registro=%s "
+                    "recurso=%s manual=%s/%s recurso_propone=%s/%s",
+                    reg.get("registro_id"), ride, reg.get("hora_ide"),
+                    reg.get("hora_codigo"), hora.horide, hora.cod)
+            return out
         if hora is None:
             return out
         prev_ide = reg.get("hora_ide")
@@ -380,6 +391,19 @@ class RecursoConciliador:
         out["hora_ext"] = hora.ext
         out["hora_match_method"] = metodo
         return out
+
+    @staticmethod
+    def _hora_del_recurso(reg: dict, hsel: dict):
+        """El codigo de hora que el recurso impone a la linea, o None."""
+        tipo = (reg.get("tipo_hora") or "").strip().lower()
+        if tipo not in ("", "normal", "extra"):
+            # Incidencia (V|B|AT|FJ|F|H|M): coge SU codigo del grupo del
+            # recurso (reshor), nunca la ordinaria. Si el recurso no tiene ese
+            # codigo de incidencia, no se pisa (se mantiene el resuelto).
+            return (hsel.get("incidencias") or {}).get(tipo.upper())
+        if tipo == "extra":
+            return hsel.get("ext") or hsel.get("ord")  # D3: sin extra -> normal
+        return hsel.get("ord")
 
 
     # ----- hmo por obra ----- #
@@ -457,12 +481,16 @@ class RecursoConciliador:
             return self._pasada()
 
     def _pasada(self) -> dict:
-        # Idempotencia: revertir las extras por jornada de pasadas anteriores
-        # (restaurar horas originales y borrar los extra auto) para recalcular
-        # el dia completo desde el estado original del parte. F-037: la
-        # base y sus extras automaticas se congelan JUNTAS; si una ya esta
-        # en Sigrid, la pareja ni se revierte ni se vuelve a partir.
-        self._repository.revert_extras_auto()
+        # Idempotencia: el dia se recalcula desde el estado original del
+        # parte, con las extras por jornada de pasadas anteriores revertidas
+        # (bases restauradas, `extra_auto` fuera). F-037: la base y sus
+        # extras automaticas se congelan JUNTAS; si una ya esta en Sigrid,
+        # la pareja ni se revierte ni se vuelve a partir.
+        # F-069: ese revert ya NO se escribe antes de calcular. La lectura
+        # (`leer_pasada`) lo aplica en memoria y la escritura final
+        # (`escribir_pasada`) hace revert, casados y splits en UNA
+        # transaccion, reutilizando el `id` de las extras que siguen
+        # haciendo falta; nadie ve una pareja a medias.
         # F-046 (R15): lo aplicado en Sigrid se lleva a `partes` ANTES de
         # leer y repartir, para que el dia se calcule ya con ello.
         materializacion = {"materializados": 0, "descuadrados": 0}
@@ -479,7 +507,8 @@ class RecursoConciliador:
         self._jornadas_cache = None
         self._repartos_con_congeladas = 0
 
-        registros = self._repository.fetch_registros_para_recurso()
+        lectura = self._repository.leer_pasada()
+        registros = lectura.registros
         self._vigentes = (self._repository.repartos_vigentes()
                           if self._reajuste else {})
         indice = self._indice()
@@ -542,14 +571,15 @@ class RecursoConciliador:
                 u.update(ov)
                 updates.append(u)
 
-        actualizados = self._repository.apply_recurso_matches(updates)
-
         # Segunda pasada: pasar a extra el exceso de horas ORDINARIAS sobre
         # la JORNADA DEL DIA, por (recurso, dia) across obras.
         splits = self._reclasificar_extras_jornada(
             registros, ride_por_reg, reshor_idx
         )
-        reclasificadas = self._repository.apply_extras_splits(splits)
+        # F-069 (R8, R10): todo lo de fuera ya esta leido; una escritura.
+        escritura = self._repository.escribir_pasada(lectura, updates, splits)
+        actualizados = escritura.actualizados
+        reclasificadas = escritura.aplicados
         guardado = {"propuestos": 0, "mantenidos": 0}
         if self._reajuste:
             guardado = self._guardar_repartos()
@@ -560,9 +590,13 @@ class RecursoConciliador:
         logger.info(
             "[recurso-concil] registros=%s actualizados=%s con_parte=%s "
             "pisados=%s extras_reclasificadas=%s partes_a_revisar=%s "
-            "partes_sin_recurso=%s repartos_con_congeladas=%s",
+            "partes_sin_recurso=%s repartos_con_congeladas=%s "
+            "extras_nuevas=%s extras_reutilizadas=%s extras_borradas=%s "
+            "parejas_cambiadas=%s",
             len(registros), actualizados, con_parte, pisados, reclasificadas,
             a_revisar, sin_recurso, self._repartos_con_congeladas,
+            escritura.nuevas, escritura.reutilizadas, escritura.borradas,
+            escritura.parejas_cambiadas,
         )
         resultado = {
             "registros": len(registros),
@@ -686,9 +720,11 @@ class RecursoConciliador:
           codigo de hora extra en Sigrid, por lo que al traspasarlas se
           quedaran a CERO.
 
-        Solo calcula los 'splits'; la BD la toca el repositorio (que antes
-        revierte las extras automaticas previas, asi el calculo parte siempre
-        del desglose original del parte)."""
+        Solo calcula los 'splits'; la BD la toca el repositorio. Los
+        registros llegan con las extras automaticas previas ya revertidas EN
+        MEMORIA (F-069, `leer_pasada`), asi el calculo parte siempre del
+        desglose original del parte; `escribir_pasada` aplica los splits
+        reutilizando las extras que la pareja ya tenia."""
         grupos: dict[tuple[int, int | None], list[dict]] = defaultdict(list)
         for r in registros:
             if r.get("deleted_at_utc"):

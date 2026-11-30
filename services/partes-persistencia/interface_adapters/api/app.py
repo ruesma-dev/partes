@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
 
@@ -27,42 +28,52 @@ from application.pipelines.persist_parte_pipeline import (
     PersistParteRequest,
 )
 from application.services.empresa_membrete import parsear_alias
+from application.services.entrada_agrupada import ResolutorEntradas
 from application.services.parte_normalizer import ParteNormalizer
 from application.services.partida_conciliador import PartidaConciliador
 from application.services.jornada_resolver import parsear_mapa_semanal
 from application.services.recurso_conciliador import RecursoConciliador
+from application.services.refresco_festivos import RefrescoFestivos
 from application.services.sigrid_matcher_provider import SigridMatcherProvider
 from config.settings import Settings
 from domain.ports.calendario_laboral_port import CalendarioLaboralPort
 from infrastructure.calendario.json_calendario_laboral import (
     JsonCalendarioLaboral,
 )
-from infrastructure.calendario.sesame_calendario_laboral import (
-    SesameCalendarioLaboral,
+from infrastructure.calendario.tabla_calendario_laboral import (
+    TablaCalendarioLaboral,
 )
-from infrastructure.sesame.sesame_api_client import SesameApiClient
 from infrastructure.database.recalculo_seguimiento import (
     SqlAlchemyRecalculoSeguimiento,
 )
 from infrastructure.database.session_factory import SessionFactory
+from infrastructure.database.sqlalchemy_festivos_repository import (
+    SqlAlchemyFestivosRepository,
+)
 from infrastructure.database.sqlalchemy_jornada_repository import (
     SqlAlchemyJornadaRepository,
 )
 from infrastructure.database.sqlalchemy_parte_repository import (
     SqlAlchemyParteRepository,
 )
+from infrastructure.sesame.festivos_sesame_hr import FestivosSesameHr
+from infrastructure.sesame.sesame_hr_client import SesameHrClient
 from infrastructure.sigrid.sigrid_api_client import SigridApiClient
 
 logger = logging.getLogger(__name__)
 
 
-def construir_calendario(settings: Settings) -> CalendarioLaboralPort:
-    """El calendario laboral que usara el computo de extras (F-003).
+def construir_calendario(
+    settings: Settings, repositorio: Any = None
+) -> CalendarioLaboralPort:
+    """El calendario laboral que usara el computo de extras (F-003, F-032).
 
-    Con SESAME_API_* configurado, los festivos REALES de cada trabajador
-    (por su DNI) con el JSON local de respaldo. Sin ellas, el JSON de
-    siempre y ni una llamada de red: la feature va apagada hasta que
-    sesame-api este desplegado.
+    Con Sesame HR configurado (SESAME_BASE_URL y SESAME_TOKEN), los
+    festivos de cada trabajador GUARDADOS en `festivos_trabajador`
+    (`repositorio`), con el JSON local de respaldo para quien no tiene
+    fila (DA19 = B). Las pasadas no llaman nunca a Sesame (R14): la tabla
+    la llena el refresco de la ingesta. Sin Sesame, el JSON de siempre y
+    ni se lee la tabla (R12).
 
     Esta funcion vive fuera de `build_app` porque `build_app` monta la
     SessionFactory contra PostgreSQL y no se puede levantar en la suite;
@@ -71,25 +82,49 @@ def construir_calendario(settings: Settings) -> CalendarioLaboralPort:
     respaldo = JsonCalendarioLaboral(path=settings.calendario_laboral_path)
     if not settings.sesame_enabled:
         logger.info(
-            "[sesame][wiring] DESACTIVADO (faltan SESAME_API_*); los "
+            "[sesame][wiring] DESACTIVADO (faltan SESAME_BASE_URL/"
+            "SESAME_TOKEN); los "
             "festivos salen del JSON local %s.",
             settings.calendario_laboral_path,
         )
         return respaldo
-    cliente = SesameApiClient(
-        base_url=settings.sesame_api_base_url,   # type: ignore[arg-type]
-        api_key=settings.sesame_api_key,         # type: ignore[arg-type]
-        timeout_s=settings.sesame_api_timeout_s,
-    )
+    if repositorio is None:
+        raise ValueError(
+            "con Sesame el calendario necesita el repositorio de "
+            "festivos_trabajador")
     logger.info(
-        "[sesame][wiring] CABLEADO base_url=%s key_len=%s ttl_s=%s "
-        "(respaldo: %s)",
-        settings.sesame_api_base_url, len(settings.sesame_api_key or ""),
-        settings.sesame_cache_ttl_s, settings.calendario_laboral_path,
+        "[sesame][wiring] CABLEADO base_url=%s token_len=%s "
+        "festivos_minimos=%s festivos=tabla (respaldo: %s)",
+        settings.sesame_base_url, len(settings.sesame_token or ""),
+        settings.sesame_festivos_minimos, settings.calendario_laboral_path,
     )
-    return SesameCalendarioLaboral(
-        cliente=cliente, respaldo=respaldo,
-        ttl_seconds=settings.sesame_cache_ttl_s,
+    return TablaCalendarioLaboral(repositorio=repositorio, respaldo=respaldo)
+
+
+def construir_refresco_festivos(
+    settings: Settings, repositorio: Any, calendario: CalendarioLaboralPort
+) -> RefrescoFestivos | None:
+    """El refresco de festivos de la ingesta (F-032, R4); None sin Sesame.
+
+    Es el UNICO que habla con Sesame HR (F-077): su `cliente` es el
+    adaptador `FestivosSesameHr`, que resuelve el DNI con el indice de
+    empleados y pide sus festivos. Tras guardar una fila vacia la cache
+    del calendario (`olvidar`, R15), para que la pasada de esa misma
+    ingesta ya la use.
+    """
+    if not settings.sesame_enabled:
+        return None
+    cliente = SesameHrClient(
+        base_url=settings.sesame_base_url,   # type: ignore[arg-type]
+        token=settings.sesame_token,         # type: ignore[arg-type]
+        timeout_s=settings.sesame_timeout_s,
+    )
+    return RefrescoFestivos(
+        cliente=FestivosSesameHr(cliente=cliente),
+        repositorio=repositorio,
+        minimo=settings.sesame_festivos_minimos,
+        ahora_utc=lambda: datetime.now(timezone.utc),
+        al_guardar=getattr(calendario, "olvidar", lambda: None),
     )
 
 
@@ -136,6 +171,7 @@ def construir_casado_sigrid(
     repository: Any,
     jornadas: Any,
     mapa_semanal: dict[float, float],
+    calendario: CalendarioLaboralPort | None = None,
 ) -> tuple[
     SigridApiClient | None,
     SigridMatcherProvider | None,
@@ -147,7 +183,9 @@ def construir_casado_sigrid(
     Separada de `build_app` (que monta PostgreSQL) para poder probar el
     cableado de F-023: sin `SIGRID_EMPRESA`, con la tabla de alias del
     membrete y con el conciliador usando el MISMO indice de personas que
-    la ingesta (`indice_provider`).
+    la ingesta (`indice_provider`). F-032: `calendario` es el que cablea
+    `build_app` (el mismo cuya cache invalida el refresco); sin el, el de
+    `construir_calendario(settings)`.
     """
     if not settings.sigrid_credentials_present:
         logger.warning(
@@ -175,6 +213,8 @@ def construir_casado_sigrid(
     partida_conciliador = PartidaConciliador(
         repository=repository,
         lookup=sigrid_client,
+        # F-072 (R20): las lineas sin marca de una obra agrupada, a `sin`.
+        ajustes=settings.obras_agrupadas,
     )
     # Conciliacion de recurso/parte de trabajo (mismo cliente Sigrid:
     # lee reshor + hmo por obra; las fichas y recursos, del indice del
@@ -182,7 +222,8 @@ def construir_casado_sigrid(
     recurso_conciliador = RecursoConciliador(
         repository=repository,
         lookup=sigrid_client,
-        calendario=construir_calendario(settings),
+        calendario=(calendario if calendario is not None
+                    else construir_calendario(settings)),
         jornada_ordinaria_horas=settings.jornada_ordinaria_horas,
         candef_minimo=settings.candef_minimo_valido,
         mapa_semanal=mapa_semanal,
@@ -200,6 +241,21 @@ def construir_casado_sigrid(
     )
     return (sigrid_client, matcher_provider, partida_conciliador,
             recurso_conciliador)
+
+
+def construir_entradas(settings: Settings,
+                       sigrid_client: Any) -> ResolutorEntradas | None:
+    """F-072: el resolutor de entradas de obras agrupadas, con el MISMO
+    cliente de Sigrid del casado. None sin Sigrid o con postventa y VAR
+    apagados (R3: el casado de obra es el de siempre)."""
+    ajustes = settings.obras_agrupadas
+    if sigrid_client is None or not ajustes.activo:
+        logger.info("[svc3][wiring] obras agrupadas APAGADAS")
+        return None
+    logger.info(
+        "[svc3][wiring] obras agrupadas ENCENDIDAS postventa=%s var=%s "
+        "desde=%s", ajustes.postventa_cod, ajustes.var_cod, ajustes.var_desde)
+    return ResolutorEntradas(lookup=sigrid_client, ajustes=ajustes)
 
 
 def build_app(settings: Settings) -> FastAPI:
@@ -223,6 +279,15 @@ def build_app(settings: Settings) -> FastAPI:
     repository.initialize()
 
     # ----------------------------------------------------------- #
+    # Festivos (F-032): con Sesame, la tabla `festivos_trabajador` como
+    # calendario y el refresco en la ingesta; sin el, el JSON.
+    # ----------------------------------------------------------- #
+    festivos_repo = SqlAlchemyFestivosRepository(session_factory)
+    calendario = construir_calendario(settings, festivos_repo)
+    refresco_festivos = construir_refresco_festivos(
+        settings, festivos_repo, calendario)
+
+    # ----------------------------------------------------------- #
     # Sigrid (casado). Solo si hay credenciales.
     # ----------------------------------------------------------- #
     (sigrid_client, matcher_provider, partida_conciliador,
@@ -231,6 +296,7 @@ def build_app(settings: Settings) -> FastAPI:
             settings, repository=repository,
             jornadas=SqlAlchemyJornadaRepository(session_factory),
             mapa_semanal=mapa_semanal,
+            calendario=calendario,
         )
     )
 
@@ -264,6 +330,9 @@ def build_app(settings: Settings) -> FastAPI:
             "El parte se guarda sin archivar el PDF."
         )
 
+    # F-043 (R33) / F-047 (R10): UN adaptador de seguimiento, el mismo para
+    # el pipeline (marca el parte nuevo) y para el worker (app.state).
+    recalculo_seguimiento = SqlAlchemyRecalculoSeguimiento(session_factory)
     pipeline = PersistPartePipeline(
         repository=repository,
         normalizer=ParteNormalizer(
@@ -275,6 +344,9 @@ def build_app(settings: Settings) -> FastAPI:
         sharepoint_uploader=sharepoint_uploader,
         partida_conciliador=partida_conciliador,
         recurso_conciliador=recurso_conciliador,
+        recalculo_seguimiento=recalculo_seguimiento,
+        refresco_festivos=refresco_festivos,
+        entradas=construir_entradas(settings, sigrid_client),
     )
 
     # ----------------------------------------------------------- #
@@ -290,8 +362,7 @@ def build_app(settings: Settings) -> FastAPI:
     # None sin Sigrid cableado.
     app.state.recurso_conciliador = recurso_conciliador
     # F-043 (R33): el worker marca con el el recalculo «terminado».
-    app.state.recalculo_seguimiento = SqlAlchemyRecalculoSeguimiento(
-        session_factory)
+    app.state.recalculo_seguimiento = recalculo_seguimiento
 
     @app.get("/health")
     def health() -> Dict[str, Any]:

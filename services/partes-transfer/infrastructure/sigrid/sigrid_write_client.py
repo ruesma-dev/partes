@@ -35,6 +35,11 @@ F-053: en Sigrid no se borra. Pisar un conflicto confirmado pone la linea a
 de este cliente elimina filas; `lineas_existentes` dice si cada linea esta
 enlazada (`_expr_enlazada`, la misma expresion que el reajuste).
 
+F-060: el CIZ de una racha de incidencia se MUEVE al dia nuevo con
+`stmt_mover_linea` (un `UPDATE` de fecha, synckey y parte de la misma
+linea, con guarda en el parte de origen y en el de destino); lo localiza
+`lineas_de_racha` por las synckeys de la racha que manda sv4.
+
 F-023: la empresa de la cabecera (``con.emp``) es la de la OBRA destino,
 no una variable de entorno; el correlativo ``PT<AA>/NNNNN`` es por empresa
 y el ``INSERT INTO hmo`` localiza su cabecera por codigo, tipo y empresa.
@@ -52,8 +57,9 @@ import httpx
 
 from application.services.cuenta_analitica import indexar_cuentas
 from domain.models.registro_models import (
-    HoraRecurso, LineaSigrid, ObraEntrada, ParteDestino, ParteSigrid,
-    PartidaCuenta, RecursoSigrid,
+    PREFIJO_FRANQUICIA, HoraRecurso, LineaSigrid, LineaSincronizar,
+    ObraEntrada, ParteDestino, ParteSigrid, PartidaCuenta, PartidaHoja,
+    RecursoSigrid,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,6 +72,10 @@ LOTE_RECURSOS = 500
 #: `ide` por lectura en la comprobacion de lineas (F-024, R7).
 LOTE_COMPROBACION = 200
 
+#: F-038 (R2, DA1 = B): `max_rows` de toda lectura si no se pasa otro; el
+#: tope de la instancia de sigrid-api. Igual que `SIGRID_API_MAX_ROWS`.
+MAX_ROWS_DEFECTO = 500_000
+
 #: F-046 (R21, DA17): enlaces de `hmores` con albaran, factura, dedicacion
 #: y nomina. Una linea con alguno distinto de 0 no se reajusta.
 ENLACES_HMORES: tuple[str, ...] = (
@@ -76,8 +86,65 @@ ENLACES_HMORES: tuple[str, ...] = (
 _DNI_SQL = "REPLACE(REPLACE(UPPER(ISNULL({campo},'')),'-',''),' ','')"
 
 
+#: F-062 (DA3): sufijo de la synckey del CIZ que el `inicio` escribe el
+#: mismo dia que su CI* (el «hermano»): `partes:<id>:ciz`.
+SUFIJO_CIZ = ":ciz"
+
+
 def synckey_de(registro_id: int) -> str:
     return f"{PREFIJO_SYNCKEY}{int(registro_id)}"
+
+
+def synckey_ciz_de(registro_id: int) -> str:
+    """F-062 (R20): la synckey del CIZ hermano del inicio `registro_id`.
+    Al moverse, el hermano pasa a la synckey del dia nuevo (`partes:<D>`)."""
+    return f"{synckey_de(registro_id)}{SUFIJO_CIZ}"
+
+
+def synckey_franquicia(ajuste_id: int) -> str:
+    """F-056 (R31, DA14): la synckey de la linea de ajuste de la franquicia
+    `ajuste_id` (`franquicia_ajuste.id` de sv4)."""
+    return f"{PREFIJO_FRANQUICIA}{int(ajuste_id)}"
+
+
+def _entero(texto: str) -> int | None:
+    """El id de una synckey, con la MISMA conversion que
+    `registro_de_synckey` (`int`): lo que alli no es un registro, aqui
+    tampoco."""
+    try:
+        return int(texto)
+    except ValueError:
+        return None
+
+
+def origen_de(synckey: str | None) -> tuple[str, int | None, int | None]:
+    """F-052 (R2, DA12): `(origen, registro_id, ajuste_id)` de una synckey.
+
+    `partes:<id>` -> `partes`; `partes:<id>:ciz` (F-062) -> `ciz` con el id
+    de su inicio; `partes:franquicia:<id>` (F-056) -> `franquicia` con el
+    id del ajuste; vacia -> `manual`; cualquier otra (otro prefijo, o un
+    `partes:` sin id) -> `ajena`. sv4 no conoce el formato."""
+    sk = (synckey or "").strip()
+    if not sk:
+        return ("manual", None, None)
+    if sk.startswith(PREFIJO_FRANQUICIA):
+        ajuste = _entero(sk[len(PREFIJO_FRANQUICIA):])
+        if ajuste is not None:
+            return ("franquicia", None, ajuste)
+        return ("ajena", None, None)
+    if sk.startswith(PREFIJO_SYNCKEY):
+        resto, origen = sk[len(PREFIJO_SYNCKEY):], "partes"
+        if resto.endswith(SUFIJO_CIZ):
+            resto, origen = resto[:-len(SUFIJO_CIZ)], "ciz"
+        registro = _entero(resto)
+        if registro is not None:
+            return (origen, registro, None)
+    return ("ajena", None, None)
+
+
+def _opcional(valor: Any) -> int | None:
+    """Un ide de Sigrid: 0 o NULL es «ninguno»."""
+    return int(valor) if valor else None
 
 
 class SigridWriteClient:
@@ -91,6 +158,7 @@ class SigridWriteClient:
         max_statements: int = 15,
         tip_parte: int = 35,
         est_parte: int = 1,
+        max_rows: int = MAX_ROWS_DEFECTO,
     ) -> None:
         self._base = base_url.rstrip("/")
         self._headers = {"x-functions-key": function_key,
@@ -100,6 +168,10 @@ class SigridWriteClient:
         self._max_st = int(max_statements)
         self._tip = int(tip_parte)
         self._est = int(est_parte)
+        self._max_rows = int(max_rows)
+        # F-038 (R6): limites efectivos, sin la clave.
+        logger.info("[sigrid-write] Instanciado. database=%s timeout_s=%s "
+                    "max_rows=%s", self._db, self._timeout, self._max_rows)
 
     # ----------------------------- HTTP ----------------------------- #
 
@@ -109,7 +181,7 @@ class SigridWriteClient:
                            "database": self._db, "sql": sql,
                            "parameters": params,
                            "timeout_seconds": int(self._timeout),
-                           "max_rows": 1000})
+                           "max_rows": self._max_rows})
         if r.status_code >= 400:
             raise RuntimeError(f"sigrid-api read HTTP {r.status_code}: "
                                f"{r.text[:400]}")
@@ -356,6 +428,23 @@ class SigridWriteClient:
                 caa_cod=(f["caacod"] or "").strip() or None)
         return out
 
+    def partidas_de_obra(self, obra_ide: int) -> list[PartidaHoja]:
+        """F-072 (R36, R37, R39): el presupuesto de una obra agrupada en UNA
+        lectura (con el `max_rows` de siempre; `truncated` es error en
+        `_read`): cada partida, si es hoja (ninguna otra cuelga de ella) y
+        si esta activa (`tipdes = 0`)."""
+        filas = self._read(
+            "SELECT p.ide AS ide, p.cod AS cod, p.res AS res, "
+            "p.tipdes AS tipdes, CASE WHEN EXISTS (SELECT 1 FROM obrparpar h "
+            "WHERE h.padide = p.ide) THEN 1 ELSE 0 END AS hijos "
+            "FROM obrparpar p WHERE p.obride = ? ORDER BY p.ide",
+            [int(obra_ide)])
+        return [PartidaHoja(
+            ide=int(f["ide"]), cod=(f["cod"] or "").strip() or None,
+            res=(f["res"] or "").strip() or None,
+            es_hoja=not int(f["hijos"] or 0),
+            activa=int(f["tipdes"] or 0) == 0) for f in filas]
+
     def siguiente_cod_pt(self, ano: int, empresa: int) -> str:
         """Siguiente `PT<AA>/NNNNN` de ESA empresa (F-023, R33): el
         correlativo es por empresa y los numeros se repiten entre ellas."""
@@ -376,11 +465,15 @@ class SigridWriteClient:
         return int((filas[0]["m"] if filas else 0) or 0)
 
     def lineas_existentes(
-        self, hmoide: int, resides: Iterable[int], fechas: Iterable[int]
+        self, hmoide: int, resides: Iterable[int], fechas: Iterable[int],
+        con_partida: bool = False,
     ) -> list[LineaSigrid]:
         """Lineas del parte `hmoide` de esos recursos y dias (choques del
         paso 7). F-053 (R9): con `enlazada` (la misma expresion que
-        `lineas_para_reajuste`) y su `hmoide`, para el INFO de R13."""
+        `lineas_para_reajuste`) y su `hmoide`, para el INFO de R13.
+        F-072 (R38): con `con_partida`, tambien `hmores.paride` (en una obra
+        agrupada el choque exige la misma partida); sin el, la lectura de
+        siempre."""
         res = sorted({int(i) for i in resides if i})
         fec = sorted({int(f) for f in fechas if f})
         if not res or not fec:
@@ -392,7 +485,8 @@ class SigridWriteClient:
             "hmores.fec AS fec, hmores.horide AS horide, "
             "auxhor.cod AS hora, hmores.can AS can, "
             "hmores.tot AS tot, hmores.synckey AS synckey, "
-            f"CASE WHEN {self._expr_enlazada()} THEN 1 ELSE 0 END "
+            + ("hmores.paride AS paride, " if con_partida else "")
+            + f"CASE WHEN {self._expr_enlazada()} THEN 1 ELSE 0 END "
             "AS enlazada FROM hmores "
             "LEFT JOIN auxhor ON auxhor.ide = hmores.horide "
             f"WHERE hmores.hmoide = ? AND hmores.reside IN ({m_r}) "
@@ -407,7 +501,9 @@ class SigridWriteClient:
                 horide=int(f["horide"] or 0) or None,
                 hora_codigo=f["hora"], can=f["can"], tot=f["tot"], synckey=sk,
                 nuestra=bool(sk and sk.startswith(PREFIJO_SYNCKEY)),
-                hmoide=int(hmoide), enlazada=bool(f["enlazada"])))
+                hmoide=int(hmoide), enlazada=bool(f["enlazada"]),
+                paride=(int(f.get("paride") or 0) or None) if con_partida
+                else None))
         return out
 
     def lineas_por_synckey(self, claves: Iterable[str]) -> dict[str, LineaSigrid]:
@@ -437,6 +533,43 @@ class SigridWriteClient:
                     synckey=sk, nuestra=True)
                 setattr(ls, "hmoide", int(f["hmoide"] or 0))
                 out[sk] = ls
+        return out
+
+    def lineas_de_racha(
+        self, claves: Iterable[str | None]
+    ) -> dict[str, LineaSigrid]:
+        """F-060 (R13): nuestras lineas por synckey con lo que el CIZ movil
+        necesita: codigo de hora, `can`, `tex` (marca de pruebas, R19),
+        `pos`, su parte y si esta enlazada (`_expr_enlazada`, la misma
+        expresion que el reajuste y los choques). En lotes de
+        `LOTE_COMPROBACION`; un `truncated` es una excepcion."""
+        ks = sorted({k for k in claves if k})
+        out: dict[str, LineaSigrid] = {}
+        for i in range(0, len(ks), LOTE_COMPROBACION):
+            trozo = ks[i:i + LOTE_COMPROBACION]
+            marcas = ",".join("?" for _ in trozo)
+            filas = self._read(
+                "SELECT hmores.ide AS ide, hmores.hmoide AS hmoide, "
+                "hmores.reside AS reside, hmores.fec AS fec, "
+                "hmores.horide AS horide, auxhor.cod AS hora, "
+                "hmores.can AS can, hmores.tot AS tot, "
+                "hmores.synckey AS synckey, hmores.tex AS tex, "
+                "hmores.pos AS pos, "
+                f"CASE WHEN {self._expr_enlazada()} THEN 1 ELSE 0 END "
+                "AS enlazada "
+                "FROM hmores LEFT JOIN auxhor ON auxhor.ide = hmores.horide "
+                f"WHERE hmores.synckey IN ({marcas})", trozo)
+            for f in filas:
+                sk = (f["synckey"] or "").strip()
+                out[sk] = LineaSigrid(
+                    ide=int(f["ide"]), reside=int(f["reside"] or 0),
+                    fecha_int=int(f["fec"] or 0),
+                    horide=int(f["horide"] or 0) or None,
+                    hora_codigo=f["hora"], can=f["can"], tot=f["tot"],
+                    synckey=sk, nuestra=True,
+                    hmoide=int(f["hmoide"] or 0) or None,
+                    enlazada=bool(f["enlazada"]), tex=f["tex"],
+                    pos=None if f["pos"] is None else int(f["pos"]))
         return out
 
     # ------------------ comprobacion (F-024, solo lectura) ------------------ #
@@ -583,6 +716,46 @@ class SigridWriteClient:
                                int(mes), int(caaide), (tex or ""), synckey,
                                int(hmoide), self._est, *ides_pisadas]}
 
+    def stmt_insert_inicio_con_fin(
+        self, *, hmoide: int, obra: ObraEntrada, reside: int, fecha_int: int,
+        paride: int | None, ano: int, mes: int, tex: str | None,
+        pos: int, horide: int, pre: float, caaide: int, synckey: str,
+        pos_fin: int, horide_fin: int, pre_fin: float, caaide_fin: int,
+        synckey_fin: str,
+    ) -> dict:
+        """F-062 (R13, DA2): el CI* del `inicio` y su CIZ hermano en UNA
+        sentencia de dos filas, atomica en SQL Server (las dos o ninguna),
+        sin depender del corte en lotes de `escribir`.
+
+        Columnas y valores de `stmt_insert_linea`; `can` y `tot` literales
+        0 (las incidencias van sin horas). La fila `k` = 0 es el CI* y la
+        `k` = 1 el hermano (`horide`, `pre`, cuenta, `pos` y synckey
+        propios; su `ide` es el siguiente al del CI*). La guarda de parte
+        abierto de F-034 vale para las dos filas y, solo en la del hermano,
+        que no exista ya una linea con su synckey (reentrega o carrera)."""
+        cenide = int(getattr(obra, "cenide", 0) or 0)
+        sql = (
+            "INSERT INTO hmores (ide, hmoide, reside, cenide, obride, paride, "
+            "pos, fec, horide, can, pre, tot, ano, mes, fac, ortide, caaide, "
+            "tex, synckey) SELECT x.n + v.k, ?, ?, ?, ?, ?, v.pos, ?, "
+            "v.horide, 0, v.pre, 0, ?, ?, 0, 0, v.caaide, ?, v.synckey "
+            "FROM (SELECT ISNULL(MAX(ide),0)+1 AS n FROM hmores "
+            "WITH (UPDLOCK, HOLDLOCK)) x "
+            "CROSS JOIN (VALUES (0, ?, ?, ?, ?, ?), (1, ?, ?, ?, ?, ?)) "
+            "v(k, pos, horide, pre, caaide, synckey) "
+            f"WHERE {self._guarda_parte_abierto('?')} "
+            "AND (v.k = 0 OR NOT EXISTS (SELECT 1 FROM hmores s "
+            "WHERE s.synckey = ?))")
+        return {"sql": sql,
+                "parameters": [int(hmoide), int(reside), cenide, int(obra.ide),
+                               int(paride or 0), int(fecha_int), int(ano),
+                               int(mes), (tex or ""),
+                               int(pos), int(horide), float(pre), int(caaide),
+                               synckey,
+                               int(pos_fin), int(horide_fin), float(pre_fin),
+                               int(caaide_fin), synckey_fin,
+                               int(hmoide), self._est, synckey_fin]}
+
     def stmt_anular_linea(self, *, ide: int, reside: int, fecha_int: int,
                           horide: int | None, antes: float | None) -> dict:
         """F-053 (R2, R3, DA12): pisar un conflicto confirmado pone la linea
@@ -599,6 +772,128 @@ class SigridWriteClient:
             + self._guarda_parte_abierto("hmores.hmoide")),
             "parameters": [int(ide), int(reside), int(fecha_int),
                            int(horide or 0), float(antes or 0), self._est]}
+
+    def stmt_mover_linea(
+        self, *, linea: LineaSigrid, destino: ObraEntrada, hmoide: int,
+        pos: int, fecha_int: int, synckey: str, paride: int | None,
+        caaide: int, ano: int, mes: int,
+    ) -> dict:
+        """F-060 (R20, R21, DA3): el CIZ de la racha pasa al dia D con UN
+        `UPDATE` de esa misma linea (en Sigrid no se borra): fecha,
+        synckey del registro de D y, del parte elegido para D (F-031), su
+        `hmoide`, la obra y el centro de `destino` (como
+        `stmt_insert_linea`), la partida y la cuenta de la accion de D, el
+        periodo y la `pos`. `can`, `tot`, `pre`, `horide`, `reside`, `tex`
+        y los enlaces no cambian.
+
+        `WHERE` optimista con lo leido (`ide`, recurso, fecha, codigo y
+        synckey), sin horas y sin enlaces, y la guarda de parte abierto de
+        F-034 dos veces: SQL Server evalua el `WHERE` sobre la fila ANTES
+        del `UPDATE`, asi que la primera mira el parte de ORIGEN
+        (`hmores.hmoide`) y la segunda el de DESTINO (parametro). Si algo
+        cambio, 0 filas: lo descubre la relectura por synckey (R23)."""
+        cenide = int(getattr(destino, "cenide", 0) or 0)
+        return {"sql": (
+            "UPDATE hmores SET fec = ?, synckey = ?, hmoide = ?, obride = ?, "
+            "cenide = ?, paride = ?, caaide = ?, ano = ?, mes = ?, pos = ? "
+            "WHERE ide = ? AND reside = ? AND fec = ? "
+            "AND ISNULL(horide, 0) = ? AND synckey = ? "
+            "AND ISNULL(can, 0) = 0 "
+            f"AND NOT ({self._expr_enlazada()}) "
+            f"AND {self._guarda_parte_abierto('hmores.hmoide')} "
+            f"AND {self._guarda_parte_abierto('?')}"),
+            "parameters": [int(fecha_int), synckey, int(hmoide),
+                           int(destino.ide), cenide, int(paride or 0),
+                           int(caaide), int(ano), int(mes), int(pos),
+                           int(linea.ide), int(linea.reside),
+                           int(linea.fecha_int), int(linea.horide or 0),
+                           linea.synckey, self._est, int(hmoide), self._est]}
+
+    # -------------- sincronizar (F-052, solo lectura) -------------- #
+
+    def _sql_sincronizar(self) -> str:
+        """F-052 (R2, design §7): columnas comunes de las dos lecturas. Sin
+        `tex`, nombres ni DNIs (R1); `enlazada` con `_expr_enlazada`."""
+        return (
+            "SELECT hmores.ide AS ide, hmores.hmoide AS hmoide, "
+            "pc.cod AS parte_cod, pc.est AS parte_est, "
+            "hmores.obride AS obride, oc.cod AS obra_cod, "
+            "hmores.reside AS reside, hmores.fec AS fec, "
+            "hmores.horide AS horide, auxhor.cod AS hora_cod, "
+            "auxhor.ext AS hora_ext, hmores.paride AS paride, "
+            "obrparpar.cod AS partida_cod, hmores.can AS can, "
+            "hmores.tot AS tot, hmores.synckey AS synckey, "
+            f"CASE WHEN {self._expr_enlazada()} THEN 1 ELSE 0 END "
+            "AS enlazada FROM hmores "
+            "LEFT JOIN con pc ON pc.ide = hmores.hmoide "
+            "LEFT JOIN con oc ON oc.ide = hmores.obride "
+            "LEFT JOIN auxhor ON auxhor.ide = hmores.horide "
+            "LEFT JOIN obrparpar ON obrparpar.ide = hmores.paride ")
+
+    @staticmethod
+    def _a_linea_sincronizar(f: dict) -> LineaSincronizar:
+        origen, registro_id, ajuste_id = origen_de(f["synckey"])
+        return LineaSincronizar(
+            hmores_ide=int(f["ide"]), hmoide=_opcional(f["hmoide"]),
+            parte_cod=f["parte_cod"],
+            parte_est=None if f["parte_est"] is None else int(f["parte_est"]),
+            obra_ide=_opcional(f["obride"]), obra_cod=f["obra_cod"],
+            recurso_ide=_opcional(f["reside"]),
+            fecha_int=_opcional(f["fec"]), hora_ide=_opcional(f["horide"]),
+            hora_cod=f["hora_cod"],
+            hora_ext=None if f["hora_ext"] is None else int(f["hora_ext"]),
+            partida_ide=_opcional(f["paride"]),
+            partida_cod=f["partida_cod"],
+            can=None if f["can"] is None else float(f["can"]),
+            tot=None if f["tot"] is None else float(f["tot"]),
+            enlazada=bool(f["enlazada"]), origen=origen,
+            registro_id=registro_id, ajuste_id=ajuste_id)
+
+    def lineas_sincronizar(
+        self, *, desde: int, hasta: int, obra_ide: int | None = None,
+        recurso_ide: int | None = None,
+    ) -> list[LineaSincronizar]:
+        """F-052 (R1, R3; DA11): las lineas de la obra O del recurso con
+        `fec` en [desde, hasta], ordenadas por `hmores.ide`.
+
+        Cada pagina pide el limite real (`self._max_rows`, el mismo
+        `max_rows` de `_read`) y solo se lee otra si la ultima vino llena:
+        una pagina justa no es error. `truncated` es una excepcion (la
+        lanza `_read`): nunca se devuelven parciales."""
+        if (obra_ide is None) == (recurso_ide is None):
+            raise ValueError("lineas_sincronizar: obra_ide o recurso_ide, "
+                             "uno y solo uno")
+        columna, valor = (("obride", obra_ide) if obra_ide is not None
+                          else ("reside", recurso_ide))
+        sql = (self._sql_sincronizar()
+               + f"WHERE hmores.{columna} = ? "
+               "AND hmores.fec BETWEEN ? AND ? "
+               "ORDER BY hmores.ide OFFSET ? ROWS FETCH NEXT ? ROWS ONLY")
+        out: list[LineaSincronizar] = []
+        desplazamiento = 0
+        while True:
+            filas = self._read(sql, [int(valor), int(desde), int(hasta),
+                                     desplazamiento, self._max_rows])
+            out.extend(self._a_linea_sincronizar(f) for f in filas)
+            if len(filas) < self._max_rows:
+                return out
+            desplazamiento += len(filas)
+
+    def lineas_sincronizar_por_synckey(
+        self, claves: Iterable[str | None]
+    ) -> list[LineaSincronizar]:
+        """F-052 (R1): las lineas con esas synckeys, esten donde esten, en
+        lotes de `LOTE_COMPROBACION` y sin paginar (agregado acotado)."""
+        ks = sorted({k for k in claves if k})
+        out: list[LineaSincronizar] = []
+        for i in range(0, len(ks), LOTE_COMPROBACION):
+            trozo = ks[i:i + LOTE_COMPROBACION]
+            marcas = ",".join("?" for _ in trozo)
+            filas = self._read(
+                self._sql_sincronizar()
+                + f"WHERE hmores.synckey IN ({marcas})", trozo)
+            out.extend(self._a_linea_sincronizar(f) for f in filas)
+        return out
 
     # ------------------ reajuste (F-046): lecturas ------------------ #
 
@@ -796,3 +1091,69 @@ class SigridWriteClient:
                 "sigrid-api no devolvio las filas por sentencia: "
                 f"{str(body)[:400]}")
         return [int(x.get("affected_rows") or 0) for x in resultados]
+
+    # ------------------ franquicia de extras (F-056) ------------------ #
+
+    #: R23, DA3: extras NETAS `HE*` del recurso en el periodo, de todas las
+    #: obras y partes (cualquier estado), sin la propia linea de ajuste.
+    _SQL_EXTRAS_PERIODO = (
+        "SELECT ISNULL(SUM(h.can), 0) AS extras FROM hmores h "
+        "JOIN auxhor a ON a.ide = h.horide WHERE h.reside = ? "
+        "AND h.fec BETWEEN ? AND ? AND a.cod LIKE 'HE%' "
+        "AND ISNULL(h.synckey, '') <> ?")
+
+    @staticmethod
+    def synckey_franquicia(ajuste_id: int) -> str:
+        """La de `synckey_franquicia` del modulo, a mano del pipeline."""
+        return synckey_franquicia(ajuste_id)
+
+    def extras_del_periodo(self, reside: int, inicio: int, fin: int,
+                           excluir: str) -> float:
+        """R23: UNA lectura agregada; `inicio` y `fin` (`YYYYMMDD`)
+        incluidos y `excluir` la synckey del ajuste. Un `truncated` o un
+        fallo es una excepcion (nunca se decide con datos parciales)."""
+        filas = self._read(self._SQL_EXTRAS_PERIODO,
+                           [int(reside), int(inicio), int(fin), excluir])
+        return float((filas[0]["extras"] if filas else 0) or 0.0)
+
+    #: R39, R47: la definicion del campo extendido, SOLO de tip 33 (el
+    #: recurso) y con el `cod` como PARAMETRO (DA30).
+    _SQL_DEFINICION_CAMPO_EXT = (
+        "SELECT defext.ide AS ide, defext.camtip AS camtip FROM defext "
+        "WHERE defext.tip = 33 AND defext.cod = ?")
+
+    def definicion_campo_ext(self, cod: str) -> list[dict]:
+        """R38, R39: TODAS las definiciones de `defext` de tip 33 con ese
+        `cod` (`[{ide, camtip}]`); cuantas haya y su `camtip` los juzga
+        `franquicia.motivo_definicion`. Un fallo o un `truncated` es una
+        excepcion."""
+        filas = self._read(self._SQL_DEFINICION_CAMPO_EXT, [cod])
+        return [{"ide": f.get("ide"), "camtip": f.get("camtip")}
+                for f in filas]
+
+    def valores_campo_ext(self, resides: Iterable[int],
+                          cod: str) -> dict[int, list]:
+        """R1, R40, R47, R48: los `valn` del campo `cod` de cada recurso, por
+        `res.ide` (= `con.ide` de tip 33) y NUNCA por DNI: `reside` -> lista
+        de los valores de sus filas de `conext` (NULL es None; [] sin fila,
+        DA29), en lotes de `LOTE_RECURSOS`. `LEFT JOIN` desde `con`: un
+        recurso que no es un `con` de tip 33 no sale (el pipeline lo da por
+        `invalida`) y las filas de otro `tip` con el mismo `cod` (el `10` de
+        tip 42) nunca se leen. Un fallo o un `truncated` es una
+        excepcion."""
+        ides = sorted({int(i) for i in resides if i})
+        out: dict[int, list] = {}
+        for i in range(0, len(ides), LOTE_RECURSOS):
+            trozo = ides[i:i + LOTE_RECURSOS]
+            marcas = ",".join("?" for _ in trozo)
+            filas = self._read(
+                "SELECT con.ide AS reside, conext.ide AS extide, "
+                "conext.valn AS valor FROM con LEFT JOIN conext "
+                "ON conext.conide = con.ide AND conext.cod = ? "
+                f"WHERE con.tip = 33 AND con.ide IN ({marcas})",
+                [cod, *trozo])
+            for f in filas:
+                valores = out.setdefault(int(f["reside"]), [])
+                if f.get("extide") is not None:
+                    valores.append(f.get("valor"))
+        return out

@@ -27,7 +27,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
 from sqlalchemy import func, or_, select, text, update
-from sqlalchemy.orm import selectinload
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload, selectinload
 
 from infrastructure.database.orm_models import (
     REPARTO_APLICADO,
@@ -38,6 +39,8 @@ from infrastructure.database.orm_models import (
     DedicacionBandejaOrm,
     EmpleadoAliasOrm,
     EmpleadoJornadaOrm,
+    FestivoTrabajadorOrm,
+    FranquiciaAjusteOrm,
     ParteDocumentOrm,
     ParteRegistroOrm,
     RepartoPendienteOrm,
@@ -46,7 +49,14 @@ from infrastructure.database.orm_models import (
 )
 from infrastructure.database.session_factory import SessionFactory
 from application.services import text_match as tm
+from application.services.clase_hora import es_codigo_fin
+from application.services.conversion_clase import ClaseNueva
+from application.services.conversion_clase import decidir as decidir_clase
 from application.services.jornada_admin import columnas_patron
+from application.services.obras_agrupadas import (
+    MARCAS_ENTRADA,
+    codigo_entrada,
+)
 from application.services.empresas import empresas_de_fila, texto_empresas
 from application.services.congelacion import (
     ESTADO_BORRADO_SIGRID,
@@ -62,6 +72,16 @@ from application.services.congelacion import (
     motivo_congelacion_linea,
     vive_fuera,
 )
+from application.services.parte_vacio import (
+    DuplicadoActivoError,
+    empleados_leidos,
+    es_retirado,
+    marca_retirado,
+    motivo_exclusion_limpieza,
+)
+from application.services import partes_con_problemas as pcp
+from application.services.congelacion import MOTIVO_DOC_APROBADO
+from application.services import franquicia as fq
 from application.services.reparto_aviso import (
     DECISION_APLICAR,
     DECISION_MANTENER,
@@ -83,8 +103,10 @@ from application.services.edicion_celda import (
 from application.services.seguimiento_recalculo import (
     ESTADO_NO_EXISTE,
     ESTADO_PENDIENTE,
+    MOTIVO_NUEVO,
     RecalculandoError,
     estado_seguimiento,
+    motivo_espera,
 )
 from application.services.incidencias_horas import (
     NIVEL_AVISO,
@@ -94,11 +116,33 @@ from application.services.incidencias_horas import (
     TablaIncidencias,
     detectar,
 )
+from application.services.racha_incidencia import (
+    FIN,
+    INICIO,
+    LineaHist,
+    LineaRol,
+    aviso_desordenada,
+    clave_incidencia,
+    colapsar,
+    decidir,
+    hasta_delante,
+    inicios_con_ciz,
+    motivo_desordenada,
+    motivo_fin_movido,
+    motivo_inicio_movido,
+    racha_delante,
+    ventana,
+)
 from application.services.calendar_builder import (
     build_period_options,
     is_future_fecha,
     parse_period_key,
     period_bounds,
+)
+from application.services.sincronizacion import (
+    DESCARTE_CAMBIO,
+    DESCARTE_NO_EXISTE,
+    LineaPortal,
 )
 
 logger = logging.getLogger(__name__)
@@ -165,6 +209,43 @@ LOTE_IDS_CONSULTA = 1000
 MOTIVO_REPARTO_APLICANDO = ("Este día tiene un reajuste en Sigrid en curso: "
                             "espera a que termine.")
 
+#: F-052 (R22): la traza que deja en `sigrid_motivo` una accion de
+#: sincronizar (`cambio` = «campo antes→después»), recortada a 255.
+MOTIVO_SINCRONIZAR_CAMBIO = (
+    "Sincronizado con Sigrid: {cambio} · {actor} · {fecha}")
+
+#: F-052 (R21, DA15): `traer_de_sigrid` sobre un dia con un reparto de
+#: F-046 que bloquea (`ESTADOS_BLOQUEAN`).
+MOTIVO_REPARTO_SINCRONIZAR = (
+    "el día tiene un reparto de la jornada pendiente de decidir: "
+    "decídelo antes de traer las horas de Sigrid")
+
+#: F-052 (R18-R21): por que una accion de sincronizar descarta una linea.
+DESCARTE_PAPELERA = "la línea está en la papelera o su parte ya no está activo"
+DESCARTE_NO_MARCABLE = "una línea en «{estado}» no se marca como registrada"
+DESCARTE_NO_REGISTRADA = ("solo se traen horas a una línea registrado "
+                          "(está en «{estado}»)")
+
+#: F-052 (R19): estados desde los que `marcar_registrada` aplica: los de
+#: `en_sigrid_sin_registrar` (design §3), normalizados.
+ESTADOS_MARCAR_REGISTRADA = ("", "omitido", "error", "conflicto",
+                             "borrado_sigrid")
+
+
+def _motivo_sincronizar(cambio: str, actor: str | None,
+                        ahora_iso: str) -> str:
+    """R22: «Sincronizado con Sigrid: <cambio> · <actor> · <fecha>»."""
+    return MOTIVO_SINCRONIZAR_CAMBIO.format(
+        cambio=cambio, actor=actor or "-",
+        fecha=ahora_iso[:10])[:255]
+
+
+def _mismas_horas(a: float | None, b: float | None) -> bool:
+    """R20 (CAS): las horas de la base son las que se vieron."""
+    if a is None or b is None:
+        return a is None and b is None
+    return abs(float(a) - float(b)) < 1e-9
+
 #: F-019 (R17): por que una linea en dedicacion no viaja a sv5.
 MOTIVO_EXCLUIDA_DEDICACION = (
     "enviada a dedicación: para reenviarla, «Retirar de dedicación»")
@@ -173,6 +254,15 @@ MOTIVO_EXCLUIDA_DEDICACION = (
 #: una incidencia de dia completo y horas. No es un `sigrid_estado`: nunca
 #: se escribe en la fila, solo se cuenta en la respuesta de la aprobacion.
 EXCLUIDA_INCOMPATIBLE = "incompatible"
+
+#: F-047 (R17, DA3-B): clave de `excluidas` de las lineas de un parte
+#: NUEVO en espera: sv3 no reparte lo aprobado, asi que aprobarlo en la
+#: espera dejaria sus horas sin repartir para siempre. Solo existe si es
+#: > 0, como `incompatible`.
+EXCLUIDA_RECALCULANDO = "recalculando"
+MOTIVO_EXCLUIDA_RECALCULANDO = (
+    "parte en espera: se están repartiendo sus horas; pulsa Actualizar "
+    "cuando termine")
 
 
 def _estado_norm(estado: str | None) -> str:
@@ -340,6 +430,8 @@ class ParteRow:
     review_required: Optional[bool]
     approved: bool
     es_futuro: bool = False
+    #: F-061 (R13): parte activo sin ninguna linea viva («Sin lineas»).
+    sin_lineas: bool = False
 
 
 @dataclass
@@ -402,11 +494,11 @@ class ObraRow:
 
 @dataclass
 class ObraDayCol:
+    """Columna de dia de la rejilla de obra. F-032 (R27): solo fin de
+    semana y fecha futura; los festivos son de cada fila (celda)."""
     date_iso: str
     day: int
     is_weekend: bool
-    is_holiday: bool
-    holiday_name: Optional[str]
     es_futuro: bool = False
 
 
@@ -421,6 +513,9 @@ class ObraMatrixCell:
     is_holiday: bool
     document_id: Optional[str] = None
     tiene_pdf: bool = False
+    # F-032 (R26): nombre del festivo segun el calendario del DNI de la
+    # fila (respaldo si la fila no tiene DNI); None si no es festivo.
+    holiday_name: Optional[str] = None
     es_futuro: bool = False
     # Edicion inline desde la celda: id del registro ORDINARIO / EXTRA si
     # ese (trabajador, dia) tiene EXACTAMENTE uno de cada tipo; None si hay
@@ -537,6 +632,13 @@ def _sin_casar_en_cola():
     )
 
 
+def _error_sin_dia(periodo: str) -> Exception:
+    """F-056 (R6, R7): no se puede ajustar sin dia de ajuste ni obra."""
+    return fq.AjusteCambiadoError(
+        f"no se puede ajustar la franquicia de {periodo}: sin dia de ajuste "
+        "ni obra (calendario no disponible o sin lineas de trabajo)")
+
+
 def _ahora_utc() -> datetime:
     """Reloj del seguimiento del recalculo (F-043); los tests lo parchean."""
     return datetime.now(timezone.utc)
@@ -643,6 +745,23 @@ def _linea_dia(reg: ParteRegistroOrm) -> LineaDia:
     )
 
 
+@dataclass(frozen=True)
+class ResultadoHora:
+    """F-085 (R9, R11): lo que deja `set_registro_hora` en la linea."""
+
+    clase_cambiada: bool
+    tipo_hora: str | None
+    es_incidencia: bool
+    incidencia_codigo: str | None
+    recurso_ide: int | None
+    fecha_int: int | None
+    document_id: str
+
+
+#: F-085 (R10): accion de deshacer de un guardado con cambio de clase.
+ACCION_REGISTRO_CLASE = "registro_clase"
+
+
 # ------------------------------------------------------------------ #
 # DESHACER: snapshots de filas (estado ANTERIOR) y su restauracion.
 # Un snapshot de registro captura TODOS los campos que cualquier accion
@@ -658,6 +777,8 @@ _REG_UNDO_FIELDS = (
     "partida_match_method",
     # F-035 (R16): el recurso elegido y la marca `recurso_manual`.
     "empleado_reside", "empleado_match_method",
+    # F-085 (R10): la letra de la incidencia (un cambio de clase la toca).
+    "incidencia_codigo",
 )
 _DOC_UNDO_FIELDS = (
     "fecha", "fecha_int", "obra_ide", "obra_codigo", "obra_nombre",
@@ -673,10 +794,31 @@ def _reg_snapshot(reg: ParteRegistroOrm) -> dict:
 
 
 def _apply_reg_snapshot(reg: ParteRegistroOrm, snap: dict) -> None:
-    # F-049 (R25, R28): las marcas solo vienen en las entradas `celda_edit`.
+    # F-049 (R25, R28): las marcas solo vienen en las entradas `celda_edit`
+    # y, desde F-085 (R10), en las `registro_clase`.
     for f in _REG_UNDO_FIELDS + _REG_UNDO_MARCAS:
         if f in snap:
             setattr(reg, f, snap[f])
+
+
+def _aplicar_clase(reg: ParteRegistroOrm, clase: ClaseNueva) -> None:
+    """F-085 (R2-R4, R7): la clase que `conversion_clase.decidir` le da a
+    la linea. Sin cambio de clase, solo el `tipo_hora` de F-066 (si lo
+    hay); con el, la forma canonica (incidencia: letra en `tipo_hora` e
+    `incidencia_codigo`, horas y `horas_orig` nulos y nunca `extra_auto`,
+    o sv3 la borraria como extra de la pareja) o la vuelta a horas con
+    las horas vacias (D3)."""
+    if not clase.cambia:
+        if not reg.es_incidencia and clase.tipo_hora is not None:
+            reg.tipo_hora = clase.tipo_hora
+        return
+    reg.es_incidencia = clase.es_incidencia
+    reg.tipo_hora = clase.tipo_hora
+    reg.incidencia_codigo = clase.incidencia_codigo
+    if clase.vaciar_horas:
+        reg.horas = None
+        reg.horas_orig = None
+        reg.extra_auto = False
 
 
 def _doc_snapshot(doc: ParteDocumentOrm) -> dict:
@@ -725,8 +867,39 @@ def _cell_label(normal: float, extra: float, inc_codes: list[str]) -> str:
     return " ".join(parts)
 
 
+#: F-072 (R32): la partida de una linea con marca de entrada es fija.
+MOTIVO_PARTIDA_FIJA = "partida fija: cambia la entrada del parte"
+
+
+class PartidaFijaError(CongeladoError):
+    """F-072 (R32): cambiar la partida de una linea de una entrada de obra
+    agrupada. La capa web lo traduce a 409, como toda `CongeladoError`."""
+
+    def __init__(self) -> None:
+        super().__init__(MOTIVO_PARTIDA_FIJA)
+
+
+def es_de_entrada(reg: Any) -> bool:
+    """F-072: la linea es de una entrada de obra agrupada (marca de entrada
+    en `partida_match_method`, con obra y partida)."""
+    return (reg.partida_match_method in MARCAS_ENTRADA
+            and reg.obra_ide is not None and bool(reg.partida_ide))
+
+
+def rotulo_entrada(reg: Any) -> tuple[str, str | None]:
+    """F-072 (R24): `Postv-<partida>` / `<VAR>-<partida>` y la descripcion
+    de la partida (o la de la obra si no la hay). El codigo de la obra VAR
+    sale de la propia linea: no hace falta la configuracion."""
+    return (codigo_entrada(reg.partida_match_method, reg.obra_codigo,
+                           reg.partida_cod),
+            reg.partida_res or reg.obra_nombre)
+
+
 def obra_key_for_registro(reg: ParteRegistroOrm) -> str:
-    """Clave estable y URL-safe para agrupar registros por obra."""
+    """Clave estable y URL-safe para agrupar registros por obra. F-072
+    (R23): una entrada de obra agrupada es `agr-<obra_ide>-<partida_ide>`."""
+    if es_de_entrada(reg):
+        return f"agr-{reg.obra_ide}-{int(reg.partida_ide)}"
     if reg.obra_ide is not None:
         return f"obr-{reg.obra_ide}"
     if reg.obra_codigo:
@@ -836,6 +1009,18 @@ def _exigir_doc_editable(doc: ParteDocumentOrm) -> None:
     )
 
 
+def _parte_nuevo_en_espera(doc: ParteDocumentOrm) -> bool:
+    """F-047 (R16, R17, DA3-B): el parte es NUEVO (pedido = su id, lo
+    escribio sv3 al guardarlo), esta activo y sigue `pendiente`. El de un
+    recalculo de sv4 (uuid4) no cuenta: F-046 «Aplicar» lo pide y registra
+    sus lineas en la misma peticion."""
+    return (bool(doc.is_active)
+            and motivo_espera(doc.id, doc.recalculo_pedido_id) == MOTIVO_NUEVO
+            and estado_seguimiento(
+                doc.recalculo_pedido_id, doc.recalculo_terminado_id,
+                doc.recalculo_pedido_at_utc, _ahora_utc()) == ESTADO_PENDIENTE)
+
+
 def _exigir_sin_recalculo(doc: ParteDocumentOrm | None) -> None:
     """F-043 (R38): rechaza la edicion de un parte EN ESPERA.
 
@@ -896,6 +1081,23 @@ _CAMPOS_CLON_CELDA = (
 )
 
 
+#: F-072 (R31): lo que una linea nueva copia de su base de una entrada.
+_CAMPOS_PARTIDA_ENTRADA = (
+    "partida_ide", "partida_cod", "partida_res", "partida_capitulo",
+    "partida_match_method", "partida_match_score",
+)
+
+
+def _poner_entrada(reg: ParteRegistroOrm, entrada: Any) -> None:
+    """F-072 (R27, R30): la partida y la marca de la entrada en la linea."""
+    reg.partida_ide = int(entrada.partida_ide)
+    reg.partida_cod = entrada.partida_cod
+    reg.partida_res = entrada.partida_res
+    reg.partida_capitulo = entrada.partida_capitulo
+    reg.partida_match_method = entrada.tipo
+    reg.partida_match_score = 1.0
+
+
 def _fecha_int_iso(fecha_iso: str) -> int:
     """`YYYY-MM-DD` -> `YYYYMMDD` (la ruta ya validó que es una fecha)."""
     return int(date.fromisoformat(fecha_iso).strftime("%Y%m%d"))
@@ -935,6 +1137,15 @@ def _separar_congeladas(
     """
     libres = [r for r in regs if _motivo_congelado_reg(r) is None]
     return libres, len(regs) - len(libres)
+
+
+def _documentos_de(regs) -> list[str]:
+    """F-068 (design §4): los `document_id` de esas lineas, en orden de `id`
+    de linea, sin repetir y sin vacios. Son los partes a los que casar,
+    reasignar o deshacer un trabajador pide el recalculo de extras."""
+    return list(dict.fromkeys(
+        r.document_id for r in sorted(regs, key=lambda r: r.id)
+        if r.document_id))
 
 
 def _soltar_recurso(reg: ParteRegistroOrm) -> None:
@@ -1236,10 +1447,12 @@ class ParteReviewRepository:
             key = obra_key_for_registro(reg)
             g = groups.get(key)
             if g is None:
+                codigo, nombre = (rotulo_entrada(reg) if es_de_entrada(reg)
+                                  else (reg.obra_codigo, reg.obra_nombre))
                 g = {
                     "obra_key": key,
-                    "obra_codigo": reg.obra_codigo,
-                    "obra_nombre": reg.obra_nombre,
+                    "obra_codigo": codigo,
+                    "obra_nombre": nombre,
                     "obra_ide": reg.obra_ide,
                     "trabajadores": set(),
                     "docs": set(),
@@ -1309,14 +1522,19 @@ class ParteReviewRepository:
         *,
         period_key: str | None = None,
         mode: str = "nomina",
-        holiday_name: Callable[[date], str | None] | None = None,
+        holiday_name_de: Callable[
+            [str | None], Callable[[date], str | None]] | None = None,
         sin_extra_resolver: Callable[[set[int]], set[int]] | None = None,
         incidencias: TablaIncidencias | None = None,
     ) -> ObraDetail | None:
         """Matriz y lineas de una obra. F-025 (R15, R17, R18): con
         `incidencias`, celdas y lineas llevan el nivel de su
         dia-trabajador, calculado sobre TODAS las lineas activas, tambien
-        las de otras obras (ya se cargan antes de filtrar)."""
+        las de otras obras (ya se cargan antes de filtrar).
+
+        F-032 (R26): `holiday_name_de(dni)` da el resolutor de festivos
+        del DNI de cada fila (se pide UNA vez por fila; `None` para la
+        fila sin DNI, que usa el respaldo). Sin el, nada es festivo."""
         with self._session_factory.create_session() as session:
             stmt = (
                 select(ParteRegistroOrm)
@@ -1340,6 +1558,8 @@ class ParteReviewRepository:
             obra_codigo = head.obra_codigo
             obra_nombre = head.obra_nombre
             obra_ide = head.obra_ide
+            if es_de_entrada(head):     # F-072 (R24)
+                obra_codigo, obra_nombre = rotulo_entrada(head)
 
             period_options = build_period_options([r.fecha for r in regs], mode)
             selected = parse_period_key(period_key)
@@ -1368,11 +1588,9 @@ class ParteReviewRepository:
         days: list[ObraDayCol] = []
         d = start
         while d <= end:
-            hn = holiday_name(d) if holiday_name else None
             days.append(ObraDayCol(
                 date_iso=d.isoformat(), day=d.day,
                 is_weekend=d.weekday() >= 5,
-                is_holiday=bool(hn), holiday_name=hn,
             ))
             d += timedelta(days=1)
         day_index = {dc.date_iso: i for i, dc in enumerate(days)}
@@ -1462,13 +1680,17 @@ class ParteReviewRepository:
             tiene_extra = not _sin_extra(w)
             cells: list[ObraMatrixCell] = []
             row_n = row_e = 0.0
+            festivo_de = (holiday_name_de(w.get("dni"))
+                          if holiday_name_de else None)
             for dc in days:
+                hn = (festivo_de(date.fromisoformat(dc.date_iso))
+                      if festivo_de else None)
                 slot = w["days"].get(dc.date_iso)
                 if slot is None:
                     cells.append(ObraMatrixCell(
                         date_iso=dc.date_iso, label="", normal=0.0, extra=0.0,
                         has_inc=False, is_weekend=dc.is_weekend,
-                        is_holiday=dc.is_holiday,
+                        is_holiday=bool(hn), holiday_name=hn,
                     ))
                     continue
                 n = float(slot["normal"]); e = float(slot["extra"])
@@ -1481,7 +1703,8 @@ class ParteReviewRepository:
                     date_iso=dc.date_iso,
                     label=_cell_label(n, e, inc),
                     normal=n, extra=e, has_inc=bool(inc),
-                    is_weekend=dc.is_weekend, is_holiday=dc.is_holiday,
+                    is_weekend=dc.is_weekend, is_holiday=bool(hn),
+                    holiday_name=hn,
                     document_id=slot.get("doc"), tiene_pdf=bool(slot.get("pdf")),
                     es_futuro=fut,
                     edit_normal_id=n_ids[0] if len(n_ids) == 1 else None,
@@ -1564,14 +1787,16 @@ class ParteReviewRepository:
 
         rows: list[ParteRow] = []
         for doc in docs:
+            # F-061 (R13): solo cuentan las lineas vivas (semantica 3).
+            vivas = [r for r in doc.registros if not r.deleted_at_utc]
             # F-050 (R7): claves de trabajador distintas del parte.
-            empleados = {worker_key_for_registro(r) for r in doc.registros}
+            empleados = {worker_key_for_registro(r) for r in vivas}
             horas_n = sum(
-                (r.horas or 0.0) for r in doc.registros
+                (r.horas or 0.0) for r in vivas
                 if not r.es_incidencia and not _is_extra(r)
             )
             horas_e = sum(
-                (r.horas or 0.0) for r in doc.registros
+                (r.horas or 0.0) for r in vivas
                 if not r.es_incidencia and _is_extra(r)
             )
             rows.append(
@@ -1582,7 +1807,7 @@ class ParteReviewRepository:
                     obra_nombre=doc.obra_nombre or doc.obra_nombre_leido,
                     encargado_nombre=doc.encargado_nombre,
                     num_empleados=len(empleados),
-                    num_registros=len(doc.registros),
+                    num_registros=len(vivas),
                     horas_normales=round(horas_n, 2),
                     horas_extra=round(horas_e, 2),
                     firmado=doc.firmado,
@@ -1590,6 +1815,7 @@ class ParteReviewRepository:
                     review_required=doc.review_required,
                     approved=doc.approved,
                     es_futuro=_doc_es_futuro(doc),
+                    sin_lineas=not vivas,
                 )
             )
 
@@ -1726,6 +1952,36 @@ class ParteReviewRepository:
             }
         return estados
 
+    def motivos_espera(self, ids) -> dict[str, str]:
+        """F-047 (R12): `{id: motivo}` de los documentos ACTIVOS en espera
+        (`pendiente`), en UNA consulta. Con `ids`, de entre ellos (ignora
+        None y repetidos; vacio => `{}` sin consultar); con None, de toda la
+        base, filtrando en ella a los activos con pedido sin terminar."""
+        stmt = select(ParteDocumentOrm.id, ParteDocumentOrm.is_active,
+                      ParteDocumentOrm.recalculo_pedido_id,
+                      ParteDocumentOrm.recalculo_pedido_at_utc,
+                      ParteDocumentOrm.recalculo_terminado_id)
+        if ids is None:
+            stmt = stmt.where(
+                ParteDocumentOrm.is_active.is_(True),
+                ParteDocumentOrm.recalculo_pedido_id.is_not(None),
+                or_(ParteDocumentOrm.recalculo_terminado_id.is_(None),
+                    ParteDocumentOrm.recalculo_terminado_id
+                    != ParteDocumentOrm.recalculo_pedido_id))
+        else:
+            unicos = list(dict.fromkeys(i for i in ids if i))
+            if not unicos:
+                return {}
+            stmt = stmt.where(ParteDocumentOrm.id.in_(unicos))
+        with self._session_factory.create_session() as session:
+            filas = session.execute(stmt).all()
+        ahora = _ahora_utc()
+        return {f.id: motivo_espera(f.id, f.recalculo_pedido_id)
+                for f in filas
+                if f.is_active and estado_seguimiento(
+                    f.recalculo_pedido_id, f.recalculo_terminado_id,
+                    f.recalculo_pedido_at_utc, ahora) == ESTADO_PENDIENTE}
+
     def marcar_recalculo_pedido(self, document_id: str, *, peticion_id: str,
                                 ahora_utc: datetime | None = None) -> bool:
         """R12: anota en el documento el recalculo que sv4 va a pedir.
@@ -1831,6 +2087,9 @@ class ParteReviewRepository:
                 hmo_ide=base.hmo_ide,
                 parte_estado=base.parte_estado,
             )
+            if es_de_entrada(base):     # F-072 (R31): partida y marca
+                for campo in _CAMPOS_PARTIDA_ENTRADA:
+                    setattr(nuevo, campo, getattr(base, campo))
             session.add(nuevo)
             session.commit()
             logger.info(
@@ -2069,8 +2328,14 @@ class ParteReviewRepository:
         self, registro_ids: list[int], *, incluir_borradas: bool = False,
         incidencias: TablaIncidencias | None = None,
         repartos_decididos: frozenset[int] = frozenset(),
+        mover_ciz: bool = False,
+        mover_inicio: bool = False,
     ) -> dict[str, Any]:
         """Payload para sv5: obra + lineas de esos registros (activos).
+
+        F-085 (R29): con `mover_inicio` (y `mover_ciz`), un `inicio` cuyo
+        siguiente dia que cuenta es de su misma clave no da
+        `racha_desordenada`: sv5 recoloca su inicio previo.
 
         F-024 (R22, DA7): nunca viajan las lineas `registrado` (reenviarlas
         reescribiria en Sigrid lo que Administracion borro a proposito) y,
@@ -2098,6 +2363,21 @@ class ParteReviewRepository:
         `repartos_decididos` (decidido «Aplicar» en esta peticion): cuentan
         en `excluidas["reparto_pendiente"]` (solo si es > 0) y salen en el
         detalle con su motivo.
+
+        F-060 (R1-R12): con `mover_ciz`, el rol de cada incidencia que
+        viaja sale del historico de su persona (`_roles_de_racha`, una
+        consulta por persona) y, con `fin`, lleva `racha_registro_ids`; las
+        demas lineas la llevan vacia. Cada grupo lleva `avisos_racha`
+        (R10): lineas de trabajo o `inicio` antes de una incidencia ya
+        registrada. Sin `mover_ciz` (R26 bis, DA12; `MOVER_CIZ` apagado),
+        el rol de dev 0926857 linea a linea (`_rol_incidencia_anterior`),
+        con `racha_registro_ids` y `avisos_racha` vacias.
+
+        F-062 (R1-R4): con `mover_ciz`, cada `inicio` final lleva en
+        `racha_registro_ids` su tramo delante y `ciz_mismo_dia` verdadero
+        (sv5 escribe su CI* y un CIZ el mismo dia) salvo que su `fin` viaje
+        en la misma aprobacion, de esta obra o de otra (R2). Toda otra linea,
+        y todas sin `mover_ciz`, con `ciz_mismo_dia` falso.
         """
         ids = sorted({int(i) for i in registro_ids if i})
         excluidas = {ESTADO_REGISTRADO: 0, ESTADO_BORRADO_SIGRID: 0}
@@ -2109,9 +2389,14 @@ class ParteReviewRepository:
                 select(ParteRegistroOrm)
                 .where(ParteRegistroOrm.id.in_(ids))
                 .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+                .options(joinedload(ParteRegistroOrm.document))
             ).scalars().all())
             excl_reparto = self._excluidas_reparto(
                 session, regs, repartos_decididos)
+            # F-047 (R17, DA3-B): los partes nuevos en espera; el documento
+            # llega en el mismo SELECT (`joinedload`): 0 sentencias nuevas.
+            en_espera = {r.document_id for r in regs
+                         if _parte_nuevo_en_espera(r.document)}
             incompat: dict[int, Incompatibilidad] = {}
             if incidencias is not None:
                 incompat = detectar(
@@ -2122,6 +2407,7 @@ class ParteReviewRepository:
             obra: dict[str, Any] = {}
             grupos: dict[str, dict[str, Any]] = {}
             detalle: list[dict[str, Any]] = []
+            viajan: list[tuple[ParteRegistroOrm, dict, dict]] = []
             for r in regs:
                 estado = _estado_norm(r.sigrid_estado)
                 if estado == ESTADO_REGISTRADO or (
@@ -2143,6 +2429,14 @@ class ParteReviewRepository:
                     detalle.append(_excluida_detalle(
                         r, EXCLUIDA_REPARTO, excl_reparto[r.id]))
                     continue
+                if r.document_id in en_espera:
+                    # F-047 (R17): sus horas aun no estan repartidas.
+                    excluidas[EXCLUIDA_RECALCULANDO] = excluidas.get(
+                        EXCLUIDA_RECALCULANDO, 0) + 1
+                    detalle.append(_excluida_detalle(
+                        r, EXCLUIDA_RECALCULANDO,
+                        MOTIVO_EXCLUIDA_RECALCULANDO))
+                    continue
                 nivel = incompat.get(r.id)
                 if nivel is not None and nivel.nivel == NIVEL_BLOQUEO:
                     excluidas[EXCLUIDA_INCOMPATIBLE] = excluidas.get(
@@ -2154,7 +2448,7 @@ class ParteReviewRepository:
                     obra = _obra_de(r)
                 grupo = grupos.setdefault(obra_key_for_registro(r), {
                     "obra": {}, "lineas": [], "estado_previo": {},
-                    "avisos_incidencia": []})
+                    "avisos_incidencia": [], "avisos_racha": []})
                 if not grupo["obra"] and (r.obra_ide or r.obra_codigo):
                     grupo["obra"] = _obra_de(r)
                 grupo["estado_previo"][r.id] = estado
@@ -2171,14 +2465,19 @@ class ParteReviewRepository:
                     "hora_codigo": r.hora_codigo,
                     "partida_ide": r.partida_ide,
                     "partida_cod": r.partida_cod,
+                    # F-072 (R33): la marca, solo en una entrada.
+                    **({"partida_metodo": r.partida_match_method}
+                       if es_de_entrada(r) else {}),
                     "candef": r.hora_candef,
                     "incidencia_codigo": r.incidencia_codigo,
-                    "incidencia_rol": (
-                        self._rol_incidencia(session, r)
-                        if r.es_incidencia else None
-                    ),
+                    # F-060: los rellena `_roles_de_racha` al final.
+                    "incidencia_rol": None,
+                    "racha_registro_ids": [],
+                    # F-062 (R1-R4): lo rellena `_roles_de_racha`.
+                    "ciz_mismo_dia": False,
                 })
                 grupo["lineas"].append(lineas[-1])
+                viajan.append((r, lineas[-1], grupo))
                 if (nivel is not None and nivel.nivel == NIVEL_AVISO
                         and _is_extra(r) and (r.horas or 0.0) > 0.0):
                     grupo["avisos_incidencia"].append({
@@ -2186,6 +2485,25 @@ class ParteReviewRepository:
                         "nombre": lineas[-1]["nombre"], "horas": r.horas,
                         "motivo": nivel.motivo,
                     })
+            if mover_ciz:
+                roles_de, rachas, avisos, ciz = self._roles_de_racha(
+                    session, [r for r, _l, _g in viajan], incidencias,
+                    mover_inicio=mover_inicio)
+            else:
+                # R26 bis (DA12): el rol de dev 0926857, linea a linea.
+                roles_de = {r.id: self._rol_incidencia_anterior(session, r)
+                            for r, _l, _g in viajan if r.es_incidencia}
+                rachas, avisos, ciz = {}, {}, set()
+            for r, linea, grupo in viajan:
+                if r.es_incidencia:
+                    linea["incidencia_rol"] = roles_de[r.id]
+                    linea["racha_registro_ids"] = rachas.get(r.id, [])
+                    linea["ciz_mismo_dia"] = r.id in ciz
+                if r.id in avisos:
+                    grupo["avisos_racha"].append({
+                        "registro_id": r.id, "fecha": r.fecha,
+                        "nombre": linea["nombre"],
+                        "motivo": motivo_desordenada(avisos[r.id])})
             roles = {l["registro_id"]: l["incidencia_rol"]
                      for l in lineas if l["es_incidencia"]}
             if roles:
@@ -2215,8 +2533,48 @@ class ParteReviewRepository:
         return out
 
     @staticmethod
-    def _rol_incidencia(session, reg: ParteRegistroOrm) -> str:
-        """Rol de una incidencia: 'inicio', 'fin' o 'intermedio'.
+    def _fin_movido(session, reg: ParteRegistroOrm, e: dict, *,
+                    usuario: str | None, ahora: str) -> None:
+        """F-060 (R28, R29): la linea X que tenia el CIZ movido a `reg` (D).
+
+        CAS: solo si X sigue `registrado` con ese mismo `hmores_ide`; sus
+        referencias (`sigrid_hmores_ide`, parte) se quedan como traza.
+        Sin CAS no se toca nada: si X ya esta `omitido` con este mismo
+        motivo (reentrega del resultado por el otro canal) es silencio; si
+        no, un WARNING sin datos personales."""
+        x = e.get("movida_de")
+        if x is None or int(x) == reg.id:
+            return
+        # F-085 (R28): lo movido no es un CIZ => era el inicio de la racha
+        # (sv5 lo recoloco hacia atras); mismo CAS.
+        cod = (e.get("hora_codigo") or "").strip().upper()
+        if cod and not es_codigo_fin(cod):
+            motivo = motivo_inicio_movido(cod, e.get("hmores_ide"),
+                                          reg.fecha_int)
+        else:
+            motivo = motivo_fin_movido(e.get("hmores_ide"), reg.fecha_int)
+        cambiadas = session.execute(
+            update(ParteRegistroOrm)
+            .where(ParteRegistroOrm.id == int(x),
+                   ParteRegistroOrm.sigrid_estado == "registrado",
+                   ParteRegistroOrm.sigrid_hmores_ide == e.get("hmores_ide"))
+            .values(sigrid_estado="omitido", sigrid_motivo=motivo,
+                    sigrid_registrado_at_utc=ahora,
+                    sigrid_registrado_by=usuario)
+            .execution_options(synchronize_session="fetch")).rowcount
+        if cambiadas:
+            return
+        previa = session.get(ParteRegistroOrm, int(x))
+        if (previa is not None and previa.sigrid_estado == "omitido"
+                and previa.sigrid_motivo == motivo):
+            return
+        logger.warning(
+            "[repo] fin_movido_sin_cas registro_id=%s movida_de=%s "
+            "hmores_ide=%s", reg.id, x, e.get("hmores_ide"))
+
+    @staticmethod
+    def _rol_incidencia_anterior(session, reg: ParteRegistroOrm) -> str:
+        """Rol de una incidencia (dev 0926857; MOVER_CIZ apagado, DA12).
 
         En Sigrid solo se registran el PRIMER dia de la racha (con su
         codigo CI*) y el ULTIMO (fin); los INTERMEDIOS no se registran.
@@ -2279,6 +2637,117 @@ class ParteReviewRepository:
 
         return "intermedio" if delante_incidencia else "fin"
 
+    @classmethod
+    def _roles_de_racha(
+        cls, session, regs: list[ParteRegistroOrm],
+        incidencias: TablaIncidencias | None, *,
+        mover_inicio: bool = False,
+    ) -> tuple[dict[int, str], dict[int, list[int]], dict[int, int],
+               set[int]]:
+        """F-060 (R1-R12): para las lineas que viajan, el rol de cada
+        incidencia, la racha de cada `fin` y la fecha del aviso
+        `racha_desordenada` de cada linea que lo merece. F-062 (R1, R2):
+        tambien el tramo delante de cada `inicio` final (`racha_delante`,
+        con el mismo historico: ninguna consulta nueva) y los `inicio` que
+        escriben su CIZ el mismo dia (`inicios_con_ciz`).
+
+        Por persona (`persona_de`: DNI normalizado o, sin DNI, la clave de
+        trabajador, R6) con alguna linea de trabajo o de incidencia, UNA
+        consulta del historico (R12) desde el inicio de la ventana mas
+        temprana hasta el ultimo dia del mes siguiente al de su linea mas
+        tardia, de cualquier obra y estado, con la papelera marcada
+        (`activa`, R5). `decidir` da el rol de cada incidencia y `colapsar`
+        los ajusta sobre TODA la aprobacion (R7, R8), antes del reparto por
+        obra de F-022. Una incidencia sin fecha es `inicio`, como antes.
+
+        F-085 (R29): con `mover_inicio`, el aviso de un `inicio` se calcula
+        con su clave (`aviso_desordenada(..., clave)`)."""
+        por_persona: dict[str, list[ParteRegistroOrm]] = {}
+        for r in regs:
+            trabajo = (not r.es_incidencia
+                       and abs(float(r.horas or 0.0)) > 1e-9)
+            if r.fecha_int and (r.es_incidencia or trabajo):
+                por_persona.setdefault(persona_de(r), []).append(r)
+        roles: dict[int, str] = {r.id: INICIO for r in regs
+                                 if r.es_incidencia}
+        historicos: dict[str, list[LineaHist]] = {}
+        lineas_rol: list[LineaRol] = []
+        for persona, suyas in por_persona.items():
+            hist = cls._historico(session, persona, suyas, incidencias)
+            historicos[persona] = hist
+            for r in suyas:
+                if not r.es_incidencia:
+                    continue
+                clave = clave_incidencia(r.incidencia_codigo, r.hora_codigo,
+                                         incidencias)
+                d = decidir(hist, int(r.fecha_int), clave)
+                lineas_rol.append(LineaRol(
+                    registro_id=r.id, persona=persona,
+                    fecha_int=int(r.fecha_int), clave=clave, rol=d.rol,
+                    racha_registro_ids=d.racha_registro_ids))
+        roles.update(colapsar(lineas_rol))
+        rachas = {l.registro_id: list(l.racha_registro_ids)
+                  for l in lineas_rol if roles[l.registro_id] == FIN}
+        # F-062 (R1): el `inicio` final lleva su tramo delante.
+        rachas.update({
+            l.registro_id: list(racha_delante(historicos[l.persona],
+                                              l.fecha_int, l.clave))
+            for l in lineas_rol if roles[l.registro_id] == INICIO})
+        ciz = inicios_con_ciz(lineas_rol, roles)
+        avisos: dict[int, int] = {}
+        for persona, suyas in por_persona.items():
+            for r in suyas:
+                if r.es_incidencia and roles[r.id] != INICIO:
+                    continue
+                clave = (clave_incidencia(r.incidencia_codigo,
+                                          r.hora_codigo, incidencias)
+                         if mover_inicio and r.es_incidencia else None)
+                f = aviso_desordenada(historicos[persona], int(r.fecha_int),
+                                      clave)
+                if f is not None:
+                    avisos[r.id] = f
+        return roles, rachas, avisos, ciz
+
+    @staticmethod
+    def _historico(session, persona: str, suyas: list[ParteRegistroOrm],
+                   incidencias: TablaIncidencias | None) -> list[LineaHist]:
+        """F-060 (R6, R12): las lineas de la persona en la ventana de sus
+        lineas, en UNA consulta. El prefiltro SQL (DNI normalizado,
+        recurso, ficha o sin ficha) solo acota: decide `persona_de`."""
+        desde = min(ventana(int(r.fecha_int))[0] for r in suyas)
+        hasta = max(hasta_delante(int(r.fecha_int)) for r in suyas)
+        q = (select(ParteRegistroOrm, ParteDocumentOrm.is_active)
+             .join(ParteDocumentOrm)
+             .where(ParteRegistroOrm.fecha_int.between(desde, hasta)))
+        tipo, _sep, valor = persona.partition(":")
+        if tipo == "dni":
+            q = q.where(func.upper(func.replace(func.replace(
+                ParteRegistroOrm.empleado_dni, "-", ""), " ", "")) == valor)
+        elif persona.startswith("rec-"):
+            rec = int(persona[len("rec-"):])
+            q = q.where(or_(
+                ParteRegistroOrm.recurso_ide == rec,
+                (ParteRegistroOrm.recurso_ide.is_(None))
+                & (ParteRegistroOrm.empleado_reside == rec)))
+        elif persona.startswith("emp-"):
+            q = q.where(ParteRegistroOrm.empleado_ide
+                        == int(persona[len("emp-"):]))
+        else:
+            q = q.where(ParteRegistroOrm.empleado_ide.is_(None))
+        out: list[LineaHist] = []
+        for reg, doc_activo in session.execute(q).all():
+            if persona_de(reg) != persona:
+                continue
+            out.append(LineaHist(
+                registro_id=reg.id, fecha_int=int(reg.fecha_int),
+                es_incidencia=bool(reg.es_incidencia),
+                clave=(clave_incidencia(reg.incidencia_codigo,
+                                        reg.hora_codigo, incidencias)
+                       if reg.es_incidencia else ""),
+                horas=reg.horas, sigrid_estado=_estado_norm(reg.sigrid_estado),
+                activa=reg.deleted_at_utc is None and bool(doc_activo)))
+        return out
+
     def registro_ids_de_obra(
         self, obra_key: str, *, period_key: str | None = None,
         mode: str = "nomina",
@@ -2298,6 +2767,23 @@ class ParteReviewRepository:
         if detail is None:
             return []
         return [v.id for v in detail.registros]
+
+    def registro_ids_existentes(self, ids) -> set[int]:
+        """F-069 (R20, R21): de esos ids, los que existen en
+        `parte_registros` (cualquier fila: papelera y partes borrados
+        incluidos). Una consulta por lote de `LOTE_IDS_CONSULTA`."""
+        orden = sorted({int(i) for i in ids})
+        if not orden:
+            return set()
+        out: set[int] = set()
+        with self._session_factory.create_session() as session:
+            for i in range(0, len(orden), LOTE_IDS_CONSULTA):
+                out.update(session.execute(
+                    select(ParteRegistroOrm.id).where(
+                        ParteRegistroOrm.id.in_(
+                            orden[i:i + LOTE_IDS_CONSULTA]))
+                ).scalars().all())
+        return out
 
     # ------------------------------------------------------------------ #
     # F-024 · comprobacion de las lineas `registrado` contra Sigrid. sv4 no
@@ -2382,6 +2868,225 @@ class ParteReviewRepository:
                     len(actualizadas))
         return {"borradas": borradas, "actualizadas": actualizadas}
 
+    # ------------------------------------------------------------------ #
+    # F-052 · sincronizar con Sigrid: lecturas (la comparacion es pura, en
+    # `application/services/sincronizacion.py`).
+    # ------------------------------------------------------------------ #
+
+    def lineas_para_sincronizar(
+        self, *, desde: int, hasta: int, obra_ide: int | None = None,
+        recurso_ide: int | None = None,
+    ) -> list[LineaPortal]:
+        """R7: las lineas activas (fuera de la papelera, parte activo) de la
+        obra `obr-{obra_ide}` O de la persona `rec-{recurso_ide}` (F-050)
+        con `fecha_int` en [desde, hasta], por id. El prefiltro SQL solo
+        acota: la persona la decide `worker_key_for_registro`."""
+        if (obra_ide is None) == (recurso_ide is None):
+            raise ValueError("lineas_para_sincronizar: obra_ide o "
+                             "recurso_ide, uno y solo uno")
+        q = (select(ParteRegistroOrm).join(ParteDocumentOrm)
+             .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+             .where(ParteDocumentOrm.is_active.is_(True))
+             .where(ParteRegistroOrm.fecha_int.between(int(desde),
+                                                        int(hasta))))
+        if obra_ide is not None:
+            q = q.where(ParteRegistroOrm.obra_ide == int(obra_ide))
+        else:
+            q = q.where(or_(
+                ParteRegistroOrm.recurso_ide == int(recurso_ide),
+                ParteRegistroOrm.recurso_ide.is_(None)
+                & (ParteRegistroOrm.empleado_reside == int(recurso_ide))))
+        clave = None if recurso_ide is None else f"rec-{int(recurso_ide)}"
+        with self._session_factory.create_session() as session:
+            regs = [r for r in session.execute(q).scalars().all()
+                    if clave is None or worker_key_for_registro(r) == clave]
+            return [LineaPortal(
+                registro_id=r.id, fecha_int=r.fecha_int,
+                recurso_ide=_recurso_de(r), obra_ide=r.obra_ide,
+                horas=r.horas, extra=_is_extra(r),
+                es_incidencia=bool(r.es_incidencia),
+                hora_codigo=r.hora_codigo, partida_ide=r.partida_ide,
+                partida_cod=r.partida_cod, sigrid_estado=r.sigrid_estado,
+                sigrid_motivo=r.sigrid_motivo,
+                sigrid_hmores_ide=r.sigrid_hmores_ide,
+                sigrid_hmoide=r.sigrid_hmoide)
+                for r in sorted(regs, key=lambda x: x.id)]
+
+    def donde_estan(self, registro_ids) -> dict[int, str]:
+        """R12 (DA16): donde esta en el portal cada linea de esos ids.
+
+        `papelera` (la linea, o su parte borrado o retirado: `deleted_by`
+        o `deleted_at_utc` del parte), `parte_reemplazado` (parte
+        desactivado por la reingesta de sv3, sin ninguno de los dos),
+        `otro_ambito` (activa, fuera de lo sincronizado) o `no_existe`."""
+        ids = sorted({int(i) for i in registro_ids if i})
+        out = {i: "no_existe" for i in ids}
+        if not ids:
+            return out
+        with self._session_factory.create_session() as session:
+            for r in self._registros_por_ids(session, ids):
+                doc = r.document
+                if r.deleted_at_utc is not None:
+                    out[r.id] = "papelera"
+                elif not doc.is_active:
+                    out[r.id] = ("parte_reemplazado"
+                                 if doc.deleted_by is None
+                                 and doc.deleted_at_utc is None
+                                 else "papelera")
+                else:
+                    out[r.id] = "otro_ambito"
+        return out
+
+    # ------------------------------------------------------------------ #
+    # F-052 · acciones de sincronizar hacia el portal (R19-R23, design §6).
+    # Que el item no cambio desde que el usuario lo vio (clase y firma) lo
+    # comprueba `SincronizadorAmbito.aplicar` releyendo el ambito; aqui se
+    # repite el CAS por linea DENTRO de la transaccion, bajo FOR UPDATE.
+    # Sin `undo_log`: deshacer una linea `registrado` ya lo prohibe la
+    # congelacion, y la vuelta atras es volver a sincronizar (design §6).
+    # ------------------------------------------------------------------ #
+
+    @staticmethod
+    def _bloquear_para_sincronizar(session, items: list[dict]):
+        """(item, linea | None, motivo de descarte | None) por item, en
+        orden de id (FOR UPDATE en orden: sin interbloqueos)."""
+        out = []
+        for it in sorted(items, key=lambda x: int(x["registro_id"])):
+            reg = session.get(ParteRegistroOrm, int(it["registro_id"]),
+                              with_for_update=True)
+            if reg is None:
+                out.append((it, None, DESCARTE_NO_EXISTE))
+            elif (reg.deleted_at_utc is not None or reg.document is None
+                  or not reg.document.is_active):
+                out.append((it, None, DESCARTE_PAPELERA))
+            else:
+                out.append((it, reg, None))
+        return out
+
+    def aplicar_marcar_registrada(self, items: list[dict], *,
+                                  actor: str | None,
+                                  ahora_iso: str) -> dict[str, list]:
+        """R19: `en_sigrid_sin_registrar` -> `registrado` con las
+        referencias de la linea de Sigrid, en UNA transaccion.
+
+        Cada item: `registro_id`, `estado_visto` y `hmores_ide_visto` (lo
+        que se clasifico) y `hmores_ide`, `hmoide`, `parte_cod` (de
+        Sigrid). CAS: activa, estado marcable y el MISMO estado y
+        `sigrid_hmores_ide` que se vieron; si no, descartada sin escribir.
+        Desde aqui la linea queda congelada (`registrado`)."""
+        aplicados: list[int] = []
+        descartados: list[dict] = []
+        with self._session_factory.create_session() as session:
+            for it, reg, motivo in self._bloquear_para_sincronizar(
+                    session, items):
+                rid = int(it["registro_id"])
+                estado = _estado_norm(reg.sigrid_estado) if reg else ""
+                if motivo is None and estado not in ESTADOS_MARCAR_REGISTRADA:
+                    motivo = DESCARTE_NO_MARCABLE.format(estado=estado)
+                if motivo is None and (
+                        estado != _estado_norm(it.get("estado_visto"))
+                        or reg.sigrid_hmores_ide != it.get(
+                            "hmores_ide_visto")):
+                    motivo = DESCARTE_CAMBIO
+                if motivo is not None:
+                    descartados.append({"registro_id": rid,
+                                        "motivo": motivo})
+                    continue
+                reg.sigrid_estado = ESTADO_REGISTRADO
+                reg.sigrid_hmores_ide = it.get("hmores_ide")
+                reg.sigrid_hmoide = it.get("hmoide")
+                reg.sigrid_parte_cod = it.get("parte_cod")
+                reg.sigrid_registrado_by = actor
+                reg.sigrid_registrado_at_utc = ahora_iso
+                reg.sigrid_motivo = _motivo_sincronizar(
+                    f"estado {estado or 'sin estado'}→{ESTADO_REGISTRADO}",
+                    actor, ahora_iso)
+                aplicados.append(rid)
+            session.commit()
+        return {"aplicados": aplicados, "descartados": descartados}
+
+    def aplicar_traer_de_sigrid(self, items: list[dict], *,
+                                actor: str | None,
+                                ahora_iso: str) -> dict[str, list]:
+        """R20-R22: las horas de Sigrid a lineas `registrado` (DA3 = A:
+        solo horas; `anulada_en_sigrid` llega con 0), en UNA transaccion.
+
+        La excepcion controlada de R20 (R28): NO pasa por
+        `_exigir_reg_editable`, como la materializacion de F-046 en sv3;
+        la regla de congelacion no cambia. Cada item: `registro_id`,
+        `horas_vistas`, `hmores_ide_visto` y `horas_nuevas`. CAS: activa,
+        `registrado`, mismas horas y `sigrid_hmores_ide`. R21: un parte en
+        espera (F-043/F-047, `_exigir_sin_recalculo`) o un dia con reparto
+        que bloquea (F-046, `ESTADOS_BLOQUEAN`) descartan sin escribir.
+        `horas_orig` no se toca. Devuelve tambien los `documentos` y los
+        `pares` (recurso, fecha) tocados, para el recalculo de R23."""
+        aplicados: list[int] = []
+        descartados: list[dict] = []
+        documentos: set[str] = set()
+        pares: set[tuple[int, int]] = set()
+        with self._session_factory.create_session() as session:
+            bloqueadas = self._bloquear_para_sincronizar(session, items)
+            con_reparto = {
+                (f.recurso_ide, f.fecha_int) for f in self._filas_reparto(
+                    session, self._claves_de(
+                        [reg for _i, reg, _m in bloqueadas if reg]),
+                    ESTADOS_BLOQUEAN)}
+            for it, reg, motivo in bloqueadas:
+                rid = int(it["registro_id"])
+                if motivo is None and (_estado_norm(reg.sigrid_estado)
+                                       != ESTADO_REGISTRADO):
+                    motivo = DESCARTE_NO_REGISTRADA.format(
+                        estado=_estado_norm(reg.sigrid_estado)
+                        or "sin estado")
+                if motivo is None and (
+                        reg.sigrid_hmores_ide != it.get("hmores_ide_visto")
+                        or not _mismas_horas(reg.horas,
+                                             it.get("horas_vistas"))):
+                    motivo = DESCARTE_CAMBIO
+                if motivo is None:
+                    try:
+                        _exigir_sin_recalculo(reg.document)   # R21
+                    except CongeladoError as exc:
+                        motivo = str(exc)
+                if motivo is None and (reg.recurso_ide,
+                                       reg.fecha_int) in con_reparto:
+                    motivo = MOTIVO_REPARTO_SINCRONIZAR
+                if motivo is not None:
+                    descartados.append({"registro_id": rid,
+                                        "motivo": motivo})
+                    continue
+                nuevas = float(it["horas_nuevas"])
+                reg.sigrid_motivo = _motivo_sincronizar(
+                    f"horas {_fmt_h(reg.horas or 0.0)}→{_fmt_h(nuevas)}",
+                    actor, ahora_iso)
+                reg.horas = nuevas
+                aplicados.append(rid)
+                documentos.add(reg.document_id)
+                recurso = _recurso_de(reg)
+                if recurso and reg.fecha_int:
+                    pares.add((int(recurso), int(reg.fecha_int)))
+            session.commit()
+        return {"aplicados": aplicados, "descartados": descartados,
+                "documentos": sorted(documentos), "pares": sorted(pares)}
+
+    def documentos_de_los_dias(self, pares) -> list[str]:
+        """R23 (DA15): los partes activos con alguna linea activa de esos
+        (recurso, fecha), de cualquier obra: el grupo que sv3 reparte por
+        dia (`otras_de_celda` va por celda). Ordenados."""
+        claves = {(int(r), int(f)) for r, f in pares or []}
+        if not claves:
+            return []
+        with self._session_factory.create_session() as session:
+            regs = session.execute(
+                select(ParteRegistroOrm)
+                .join(ParteDocumentOrm)
+                .where(ParteDocumentOrm.is_active.is_(True))
+                .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+                .where(ParteRegistroOrm.fecha_int.in_(
+                    sorted({f for _r, f in claves})))).scalars().all()
+            return sorted({r.document_id for r in regs
+                           if (_recurso_de(r), r.fecha_int) in claves})
+
     def recuento_estados(self, registro_ids: list[int]) -> dict[str, Any]:
         """R28: cuantas lineas hay en cada `sigrid_estado` (solo lectura).
         `pendientes` son las que siguen `encolado`."""
@@ -2436,9 +3141,10 @@ class ParteReviewRepository:
         """Guarda la traza del registro en cada linea.
 
         `motivo_ok` es la anotacion que se escribe en las lineas que
-        quedan OK, donde normalmente va `None`. Hoy solo la usa F-003
-        para marcar `[SIN-SESAME]` un registro forzado sin calendario
-        fiable: no hace falta columna nueva para dejar constancia.
+        quedan OK, donde normalmente va `None`. La usaba F-003 para marcar
+        `[SIN-SESAME]` un registro forzado sin calendario fiable; desde
+        F-032 (DA17 = B) nadie la pasa, pero las lineas ya marcadas
+        conservan su motivo y su badge (R24).
 
         `conflictos` son los `pendientes_confirmacion` de sv5: sus lineas
         NO se escribieron y quedan en 'conflicto' a la espera de que un
@@ -2457,6 +3163,10 @@ class ParteReviewRepository:
         falla, no se marca nada y la excepcion sube (la cola reintenta).
         `prueba` es el `forzada_pruebas` del resultado; con `incidencias`,
         la fila lleva la clase de la incidencia.
+
+        F-060 (R28, R29): una escrita con `movida_de` = X (sv5 movio a la
+        linea D el CIZ que tenia X) deja X `omitido` con motivo
+        `fin_movido`, en ESTA MISMA transaccion y con CAS (`_fin_movido`).
         """
         ahora = datetime.now(timezone.utc).isoformat()
         n = 0
@@ -2475,6 +3185,7 @@ class ParteReviewRepository:
                 logger.warning("[repo] registro FALLIDO en %s linea(s): %s",
                                n, error_global)
                 return n
+            movidas: list[tuple[ParteRegistroOrm, dict]] = []
             for e in escritas or []:
                 reg = session.get(ParteRegistroOrm, int(e["registro_id"]))
                 if reg is None:
@@ -2487,6 +3198,10 @@ class ParteReviewRepository:
                 reg.sigrid_parte_cod = e.get("parte_cod")
                 reg.sigrid_motivo = (motivo_ok or None) and motivo_ok[:255]
                 n += 1
+                movidas.append((reg, e))
+            for reg, e in movidas:
+                self._fin_movido(session, reg, e, usuario=usuario,
+                                 ahora=ahora)
             for o in omitidas or []:
                 reg = session.get(ParteRegistroOrm, int(o["registro_id"]))
                 if reg is None:
@@ -2646,14 +3361,36 @@ class ParteReviewRepository:
         hora_ext: int | None,
         hora_precio_coste: float | None,
         hora_precio_nomina: float | None,
-    ) -> bool:
+        incidencias: TablaIncidencias | None = None,
+    ) -> ResultadoHora | bool:
+        """Guarda el codigo de hora elegido (F-066) y, desde F-085, la
+        clase que ese codigo le da a la linea (`conversion_clase.decidir`
+        con su estado, dentro de esta transaccion; `incidencias` es la
+        tabla de F-025).
+
+        Un codigo que no se puede guardar (CIZ o CI* sin letra) lanza
+        `ValueError` sin tocar nada: el endpoint ya lo rechaza antes. Sin
+        cambio de clase, la entrada de deshacer es `registro_hora` (F-066);
+        con el, `registro_clase`, que guarda ademas `horas_orig` y
+        `extra_auto` (R10). Devuelve `ResultadoHora`, o False si la linea
+        no existe."""
         with self._session_factory.create_session() as session:
             reg = session.get(ParteRegistroOrm, registro_id)
             if reg is None:
                 return False
             _exigir_reg_editable(reg)   # F-004 R3
             _exigir_sin_recalculo(reg.document)   # F-043 R38
+            clase = decidir_clase(
+                es_incidencia=bool(reg.es_incidencia),
+                incidencia_codigo=reg.incidencia_codigo,
+                tipo_hora=reg.tipo_hora, codigo=hora_codigo,
+                tabla=incidencias)
+            if clase.error is not None:
+                raise ValueError(clase.error)
             snap = _reg_snapshot(reg)
+            if clase.cambia:
+                for f in _REG_UNDO_MARCAS:
+                    snap[f] = getattr(reg, f)
             label = _reg_label(reg)
             reg.hora_ide = hora_ide
             reg.hora_codigo = hora_codigo
@@ -2662,15 +3399,30 @@ class ParteReviewRepository:
             reg.hora_precio_coste = hora_precio_coste
             reg.hora_precio_nomina = hora_precio_nomina
             reg.hora_match_method = "manual"
-            if hora_ext is not None and not reg.es_incidencia:
-                reg.tipo_hora = "extra" if hora_ext == 1 else "normal"
+            # F-066 (R12-R15): la clase sale del codigo (prefijo `HE`, sin
+            # los excluidos), no de `auxhor.ext`; sin codigo no se sabe y
+            # no se toca. F-085 (R2-R4): un CI* con letra la convierte en
+            # incidencia y un codigo de horas devuelve una incidencia a
+            # horas (`_aplicar_clase`).
+            _aplicar_clase(reg, clase)
+            if not clase.cambia:
+                accion, texto = "registro_hora", "Cambiar codigo de hora"
+            elif clase.es_incidencia:
+                accion, texto = ACCION_REGISTRO_CLASE, "Cambiar a incidencia"
+            else:
+                accion, texto = ACCION_REGISTRO_CLASE, "Cambiar a horas"
             self._record_undo(
-                session, action="registro_hora",
-                description=f"Cambiar codigo de hora · {label}",
+                session, action=accion, description=f"{texto} · {label}",
                 registros=[snap],
             )
+            resultado = ResultadoHora(
+                clase_cambiada=clase.cambia, tipo_hora=reg.tipo_hora,
+                es_incidencia=bool(reg.es_incidencia),
+                incidencia_codigo=reg.incidencia_codigo,
+                recurso_ide=_recurso_de(reg), fecha_int=reg.fecha_int,
+                document_id=reg.document_id)
             session.commit()
-        return True
+        return resultado
 
     def aplicar_partida_recasada(
         self, *, registro_id: int, partida: dict | None,
@@ -2714,6 +3466,8 @@ class ParteReviewRepository:
                 return False
             _exigir_reg_editable(reg)   # F-004 R3
             _exigir_sin_recalculo(reg.document)   # F-043 R38
+            if es_de_entrada(reg):      # F-072 (R32)
+                raise PartidaFijaError()
             snap = _reg_snapshot(reg)
             label = _reg_label(reg)
             reg.partida_ide = partida_ide
@@ -2808,12 +3562,16 @@ class ParteReviewRepository:
     def backfill_empleado(
         self, *, nombre_leido: str, ide: int | None,
         codigo: str | None, nombre: str | None, dni: str | None,
-        reside: int | None = None,
+        reside: int | None = None, documentos: list[str] | None = None,
     ) -> tuple[int, int]:
         """Asigna el empleado a TODOS los registros activos sin casar cuyo
         nombre leido (normalizado) coincide.
 
         Devuelve (filas tocadas, filas omitidas por congelacion: R8).
+
+        F-068 (R4, R22): con `documentos`, tras el commit se le añaden los
+        partes de las lineas escritas (`_documentos_de`); el retorno no
+        cambia.
         """
         target = tm.normalize(nombre_leido)
         if not target:
@@ -2845,7 +3603,10 @@ class ParteReviewRepository:
                             f"{nombre or codigo or ide} ({len(affected)} reg.)",
                 registros=reg_snaps, aliases=alias_snaps,
             )
+            partes = _documentos_de(affected)
             session.commit()
+        if documentos is not None:
+            documentos.extend(partes)
         return len(affected), congeladas
 
     def upsert_empleado_alias(
@@ -2924,13 +3685,19 @@ class ParteReviewRepository:
         documents: list[dict] | None = None,
         aliases: list[dict] | None = None,
         creadas: list[int] | None = None,
+        reactivados: list[str] | None = None,
+        actor: str | None = None,
     ) -> int:
         """Inserta una entrada de historial DENTRO de la sesion dada (atomico
         con la mutacion). Devuelve el id.
 
         F-049 (R25): `creadas` son los ids de las líneas que creó la acción
         (deshacer las manda a la papelera); solo entra en el payload si se
-        pasa, así que el de las demás acciones no cambia."""
+        pasa, así que el de las demás acciones no cambia.
+
+        F-084 (R17, R23): `reactivados` son los partes que la acción volvió
+        a activar (deshacer los desactiva) y entra igual, solo si se pasa;
+        `actor` va a `UndoLogOrm.actor`."""
         payload = {
             "registros": registros or [],
             "documents": documents or [],
@@ -2938,10 +3705,13 @@ class ParteReviewRepository:
         }
         if creadas is not None:
             payload["creadas"] = list(creadas)
+        if reactivados is not None:
+            payload["reactivados"] = list(reactivados)
         row = UndoLogOrm(
             created_at_utc=datetime.now(timezone.utc).isoformat(),
             action=action, description=description,
             payload=json.dumps(payload, default=str), undone=False,
+            actor=actor,
         )
         session.add(row)
         session.flush()
@@ -2988,6 +3758,30 @@ class ParteReviewRepository:
                     "h_dom": f.h_dom,
                     "desde": f.desde, "hasta": f.hasta,
                     "origen": f.origen, "nota": f.nota,
+                }
+                for f in filas
+            ]
+
+    def list_festivos_trabajador(self) -> list[dict]:
+        """Filas de `festivos_trabajador` (F-032), tal cual estan.
+
+        Solo lectura: la tabla la escribe sv3 al ingerir. Son unas 220
+        filas por ano; el `CalendarioProvider` la lee entera, la valida
+        con `festivos_guardados.fila_de` y la cachea <= 60 s. Lleva DNIs:
+        dato personal, nunca a un log.
+        """
+        with self._session_factory.create_session() as session:
+            filas = session.execute(
+                select(FestivoTrabajadorOrm).order_by(FestivoTrabajadorOrm.id)
+            ).scalars().all()
+            return [
+                {
+                    "id": f.id,
+                    "dni_norm": f.dni_norm,
+                    "ano": f.ano,
+                    "festivos_json": f.festivos_json,
+                    "n_festivos": f.n_festivos,
+                    "leido_en_utc": f.leido_en_utc,
                 }
                 for f in filas
             ]
@@ -3144,6 +3938,14 @@ class ParteReviewRepository:
         la papelera (`deleted_by` = `actor`; las hoy congeladas se omiten),
         `document_ids` son los partes de sus líneas y `afectadas`, las otras
         obras del mismo día en ese momento (R38), para su recálculo (R27).
+
+        F-068 (R19, D4-b): en una entrada `empleado` (casar o reasignar),
+        `document_ids` son los partes de las lineas RESTAURADAS
+        (`_documentos_de`); las omitidas por congelacion no cuentan.
+
+        F-084 (R23): en una `parte_recuperar`, ademas, cada parte de
+        `reactivados` que siga activo vuelve a inactivo, salvo el hoy
+        congelado (ya contado en `omitidos` por su snapshot).
         """
         with self._session_factory.create_session() as session:
             stmt = (
@@ -3162,6 +3964,7 @@ class ParteReviewRepository:
             except Exception:  # noqa: BLE001
                 payload = {}
             omitidos = 0
+            restauradas: list[ParteRegistroOrm] = []
             for snap in payload.get("documents", []):
                 doc = session.get(ParteDocumentOrm, snap.get("id"))
                 if doc is None:
@@ -3178,6 +3981,7 @@ class ParteReviewRepository:
                     omitidos += 1
                     continue
                 _apply_reg_snapshot(reg, snap)
+                restauradas.append(reg)
             for snap in payload.get("aliases", []):
                 self._apply_alias_snapshot(session, snap)
             celda = None
@@ -3185,7 +3989,13 @@ class ParteReviewRepository:
                 celda, creadas_omitidas = self._deshacer_creadas(
                     session, payload, actor=actor)
                 omitidos += creadas_omitidas
+            if action == "parte_recuperar":
+                self._deshacer_reactivados(session, payload)
             row.undone = True
+            partes_empleado = _documentos_de(restauradas)
+            pares_clase = {(int(_recurso_de(r)), int(r.fecha_int))
+                           for r in restauradas
+                           if _recurso_de(r) and r.fecha_int}
             session.commit()
             remaining = len(list(session.execute(
                 select(UndoLogOrm).where(UndoLogOrm.undone.is_(False))
@@ -3200,6 +4010,12 @@ class ParteReviewRepository:
                "action": action,
                "document_ids": [snap.get("id")
                                 for snap in payload.get("documents", [])]}
+        if action == "empleado":
+            res["document_ids"] = partes_empleado
+        if action == ACCION_REGISTRO_CLASE:
+            # F-085 (R11): los partes de los dias de las lineas restauradas,
+            # de cualquier obra (el grupo que sv3 reparte por dia).
+            res["document_ids"] = self.documentos_de_los_dias(pares_clase)
         if celda is not None:
             res.update(celda)
         return res
@@ -3208,14 +4024,18 @@ class ParteReviewRepository:
                           actor: str | None) -> tuple[dict, int]:
         """F-049 (R26): papelera de las creadas de una `celda_edit` que
         siguen activas y libres, y `document_ids` y `afectadas` de esa
-        celda ahora. Devuelve `(campos de la respuesta, omitidas)`."""
+        celda ahora. Devuelve `(campos de la respuesta, omitidas)`.
+
+        F-061 (R2, R3): bloquea los partes de las creadas antes de
+        tocarlas y retira el que se queda sin lineas vivas."""
         ahora = datetime.now(timezone.utc).isoformat()
         omitidas = 0
+        creadas = [reg for rid in payload.get("creadas") or []
+                   if (reg := session.get(ParteRegistroOrm, rid)) is not None]
+        self._bloquear_documentos(session, {r.document_id for r in creadas})
         regs: list[ParteRegistroOrm] = []
-        for rid in payload.get("creadas") or []:
-            reg = session.get(ParteRegistroOrm, rid)
-            if reg is None:
-                continue
+        borradas: list[ParteRegistroOrm] = []
+        for reg in creadas:
             regs.append(reg)
             if reg.deleted_at_utc:
                 continue
@@ -3224,6 +4044,9 @@ class ParteReviewRepository:
                 continue
             reg.deleted_at_utc = ahora
             reg.deleted_by = actor
+            borradas.append(reg)
+        self._retirar_si_vacios(
+            session, {r.document_id for r in borradas}, by=actor)
         for snap in payload.get("registros", []):
             reg = session.get(ParteRegistroOrm, snap.get("id"))
             if reg is not None:
@@ -3235,6 +4058,20 @@ class ParteReviewRepository:
         celda = self._celdas_de(session, regs)
         return ({"document_ids": [d for d in documentos if d],
                  "afectadas": self._afectadas(session, celda)}, omitidas)
+
+    @staticmethod
+    def _deshacer_reactivados(session, payload: dict) -> None:
+        """F-084 (R23): devuelve a inactivos los partes que recupero la
+        accion. El que ya no esta activo (se descarto despues) o esta hoy
+        congelado no se toca; el congelado ya cuenta en `omitidos`, porque
+        toda `parte_recuperar` lleva su snapshot de documento."""
+        for did in payload.get("reactivados") or []:
+            doc = session.get(ParteDocumentOrm, did)
+            if doc is None or not doc.is_active:
+                continue
+            if _motivo_congelado_doc(doc) is not None:
+                continue
+            doc.is_active = False
 
     def _celdas_de(self, session, regs) -> list[ParteRegistroOrm]:
         """F-049: las celdas actuales de esas líneas (normalmente una) más
@@ -3261,12 +4098,13 @@ class ParteReviewRepository:
     def reassign_empleado_by_leido(
         self, *, nombre_leido: str, ide: int | None,
         codigo: str | None, nombre: str | None, dni: str | None,
-        reside: int | None = None,
+        reside: int | None = None, documentos: list[str] | None = None,
     ) -> tuple[int, int]:
         """Reasigna el empleado a TODOS los registros activos cuyo nombre
         leido (normalizado) coincide, ESTEN o no casados (correccion).
 
-        Devuelve (filas tocadas, omitidas por congelacion: R8).
+        Devuelve (filas tocadas, omitidas por congelacion: R8). F-068
+        (R17, R22): `documentos` como en `backfill_empleado`.
         """
         target = tm.normalize(nombre_leido)
         if not target:
@@ -3295,18 +4133,22 @@ class ParteReviewRepository:
                             f"{nombre or codigo or ide} ({len(affected)} reg.)",
                 registros=reg_snaps, aliases=alias_snaps,
             )
+            partes = _documentos_de(affected)
             session.commit()
+        if documentos is not None:
+            documentos.extend(partes)
         return len(affected), congeladas
 
     def reassign_empleado_by_worker_key(
         self, *, worker_key: str, ide: int | None,
         codigo: str | None, nombre: str | None, dni: str | None,
-        reside: int | None = None,
+        reside: int | None = None, documentos: list[str] | None = None,
     ) -> tuple[int, list[str], int]:
         """Reasigna todos los registros activos del grupo (worker_key).
 
         Devuelve (filas, nombres_leidos_distintos, omitidas por
         congelacion: R8); los nombres leidos sirven para escribir alias.
+        F-068 (R17, R22): `documentos` como en `backfill_empleado`.
         """
         with self._session_factory.create_session() as session:
             stmt = (
@@ -3338,20 +4180,24 @@ class ParteReviewRepository:
                             f"{nombre or codigo or ide} ({len(affected)} reg.)",
                 registros=reg_snaps, aliases=alias_snaps,
             )
+            partes = _documentos_de(affected)
             session.commit()
+        if documentos is not None:
+            documentos.extend(partes)
         return len(affected), leidos, congeladas
 
     def reassign_empleado_by_registro_ids(
         self, *, registro_ids: list[int], ide: int | None,
         codigo: str | None, nombre: str | None, dni: str | None,
-        reside: int | None = None,
+        reside: int | None = None, documentos: list[str] | None = None,
     ) -> tuple[int, int]:
         """Reasigna el empleado SOLO a los registros indicados (activos).
 
         A diferencia de ``reassign_empleado_by_leido`` (que afecta a TODOS los
         registros con el mismo nombre leido), esto acota el cambio exactamente
         a ``registro_ids`` y NO crea alias: es una correccion por linea, no una
-        regla de mapeo nombre->empleado.
+        regla de mapeo nombre->empleado. F-068 (R17, R22): `documentos`
+        como en `backfill_empleado`.
         """
         ids = [int(x) for x in registro_ids if x is not None]
         if not ids:
@@ -3378,7 +4224,10 @@ class ParteReviewRepository:
                             f"{nombre or codigo or ide}",
                 registros=reg_snaps,
             )
+            partes = _documentos_de(affected)
             session.commit()
+        if documentos is not None:
+            documentos.extend(partes)
         return len(affected), congeladas
 
     def get_sharepoint_ref(self, document_id: str) -> dict | None:
@@ -3431,11 +4280,17 @@ class ParteReviewRepository:
         obra_ide: int | None,
         obra_codigo: str | None,
         obra_nombre: str | None,
+        entrada: Any = None,
     ) -> list[dict] | None:
         """Cambia la obra del parte (y de sus registros). Devuelve la lista
         de partidas a RE-CASAR contra la obra nueva (None si el parte no
         existe): los ide de partida del presupuesto viejo no valen en el
-        nuevo aunque el codigo coincida."""
+        nuevo aunque el codigo coincida.
+
+        F-072: con `entrada` (R27), la obra es la agrupada y las lineas no
+        congeladas reciben la partida y la marca de la entrada; nada que
+        re-casar. Una linea que SALE de una entrada (R29) no se re-casa:
+        queda en `sin` (su partida leida no es de la obra nueva)."""
         with self._session_factory.create_session() as session:
             doc = session.get(ParteDocumentOrm, document_id)
             if doc is None:
@@ -3451,9 +4306,24 @@ class ParteReviewRepository:
             doc.obra_match_score = 1.0
             objetivos: list[dict] = []
             for reg in doc.registros:
+                era_entrada = es_de_entrada(reg)
                 reg.obra_ide = obra_ide
                 reg.obra_codigo = obra_codigo
                 reg.obra_nombre = obra_nombre
+                if entrada is not None:             # F-072 (R27)
+                    if _motivo_congelado_reg(reg) is None:
+                        _poner_entrada(reg, entrada)
+                    continue
+                if era_entrada:                     # F-072 (R29)
+                    objetivos.append({
+                        "registro_id": reg.id, "objetivo_cod": None,
+                        "metodo_previo": reg.partida_match_method,
+                        "score_previo": reg.partida_match_score,
+                    })
+                    for campo in _CAMPOS_PARTIDA_ENTRADA:
+                        setattr(reg, campo, None)
+                    reg.partida_match_method = "sin"
+                    continue
                 # La partida pertenece al presupuesto de la obra ANTERIOR:
                 # su ide (paride) no vale en la nueva aunque el codigo
                 # coincida. Se limpia y se re-casa contra la obra nueva.
@@ -3494,6 +4364,10 @@ class ParteReviewRepository:
                 if self._filas_reparto(session, self._claves_de(activas),
                                        ESTADOS_BLOQUEAN):
                     raise RepartoPendienteError()
+                # F-047 (R16, DA3-B): ni un parte nuevo en espera: sv3 no
+                # reparte lo aprobado. Mismo motivo que el 409 de F-043.
+                if _parte_nuevo_en_espera(doc):
+                    raise RecalculandoError()
         return self._set_approval(document_id, True, approved_by)
 
     # ----------------------------------------------------------------- #
@@ -3568,6 +4442,10 @@ class ParteReviewRepository:
                     for campo in ("recurso_ide", "fecha_int", "partida_ide",
                                   "partida_cod", "obra_ide", "obra_codigo"):
                         c.setdefault(campo, getattr(ref, campo))
+                    # F-072 (enmienda b): la marca de entrada de la base.
+                    if ref.partida_match_method in MARCAS_ENTRADA:
+                        c.setdefault("partida_metodo",
+                                     ref.partida_match_method)
             if rid is None:
                 hora = c.get("hora_ext") or {}
                 c.setdefault("hora_ide", hora.get("ide"))
@@ -3812,6 +4690,256 @@ class ParteReviewRepository:
             return dict(self._reparto_dict(session, fila),
                         documentos_libres=sorted(libres))
 
+    # ------------------------------------------------------------------ #
+    # F-056: franquicia de extras (`franquicia_ajuste`). La decision humana
+    # y lo ultimo que respondio sv5; X NO vive aqui (campo extendido).
+    # ------------------------------------------------------------------ #
+    def lineas_trabajador_periodo(self, recurso_ide: int, inicio: int,
+                                  fin: int) -> list[dict]:
+        """R7, R12: las lineas activas del trabajador entre `inicio` y `fin`
+        (`YYYYMMDD`, incluidos): las de su recurso y las de cualquier otro
+        recurso de la misma persona (por DNI), para ver si tiene extras con
+        mas de uno (DA16). Sin la papelera ni documentos borrados."""
+        with self._session_factory.create_session() as session:
+            dnis = [d for d in session.execute(
+                select(ParteRegistroOrm.empleado_dni).distinct()
+                .where(ParteRegistroOrm.recurso_ide == int(recurso_ide))
+                .where(ParteRegistroOrm.empleado_dni.isnot(None))
+            ).scalars().all() if d]
+            quien = ParteRegistroOrm.recurso_ide == int(recurso_ide)
+            if dnis:
+                quien = or_(quien, ParteRegistroOrm.empleado_dni.in_(dnis))
+            regs = session.execute(
+                select(ParteRegistroOrm).join(ParteDocumentOrm)
+                .where(ParteDocumentOrm.is_active.is_(True))
+                .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+                .where(ParteRegistroOrm.fecha_int >= int(inicio))
+                .where(ParteRegistroOrm.fecha_int <= int(fin))
+                .where(quien)
+                .order_by(ParteRegistroOrm.fecha_int, ParteRegistroOrm.id)
+            ).scalars().all()
+            return [{
+                "registro_id": x.id, "fecha_int": int(x.fecha_int or 0),
+                "recurso_ide": x.recurso_ide, "dni": x.empleado_dni,
+                "candef": x.hora_candef,
+                "tipo_hora": "extra" if _is_extra(x) else x.tipo_hora,
+                "es_incidencia": bool(x.es_incidencia),
+                "horas": float(x.horas or 0.0), "obra_ide": x.obra_ide,
+                "obra_codigo": x.obra_codigo, "partida_ide": x.partida_ide,
+                "partida_cod": x.partida_cod,
+                # F-072 (enmienda b): la marca de entrada de la linea base.
+                "partida_metodo": x.partida_match_method,
+                "sigrid_estado": _estado_norm(x.sigrid_estado),
+            } for x in regs]
+
+    def recurso_fechas_de(self, registro_ids) -> list[tuple[int, int]]:
+        """R15: `(recurso_ide, fecha_int)` de esas lineas activas (sin la
+        papelera ni documentos borrados), para saber que claves de
+        franquicia son de la seleccion. Incluye las ya registradas."""
+        ids = sorted({int(i) for i in registro_ids or []})
+        if not ids:
+            return []
+        out: set[tuple[int, int]] = set()
+        with self._session_factory.create_session() as session:
+            for i in range(0, len(ids), 500):
+                out.update(session.execute(
+                    select(ParteRegistroOrm.recurso_ide,
+                           ParteRegistroOrm.fecha_int)
+                    .join(ParteDocumentOrm)
+                    .where(ParteRegistroOrm.id.in_(ids[i:i + 500]))
+                    .where(ParteDocumentOrm.is_active.is_(True))
+                    .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+                    .where(ParteRegistroOrm.recurso_ide.isnot(None))
+                ).tuples().all())
+        return sorted((int(r), int(f or 0)) for r, f in out)
+
+    def encolados_de(self, recurso_ide: int, inicio: int, fin: int) -> int:
+        """R18: lineas del trabajador y periodo aun en `encolado`."""
+        return sum(1 for x in self.lineas_trabajador_periodo(
+            recurso_ide, inicio, fin) if x["sigrid_estado"] == "encolado")
+
+    @staticmethod
+    def _fila_ajuste(session, recurso_ide: int,
+                     periodo: str) -> FranquiciaAjusteOrm | None:
+        return session.execute(
+            select(FranquiciaAjusteOrm)
+            .where(FranquiciaAjusteOrm.recurso_ide == int(recurso_ide))
+            .where(FranquiciaAjusteOrm.periodo == str(periodo))
+        ).scalars().first()
+
+    @staticmethod
+    def _ajuste_dict(f: FranquiciaAjusteOrm) -> dict[str, Any]:
+        return {
+            "id": f.id, "recurso_ide": f.recurso_ide, "periodo": f.periodo,
+            "fecha_int": f.fecha_int, "obra_ide": f.obra_ide,
+            "obra_codigo": f.obra_codigo, "partida_ide": f.partida_ide,
+            "partida_cod": f.partida_cod, "franquicia": f.franquicia,
+            "extras": f.extras, "ajuste": f.ajuste, "estado": f.estado,
+            "decision": f.decision, "hmores_ide": f.hmores_ide,
+            "hmoide": f.hmoide, "parte_cod": f.parte_cod, "error": f.error,
+            "decidido_por": f.decidido_por, "aplicado_por": f.aplicado_por,
+            "decidido_at_utc": f.decidido_at_utc,
+            "aplicado_at_utc": f.aplicado_at_utc,
+        }
+
+    def ajuste(self, ajuste_id: int) -> dict | None:
+        with self._session_factory.create_session() as session:
+            f = session.get(FranquiciaAjusteOrm, int(ajuste_id))
+            return None if f is None else self._ajuste_dict(f)
+
+    def ajustes_de(self, claves) -> dict[tuple[int, str], dict]:
+        """R10, R11: las filas de esos `(recurso_ide, periodo)`."""
+        pedidas = {(int(r), str(p)) for r, p in claves}
+        if not pedidas:
+            return {}
+        with self._session_factory.create_session() as session:
+            filas = session.execute(
+                select(FranquiciaAjusteOrm).where(
+                    FranquiciaAjusteOrm.recurso_ide.in_(
+                        sorted({r for r, _p in pedidas})))
+            ).scalars().all()
+            return {(f.recurso_ide, f.periodo): self._ajuste_dict(f)
+                    for f in filas if (f.recurso_ide, f.periodo) in pedidas}
+
+    @staticmethod
+    def _campos_ajuste(datos: dict | None) -> dict[str, Any]:
+        """Dia, obra y partida de la propuesta (R7, R8); ceros sin ella."""
+        datos = datos or {}
+        return {"fecha_int": int(datos.get("fecha_int") or 0),
+                "obra_ide": int(datos.get("obra_ide") or 0),
+                "obra_codigo": datos.get("obra_codigo"),
+                "partida_ide": datos.get("partida_ide"),
+                "partida_cod": datos.get("partida_cod")}
+
+    @staticmethod
+    def _propuesta_completa(datos: dict | None) -> bool:
+        return bool(datos and datos.get("fecha_int")
+                    and (datos.get("obra_ide") or datos.get("obra_codigo")))
+
+    def decidir_ajuste(self, recurso_ide: int, periodo: str, decision: str,
+                       datos: dict | None, *, actor: str | None
+                       ) -> dict | None:
+        """R15, R16: guarda la decision del modal (o de la vista).
+
+        `ajustar` crea la fila `decidido` con dia, obra y partida (o pasa a
+        `decidido` una `rechazado`, sin cambiarle el dia ni la obra si ya
+        los tenia, R8); `no_ajustar` la crea `rechazado` (repetirlo no hace
+        nada); `recalcular` pasa a `decidido` una `aplicado`, `decidido` o
+        `error`; `mantener` no toca nada. El cambio es un CAS sobre el
+        estado leido y el alta va contra el indice unico: si otro usuario
+        se adelanto, o la decision no cuadra con el estado, es
+        `AjusteCambiadoError` (409) sin tocar nada. El actor llega por
+        parametro (F-017)."""
+        ahora = datetime.now(timezone.utc).isoformat()
+        rec, per = int(recurso_ide), str(periodo)
+        sin_dia = _error_sin_dia(per)
+        with self._session_factory.create_session() as session:
+            fila = self._fila_ajuste(session, rec, per)
+            if decision == fq.MANTENER:
+                return None if fila is None else self._ajuste_dict(fila)
+            if fila is None:
+                if decision == fq.RECALCULAR:
+                    raise fq.AjusteCambiadoError(
+                        f"no hay ajuste de franquicia que recalcular en "
+                        f"{per}: recarga la pagina")
+                if decision == fq.AJUSTAR and not self._propuesta_completa(
+                        datos):
+                    raise sin_dia
+                nueva = FranquiciaAjusteOrm(
+                    recurso_ide=rec, periodo=per,
+                    estado=(fq.DECIDIDO if decision == fq.AJUSTAR
+                            else fq.RECHAZADO),
+                    decision=decision, decidido_por=actor,
+                    decidido_at_utc=ahora, creado_at_utc=ahora,
+                    actualizado_at_utc=ahora, **self._campos_ajuste(datos))
+                session.add(nueva)
+                try:
+                    session.commit()
+                except IntegrityError:
+                    session.rollback()
+                    raise fq.AjusteCambiadoError(
+                        "otro usuario decidio este ajuste de franquicia: "
+                        "recarga la pagina") from None
+                logger.info("[franquicia] ajuste %s recurso=%s periodo=%s "
+                            "-> %s (por %s)", nueva.id, rec, per,
+                            nueva.estado, actor)
+                return self._ajuste_dict(nueva)
+            leido = fila.estado
+            if decision == fq.NO_AJUSTAR and leido == fq.RECHAZADO:
+                return self._ajuste_dict(fila)
+            permitido = ((decision == fq.AJUSTAR and leido == fq.RECHAZADO)
+                         or (decision == fq.RECALCULAR
+                             and leido in fq.ESTADOS_VIVOS))
+            if not permitido:
+                raise fq.AjusteCambiadoError(
+                    f"el ajuste de franquicia de {per} esta {leido} y no "
+                    f"admite «{decision}»: recarga la pagina")
+            valores: dict[str, Any] = {
+                "estado": fq.DECIDIDO, "decision": decision,
+                "decidido_por": actor, "decidido_at_utc": ahora,
+                "actualizado_at_utc": ahora}
+            if not fila.fecha_int:
+                if not self._propuesta_completa(datos):
+                    raise sin_dia
+                valores.update(self._campos_ajuste(datos))
+            res = session.execute(
+                update(FranquiciaAjusteOrm)
+                .where(FranquiciaAjusteOrm.id == fila.id,
+                       FranquiciaAjusteOrm.estado == leido)
+                .values(**valores)
+                .execution_options(synchronize_session=False))
+            if res.rowcount != 1:
+                session.rollback()
+                raise fq.AjusteCambiadoError(
+                    "otro usuario decidio este ajuste de franquicia: "
+                    "recarga la pagina")
+            session.commit()
+            logger.info("[franquicia] ajuste %s recurso=%s periodo=%s %s -> "
+                        "decidido (%s, por %s)", fila.id, rec, per, leido,
+                        decision, actor)
+            session.expire_all()
+            return self._ajuste_dict(session.get(FranquiciaAjusteOrm,
+                                                 fila.id))
+
+    def cerrar_ajuste(self, ajuste_id: int, *, ok: bool, sv5: dict | None,
+                      error: str | None, actor: str | None) -> dict | None:
+        """R17: `decidido`/`error` -> `aplicado` (ok) o `error` con el
+        motivo; guarda lo que respondio sv5 (E, A, la X que uso, la linea y
+        el parte) y quien aplico. Sin respuesta de sv5 deja lo que habia.
+        Una fila que ya no esta en esos estados no se toca."""
+        ahora = datetime.now(timezone.utc).isoformat()
+        with self._session_factory.create_session() as session:
+            fila = session.get(FranquiciaAjusteOrm, int(ajuste_id))
+            if fila is None:
+                return None
+            valores: dict[str, Any] = {
+                "estado": fq.APLICADO if ok else fq.ERROR,
+                "error": None if ok else ((error or "")[:255] or None),
+                "aplicado_por": actor, "aplicado_at_utc": ahora,
+                "actualizado_at_utc": ahora}
+            if sv5 is not None:
+                valores.update(
+                    extras=sv5.get("extras"), ajuste=sv5.get("objetivo"),
+                    franquicia=sv5.get("franquicia"),
+                    hmores_ide=sv5.get("hmores_ide"),
+                    hmoide=sv5.get("hmoide"), parte_cod=sv5.get("parte_cod"),
+                    resultado=json.dumps(sv5, default=str))
+            res = session.execute(
+                update(FranquiciaAjusteOrm)
+                .where(FranquiciaAjusteOrm.id == fila.id,
+                       FranquiciaAjusteOrm.estado.in_(
+                           [fq.DECIDIDO, fq.ERROR]))
+                .values(**valores)
+                .execution_options(synchronize_session=False))
+            session.commit()
+            if res.rowcount == 1:
+                logger.info("[franquicia] ajuste %s -> %s (por %s)%s",
+                            fila.id, valores["estado"], actor,
+                            f": {valores['error']}" if not ok else "")
+            session.expire_all()
+            return self._ajuste_dict(session.get(FranquiciaAjusteOrm,
+                                                 fila.id))
+
     def unapprove_document(self, *, document_id: str) -> bool:
         """Desaprobar («Marcar pendiente») ES la via explicita de F-004.
 
@@ -3861,10 +4989,202 @@ class ParteReviewRepository:
         return True
 
     # ----------------------------------------------------------------- #
+    # F-084: partes con problemas (pestaña y contador) y recuperar un
+    # parte sustituido por el reemplazo de sv3.
+    # ----------------------------------------------------------------- #
+    @staticmethod
+    def _doc_problema(doc: ParteDocumentOrm) -> pcp.DocProblema:
+        return pcp.DocProblema(
+            id=doc.id, is_active=bool(doc.is_active),
+            deleted_at_utc=doc.deleted_at_utc, deleted_by=doc.deleted_by,
+            fecha_int=doc.fecha_int, obra_ide=doc.obra_ide,
+            obra_codigo=doc.obra_codigo,
+            obra_numero_leido=doc.obra_numero_leido,
+            email_id=doc.email_id,
+            email_received_datetime=doc.email_received_datetime,
+            created_at_utc=doc.created_at_utc or "",
+            sustituido_por_id=doc.sustituido_por_id,
+            lineas_vivas=sum(1 for r in doc.registros if not r.deleted_at_utc),
+            es_futuro=_doc_es_futuro(doc))
+
+    @staticmethod
+    def _insignia_congelado(doc: ParteDocumentOrm) -> str | None:
+        """R11: «aprobado» o «sigrid» (vive en Sigrid), o None."""
+        motivo = _motivo_congelado_doc(doc)
+        if motivo is None:
+            return None
+        return "aprobado" if motivo == MOTIVO_DOC_APROBADO else "sigrid"
+
+    @staticmethod
+    def _fila_problema(fila: pcp.Clasificado, doc: ParteDocumentOrm,
+                       sustituto: ParteDocumentOrm | None) -> dict:
+        vivas = [r for r in doc.registros if not r.deleted_at_utc]
+        horas_n = sum((r.horas or 0.0) for r in vivas
+                      if not r.es_incidencia and not _is_extra(r))
+        horas_e = sum((r.horas or 0.0) for r in vivas
+                      if not r.es_incidencia and _is_extra(r))
+        return {
+            "document_id": doc.id,
+            "motivo": fila.motivo,
+            "motivos": list(fila.motivos),
+            "texto_motivo": pcp.TEXTOS[fila.motivo],
+            "cuenta": fila.cuenta,
+            "is_active": bool(doc.is_active),
+            "fecha": doc.fecha,
+            "obra_codigo": doc.obra_codigo or doc.obra_numero_leido,
+            "obra_nombre": doc.obra_nombre or doc.obra_nombre_leido,
+            "page_number": doc.page_number,
+            "page_count": doc.page_count,
+            "email_subject": doc.email_subject,
+            "email_received_datetime": doc.email_received_datetime,
+            "num_trabajadores": len({worker_key_for_registro(r)
+                                     for r in vivas}),
+            "horas_normales": round(horas_n, 2),
+            "horas_extra": round(horas_e, 2),
+            "congelado": ParteReviewRepository._insignia_congelado(doc),
+            "tiene_pdf": bool(doc.sharepoint_drive_id
+                              and doc.sharepoint_item_id),
+            "sustituido_at_utc": doc.sustituido_at_utc,
+            "sustituto": None if sustituto is None else {
+                "id": sustituto.id,
+                "fecha": sustituto.fecha,
+                "obra_codigo": (sustituto.obra_codigo
+                                or sustituto.obra_numero_leido),
+                "obra_nombre": (sustituto.obra_nombre
+                                or sustituto.obra_nombre_leido),
+                "activo": bool(sustituto.is_active),
+            },
+        }
+
+    def _problemas(self, *, con_filas: bool) -> tuple[list, list[dict]]:
+        """UNA consulta de los partes fuera de la papelera y su
+        clasificacion: la pestaña y el contador salen de aqui (R10)."""
+        with self._session_factory.create_session() as session:
+            docs = list(session.execute(
+                select(ParteDocumentOrm)
+                .options(selectinload(ParteDocumentOrm.registros))
+                .where(ParteDocumentOrm.deleted_at_utc.is_(None))
+            ).scalars().all())
+            clasificados = pcp.clasificar(self._doc_problema(d) for d in docs)
+            if not con_filas:
+                return clasificados, []
+            por_id = {d.id: d for d in docs}
+            filas = [self._fila_problema(
+                f, por_id[f.doc.id],
+                por_id[f.sustituto.id] if f.sustituto is not None else None)
+                for f in clasificados]
+        return clasificados, filas
+
+    def list_partes_con_problemas(self) -> list[dict]:
+        """Filas de la pestaña `/problemas`, por motivo y fecha (R6-R11)."""
+        return self._problemas(con_filas=True)[1]
+
+    def resumen_problemas(self) -> dict:
+        """`{total, por_motivo}` del contador de la navegacion (R10, R25)."""
+        return pcp.resumen(self._problemas(con_filas=False)[0])
+
+    @staticmethod
+    def _misma_obra_docs(a: ParteDocumentOrm, b: ParteDocumentOrm) -> bool:
+        """R19: por `obra_ide` si los dos lo tienen; si no, por codigo; si
+        no, por el numero de obra leido."""
+        if a.obra_ide is not None and b.obra_ide is not None:
+            return a.obra_ide == b.obra_ide
+        ca = (a.obra_codigo or "").strip()
+        cb = (b.obra_codigo or "").strip()
+        if ca or cb:
+            return ca == cb
+        na = (a.obra_numero_leido or "").strip()
+        return bool(na) and na == (b.obra_numero_leido or "").strip()
+
+    def _choques(self, session, doc: ParteDocumentOrm,
+                 fecha_int: int | None) -> list[dict]:
+        """R19: partes ACTIVOS del mismo dia y obra con alguna clave de
+        trabajador del portal en comun (lineas vivas)."""
+        claves = {worker_key_for_registro(r) for r in doc.registros
+                  if not r.deleted_at_utc}
+        if not fecha_int or not claves:
+            return []
+        otros = session.execute(
+            select(ParteDocumentOrm)
+            .options(selectinload(ParteDocumentOrm.registros))
+            .where(ParteDocumentOrm.is_active.is_(True))
+            .where(ParteDocumentOrm.id != doc.id)
+            .where(ParteDocumentOrm.fecha_int == fecha_int)
+            .order_by(ParteDocumentOrm.id)
+        ).scalars().all()
+        return [
+            {"id": o.id, "fecha": o.fecha,
+             "obra": o.obra_codigo or o.obra_numero_leido}
+            for o in otros
+            if self._misma_obra_docs(doc, o)
+            and claves & {worker_key_for_registro(r) for r in o.registros
+                          if not r.deleted_at_utc}
+        ]
+
+    def recuperar_parte(self, *, document_id: str,
+                        fecha_iso: str | None = None,
+                        fecha_int: int | None = None,
+                        actor: str | None = None) -> dict | None:
+        """Devuelve activo un parte SUSTITUIDO, con la fecha corregida si
+        viene (R17). None si no existe; sin escribir nada lanza
+        `NoRecuperableError` (R22), `CongeladoError` con fecha (R21),
+        `RecalculandoError` (R21), `DuplicadoActivoError` (R20) o
+        `ChoqueRecuperarError` (R19). Conserva el rastro de sv3."""
+        with self._session_factory.create_session() as session:
+            bloqueados = self._bloquear_documentos(session, [document_id])
+            if not bloqueados:
+                return None
+            doc = bloqueados[0]
+            motivo = pcp.motivo_no_recuperable(self._doc_problema(doc))
+            if motivo is not None:
+                raise pcp.NoRecuperableError(motivo)
+            con_fecha = fecha_iso is not None
+            if con_fecha:
+                _exigir_doc_editable(doc)   # F-004
+            _exigir_sin_recalculo(doc)      # F-043
+            self._exigir_sin_duplicado_activo(session, doc)   # F-061
+            choques = self._choques(
+                session, doc, fecha_int if con_fecha else doc.fecha_int)
+            if choques:
+                raise pcp.ChoqueRecuperarError(choques)
+            doc_snap = _doc_snapshot(doc)
+            reg_snaps = [_reg_snapshot(r) for r in doc.registros]
+            anterior = doc.fecha
+            if con_fecha:
+                doc.fecha = fecha_iso
+                doc.fecha_int = fecha_int
+                for reg in doc.registros:
+                    reg.fecha = fecha_iso
+                    reg.fecha_int = fecha_int
+            doc.is_active = True
+            self._record_undo(
+                session, action="parte_recuperar",
+                description=(
+                    f"Recuperar parte {doc.obra_codigo or doc.obra_numero_leido or ''} "
+                    f"({anterior or '?'} → {doc.fecha or '?'})"),
+                documents=[doc_snap], registros=reg_snaps,
+                reactivados=[doc.id], actor=actor,
+            )
+            session.commit()
+            nueva = doc.fecha
+        logger.info(
+            "[parte-repo] recuperar parte %s: fecha %s -> %s (actor=%s)",
+            document_id, anterior, nueva, actor,
+        )
+        return {"document_id": document_id, "fecha": nueva}
+
+    # ----------------------------------------------------------------- #
     # BORRADO: linea / obra / persona.  soft (-> papelera) -> hard.
     # ----------------------------------------------------------------- #
     @staticmethod
     def _obra_key_for_doc(doc: ParteDocumentOrm) -> str:
+        """F-072 (R23): si alguna linea activa es de una entrada, la clave
+        comun de las lineas activas; con varias, `mixta-<id>` (sin vista).
+        Si no, la de siempre, por la obra del documento."""
+        claves = {obra_key_for_registro(r) for r in doc.registros
+                  if r.deleted_at_utc is None}
+        if any(k.startswith("agr-") for k in claves):
+            return claves.pop() if len(claves) == 1 else f"mixta-{doc.id}"
         if doc.obra_ide is not None:
             return f"obr-{doc.obra_ide}"
         if doc.obra_codigo:
@@ -3874,35 +5194,180 @@ class ParteReviewRepository:
             return "nom-" + nombre.replace(" ", "_")
         return "sin-obra"
 
+    # ---- F-061: el parte que se queda sin lineas vivas se RETIRA ---- #
+    @staticmethod
+    def _sql_bloqueo_documentos(ids):
+        """`SELECT ... FOR UPDATE` de esos partes, por `id` ascendente (R3).
+
+        Todo camino que borra lineas bloquea antes su parte y, si son
+        varios, siempre en el mismo orden: asi dos borrados simultaneos de
+        las dos ultimas lineas no dejan el parte activo y vacio, y no hay
+        abrazo mortal. En SQLite el `FOR UPDATE` desaparece al compilar.
+        `populate_existing` relee el parte ya cargado en la sesion: tras
+        esperar el bloqueo, lo que vale es lo que dejo el otro.
+        """
+        return (
+            select(ParteDocumentOrm)
+            .where(ParteDocumentOrm.id.in_(list(ids)))
+            .order_by(ParteDocumentOrm.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    def _bloquear_documentos(self, session, ids) -> list[ParteDocumentOrm]:
+        ids = sorted({i for i in ids if i})
+        if not ids:
+            return []
+        return list(session.execute(
+            self._sql_bloqueo_documentos(ids)).scalars().all())
+
+    @staticmethod
+    def _retirar_si_vacios(session, ids, *, by: str | None) -> list[str]:
+        """Retira cada parte ACTIVO de `ids` sin ninguna linea viva (R1).
+
+        Es el UNICO sitio que escribe la regla: `is_active = False` y la
+        marca `sin-lineas` en `deleted_by`; `deleted_at_utc` sigue a NULL,
+        asi que no sale en la papelera de partes (DA1, DA7). Quien llama ya
+        tiene esos partes bloqueados. Devuelve los ids retirados.
+        """
+        session.flush()
+        retirados: list[str] = []
+        for did in sorted({i for i in ids if i}):
+            doc = session.get(ParteDocumentOrm, did)
+            if doc is None or not doc.is_active:
+                continue
+            viva = session.execute(
+                select(ParteRegistroOrm.id)
+                .where(ParteRegistroOrm.document_id == did)
+                .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+                .limit(1)
+            ).first()
+            if viva is not None:
+                continue
+            doc.is_active = False
+            doc.deleted_by = marca_retirado(by)
+            retirados.append(did)
+        return retirados
+
     # ---- LINEA (registro) ---- #
-    def soft_delete_registro(self, *, registro_id: int, by: str | None = None) -> bool:
+    def borrar_linea(self, *, registro_id: int,
+                     by: str | None = None) -> dict:
+        """Manda la linea a la papelera y retira su parte si se queda sin
+        lineas vivas, en la misma transaccion (F-061 R1).
+
+        Devuelve `{"ok": False}` si la linea no existe o ya estaba borrada;
+        si no, `{"ok": True, "parte_retirado": bool, "document_id": id}`.
+        """
         now_iso = datetime.now(timezone.utc).isoformat()
         with self._session_factory.create_session() as session:
             reg = session.get(ParteRegistroOrm, registro_id)
             if reg is None or reg.deleted_at_utc:
-                return False
+                return {"ok": False}
+            # R3: el parte, bloqueado ANTES de las guardas y de la linea.
+            self._bloquear_documentos(session, [reg.document_id])
+            session.refresh(reg)
+            if reg.deleted_at_utc:   # la borro otro mientras esperabamos
+                return {"ok": False}
             _exigir_reg_editable(reg)   # F-004 R4
             _exigir_sin_recalculo(reg.document)   # F-043 R38
             reg.deleted_at_utc = now_iso
             reg.deleted_by = by
+            retirados = self._retirar_si_vacios(
+                session, [reg.document_id], by=by)
+            document_id = reg.document_id
             session.commit()
-        return True
+        return {"ok": True, "parte_retirado": bool(retirados),
+                "document_id": document_id}
+
+    def soft_delete_registro(self, *, registro_id: int, by: str | None = None) -> bool:
+        return self.borrar_linea(registro_id=registro_id, by=by)["ok"]
+
+    @staticmethod
+    def _exigir_sin_duplicado_activo(session, doc: ParteDocumentOrm) -> None:
+        """F-061 (R7): devolver activo un parte cuyo sha256 ya tiene OTRO
+        parte activo (se reproceso) chocaria con el indice unico parcial
+        `WHERE is_active`. Se rechaza antes de escribir nada."""
+        otro = session.execute(
+            select(ParteDocumentOrm.id)
+            .where(ParteDocumentOrm.source_sha256 == doc.source_sha256)
+            .where(ParteDocumentOrm.is_active.is_(True))
+            .where(ParteDocumentOrm.id != doc.id)
+            .limit(1)
+        ).first()
+        if otro is not None:
+            raise DuplicadoActivoError()
+
+    @staticmethod
+    def _es_retirado(doc: ParteDocumentOrm | None) -> bool:
+        return doc is not None and es_retirado(
+            is_active=doc.is_active, deleted_at_utc=doc.deleted_at_utc,
+            deleted_by=doc.deleted_by)
 
     def restore_registro(self, *, registro_id: int) -> bool:
+        """Saca la linea de la papelera y devuelve su parte si estaba en la
+        papelera de partes o RETIRADO por quedarse sin lineas (F-061 R6).
+        Con otro parte activo del mismo sha256, `DuplicadoActivoError` sin
+        escribir nada (R7)."""
         with self._session_factory.create_session() as session:
             reg = session.get(ParteRegistroOrm, registro_id)
             if reg is None:
                 return False
+            docs = self._bloquear_documentos(session, [reg.document_id])
+            doc = docs[0] if docs else None
+            en_papelera = bool(doc is not None and doc.deleted_at_utc
+                               and not doc.is_active)
+            retirado = self._es_retirado(doc)
+            if en_papelera or retirado:
+                self._exigir_sin_duplicado_activo(session, doc)
             reg.deleted_at_utc = None
             reg.deleted_by = None
             # Si su documento estaba en papelera (p.ej. quedo vacio), recuperarlo.
-            doc = session.get(ParteDocumentOrm, reg.document_id)
-            if doc is not None and doc.deleted_at_utc and not doc.is_active:
+            if en_papelera:
                 doc.is_active = True
                 doc.deleted_at_utc = None
                 doc.deleted_by = None
+            elif retirado:   # F-061 R6: vuelve con su linea.
+                doc.is_active = True
+                doc.deleted_by = None
             session.commit()
         return True
+
+    @classmethod
+    def _borrar_retirados_sin_filas(cls, session, ids=None) -> int:
+        """Borra FISICAMENTE cada parte retirado que no conserva ninguna
+        fila (F-061 R9–R11, DA3, decidido por el humano).
+
+        Con `ids=None` barre todos; si no, solo esos. Es el UNICO sitio de
+        este borrado: un parte con filas, o que no este retirado (activo,
+        en la papelera de partes, desactivado por sv3 con `deleted_by`
+        NULL), nunca entra. Un parte APROBADO tampoco (observacion 1 de la
+        review, decision del humano): una pestaña abierta puede aprobar un
+        parte ya retirado. Devuelve cuantos borro.
+        """
+        session.flush()
+        stmt = (select(ParteDocumentOrm)
+                .where(ParteDocumentOrm.is_active.is_(False))
+                .where(ParteDocumentOrm.deleted_at_utc.is_(None))
+                .where(ParteDocumentOrm.approved.is_(False)))
+        if ids is not None:
+            ids = [i for i in ids if i]
+            if not ids:
+                return 0
+            stmt = stmt.where(ParteDocumentOrm.id.in_(ids))
+        borrados = 0
+        for doc in session.execute(stmt).scalars().all():
+            if not cls._es_retirado(doc):
+                continue
+            fila = session.execute(
+                select(ParteRegistroOrm.id)
+                .where(ParteRegistroOrm.document_id == doc.id)
+                .limit(1)
+            ).first()
+            if fila is not None:
+                continue
+            session.delete(doc)
+            borrados += 1
+        return borrados
 
     def hard_delete_registro(self, *, registro_id: int) -> bool:
         with self._session_factory.create_session() as session:
@@ -3912,7 +5377,10 @@ class ParteReviewRepository:
             motivo = motivo_borrado_definitivo([reg.sigrid_estado])
             if motivo is not None:   # F-004 R12, F-019 R16
                 raise CongeladoError(motivo)
+            document_id = reg.document_id
             session.delete(reg)
+            # F-061 R10: el parte retirado que se queda sin filas, tambien.
+            self._borrar_retirados_sin_filas(session, [document_id])
             session.commit()
         return True
 
@@ -3931,10 +5399,19 @@ class ParteReviewRepository:
             docs = session.execute(
                 select(ParteDocumentOrm).where(
                     ParteDocumentOrm.is_active.is_(True)
-                )
+                ).options(selectinload(ParteDocumentOrm.registros))
             ).scalars().all()
             for doc in docs:
-                if self._obra_key_for_doc(doc) != obra_key:
+                clave_doc = self._obra_key_for_doc(doc)
+                if clave_doc.startswith("mixta-") and obra_key in {
+                        obra_key_for_registro(r) for r in doc.registros
+                        if r.deleted_at_utc is None}:
+                    logger.warning(
+                        "[borrar-obra] el parte %s tiene lineas de varias "
+                        "entradas o obras: no se mueve con %s", doc.id,
+                        obra_key)
+                    continue
+                if clave_doc != obra_key:
                     continue
                 if _motivo_congelado_doc(doc) is not None:
                     congelados += 1
@@ -3952,40 +5429,40 @@ class ParteReviewRepository:
     ) -> tuple[int, int]:
         """Manda a la papelera las lineas del trabajador.
 
+        F-061 (R2, R3): bloquea sus partes (por `id`) ANTES de tocar
+        lineas, vuelve a leer las candidatas —pudieron cambiar mientras
+        esperaba— y retira el parte que se queda sin lineas vivas, en vez
+        de mandarlo a la papelera de partes.
+
         Devuelve (lineas movidas, lineas omitidas por congelacion: R13).
         """
         now_iso = datetime.now(timezone.utc).isoformat()
         n = 0
         with self._session_factory.create_session() as session:
-            rows = session.execute(
-                select(ParteRegistroOrm)
-                .join(ParteDocumentOrm)
-                .where(ParteDocumentOrm.is_active.is_(True))
-                .where(ParteRegistroOrm.deleted_at_utc.is_(None))
-            ).scalars().all()
-            suyas = [r for r in rows
-                     if worker_key_for_registro(r) == worker_key]
+            def _suyas() -> list[ParteRegistroOrm]:
+                rows = session.execute(
+                    select(ParteRegistroOrm)
+                    .join(ParteDocumentOrm)
+                    .where(ParteDocumentOrm.is_active.is_(True))
+                    .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+                    .execution_options(populate_existing=True)
+                ).scalars().all()
+                return [r for r in rows
+                        if worker_key_for_registro(r) == worker_key]
+
+            suyas = _suyas()
+            if suyas:
+                bloqueados = {r.document_id for r in suyas}
+                self._bloquear_documentos(session, bloqueados)
+                # Solo las de partes bloqueados: no se toca ninguno sin él.
+                suyas = [r for r in _suyas() if r.document_id in bloqueados]
             libres, congelados = _separar_congeladas(suyas)
-            docs_tocados: set[str] = set()
             for reg in libres:
                 reg.deleted_at_utc = now_iso
                 reg.deleted_by = by
                 n += 1
-                docs_tocados.add(reg.document_id)
-            # Documentos que quedan sin lineas activas -> a papelera tambien.
-            for did in docs_tocados:
-                queda = session.execute(
-                    select(ParteRegistroOrm.id)
-                    .where(ParteRegistroOrm.document_id == did)
-                    .where(ParteRegistroOrm.deleted_at_utc.is_(None))
-                    .limit(1)
-                ).first()
-                if queda is None:
-                    doc = session.get(ParteDocumentOrm, did)
-                    if doc is not None and doc.is_active:
-                        doc.is_active = False
-                        doc.deleted_at_utc = now_iso
-                        doc.deleted_by = by
+            self._retirar_si_vacios(
+                session, {r.document_id for r in libres}, by=by)
             session.commit()
         return n, congelados
 
@@ -4033,10 +5510,25 @@ class ParteReviewRepository:
         return len(p["documentos"]) + len(p["registros"])
 
     def restore_document(self, *, document_id: str) -> bool:
+        """Saca el parte de la papelera de partes.
+
+        F-061: con otro parte activo del mismo sha256,
+        `DuplicadoActivoError` sin escribir nada (R7). Si no le queda
+        ninguna linea viva (el legado del `soft_delete_worker` anterior),
+        vuelven tambien todas sus lineas de la papelera (R8): si no,
+        volveria activo y vacio.
+        """
         with self._session_factory.create_session() as session:
-            doc = session.get(ParteDocumentOrm, document_id)
+            docs = self._bloquear_documentos(session, [document_id])
+            doc = docs[0] if docs else None
             if doc is None:
                 return False
+            if not doc.is_active:
+                self._exigir_sin_duplicado_activo(session, doc)
+            if all(r.deleted_at_utc for r in doc.registros):
+                for r in doc.registros:
+                    r.deleted_at_utc = None
+                    r.deleted_by = None
             doc.is_active = True
             doc.deleted_at_utc = None
             doc.deleted_by = None
@@ -4097,14 +5589,94 @@ class ParteReviewRepository:
                     continue
                 session.delete(r)
                 regs_borrados += 1
+            # F-061 R9: el parte retirado que ya no conserva ninguna fila
+            # se borra fisicamente (barrido global, DA3).
+            partes_borrados = self._borrar_retirados_sin_filas(session)
             session.commit()
         if omitidos:
             logger.info(
                 "[papelera] %s elemento(s) omitidos por estar en Sigrid",
                 omitidos,
             )
-        return {"documentos": docs_borrados, "registros": regs_borrados,
-                "omitidos": omitidos}
+        res = {"documentos": docs_borrados, "registros": regs_borrados,
+               "omitidos": omitidos}
+        # Solo si es > 0, como `EXCLUIDA_REPARTO`: el resultado de siempre
+        # no cambia cuando no hay partes retirados que borrar.
+        if partes_borrados:
+            res["partes_borrados"] = partes_borrados
+        return res
+
+    # ---- F-061 (DA4): los partes vacios que ya existian ---- #
+    def partes_vacios_activos(self) -> list[dict]:
+        """Partes ACTIVOS sin ninguna linea viva, con lo que el informe de
+        `limpiar_partes_vacios.py` necesita (R14). Solo `SELECT`.
+
+        Sin nombres ni DNIs: de la extraccion guardada solo sale cuantos
+        empleados traia.
+        """
+        viva = (select(ParteRegistroOrm.id)
+                .where(ParteRegistroOrm.document_id == ParteDocumentOrm.id)
+                .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+                .exists())
+        with self._session_factory.create_session() as session:
+            docs = session.execute(
+                select(ParteDocumentOrm)
+                .options(selectinload(ParteDocumentOrm.registros))
+                .where(ParteDocumentOrm.is_active.is_(True))
+                .where(~viva)
+                .order_by(ParteDocumentOrm.id)
+            ).scalars().all()
+            return [{
+                "document_id": d.id,
+                "fecha": d.fecha,
+                "obra_codigo": d.obra_codigo,
+                "created_at_utc": d.created_at_utc,
+                "approved": bool(d.approved),
+                "filas": len(d.registros),
+                "manual": d.source_mime_type == "manual",
+                "empleados_leidos": empleados_leidos(d.raw_extraction_json),
+                "estados": [r.sigrid_estado for r in d.registros],
+                "partes_sigrid": [r.sigrid_parte_cod for r in d.registros],
+            } for d in docs]
+
+    def limpiar_vacios(self, document_ids, *, by: str) -> dict:
+        """Aplica la regla de F-061 a esos partes (R17), en UNA transaccion.
+
+        Bloquea los partes por `id` y recomprueba cada uno: activo, sin
+        lineas vivas y sin motivo de exclusion. El que lo cumple se retira
+        (`_retirar_si_vacios`) y, si no conserva ninguna fila, se borra
+        fisicamente (`_borrar_retirados_sin_filas`): ninguna fila de
+        `parte_registros` se borra. El resto se salta.
+        Devuelve `{"borrados", "retirados", "saltados"}` (listas de ids).
+        """
+        pedidos = list(dict.fromkeys(i for i in document_ids if i))
+        with self._session_factory.create_session() as session:
+            docs = {d.id: d for d in
+                    self._bloquear_documentos(session, pedidos)}
+            validos: list[str] = []
+            saltados: list[str] = []
+            for did in pedidos:
+                doc = docs.get(did)
+                if (doc is None or not doc.is_active
+                        or any(not r.deleted_at_utc for r in doc.registros)
+                        or motivo_exclusion_limpieza(
+                            aprobado=bool(doc.approved),
+                            estados=[r.sigrid_estado for r in doc.registros],
+                            partes_sigrid=[r.sigrid_parte_cod
+                                           for r in doc.registros],
+                        ) is not None):
+                    saltados.append(did)
+                    continue
+                validos.append(did)
+            retirados = self._retirar_si_vacios(session, validos, by=by)
+            self._borrar_retirados_sin_filas(session, retirados)
+            session.flush()
+            borrados = [did for did in retirados
+                        if session.get(ParteDocumentOrm, did) is None]
+            session.commit()
+        return {"borrados": borrados,
+                "retirados": [d for d in retirados if d not in borrados],
+                "saltados": saltados}
 
     # ----------------------------------------------------------------- #
     # CREAR parte manualmente (un dia o un periodo).
@@ -4124,11 +5696,20 @@ class ParteReviewRepository:
         incidencia_codigo: str | None = None,
         hora_incidencia=None,
         by: str | None = None,
+        entrada: Any = None,
     ) -> dict:
         """Crea lineas de parte para una lista de dias (ISO). Por cada dia
         busca (o crea) el documento activo de ese dia+obra y le añade una
         linea ORDINARIA (horas_ordinaria) y/o EXTRA (horas_extra). El codigo
-        de hora / partida / recurso quedan pendientes de conciliacion (sv3)."""
+        de hora / partida / recurso quedan pendientes de conciliacion (sv3).
+
+        F-072 (R30): con `entrada`, la partida y la marca son las suyas y el
+        documento que se reutiliza es el de la misma entrada."""
+        if entrada is not None:
+            partida_ide, partida_cod = int(entrada.partida_ide), entrada.partida_cod
+            partida_res = entrada.partida_res
+            partida_capitulo = entrada.partida_capitulo
+            partida_match_method, partida_match_score = entrada.tipo, 1.0
         now_iso = datetime.now(timezone.utc).isoformat()
         docs_creados = 0
         lineas = 0
@@ -4174,7 +5755,13 @@ class ParteReviewRepository:
                     stmt = stmt.where(ParteDocumentOrm.obra_ide == obra_ide)
                 elif obra_codigo:
                     stmt = stmt.where(ParteDocumentOrm.obra_codigo == obra_codigo)
-                doc = session.execute(stmt).scalars().first()
+                if entrada is None:
+                    doc = session.execute(stmt).scalars().first()
+                else:
+                    # F-072 (R30): el del dia, la obra y la MISMA entrada.
+                    clave = f"agr-{entrada.obra_ide}-{entrada.partida_ide}"
+                    doc = next((d for d in session.execute(stmt).scalars()
+                                if self._obra_key_for_doc(d) == clave), None)
                 if doc is None:
                     doc = ParteDocumentOrm(
                         id=str(uuid.uuid4()),

@@ -17,8 +17,21 @@ Reglas (definidas por Administracion; R1 actualizada el 25/07/2026):
       dia de INICIO y el de FIN (los partes no marcan los intermedios):
       el inicio con su codigo CI* (CIV, CIE, CIP, CIH...) y el fin con
       CIZ (Fin de Incidencia). El rol lo determina sv4 mirando el
-      historico del trabajador (dia anterior trabajado -> inicio; dia
-      anterior en incidencia -> fin). Las incidencias van SIN HORAS
+      historico de la persona (F-060: del dia 1 del mes anterior al dia
+      anterior, todas las obras, sin papelera y por la letra de la
+      incidencia): ultimo dia con lineas trabajado, de otra letra o sin
+      nada -> inicio; de la misma letra -> fin, con `racha_registro_ids`
+      (las lineas de la racha). Varios `fin` de una racha en la misma
+      aprobacion: solo el ultimo; los demas, intermedio. F-060, con el
+      interruptor MOVER_CIZ: si la racha ya tiene su CIZ en Sigrid (por la
+      synckey de una de sus lineas), el pipeline lo MUEVE al dia nuevo con
+      un UPDATE (`racha_ciz.decidir_fin`, paso 6 bis) en vez de escribir
+      otro; aqui solo se decide el codigo. F-062, con el mismo interruptor:
+      el `inicio` que sv4 marca con `ciz_mismo_dia` escribe su CI* y un CIZ
+      el mismo dia (el «hermano», synckey `partes:<id>:ciz`, en la misma
+      sentencia); si la racha sigue, el siguiente `fin` lo mueve. Aqui se
+      decide el codigo del hermano (`fin_mismo_dia`); sin CIZ en el
+      recurso, solo el CI* y un WARNING. Las incidencias van SIN HORAS
       (can=0): en Sigrid la linea marca el hecho, no una cantidad.
       Aplica a TODOS los trabajadores cuyo recurso tenga el codigo en su
       ficha (tambien mensuales: R2 no aplica aqui).
@@ -36,8 +49,17 @@ Reglas (definidas por Administracion; R1 actualizada el 25/07/2026):
 from __future__ import annotations
 
 import logging
+import unicodedata
+from collections.abc import Iterable
 
-from domain.models.registro_models import AccionLinea, HoraRecurso, LineaEntrada
+from application.services.obras_agrupadas import VAR, es_partida_var
+from domain.models.registro_models import (
+    AccionLinea,
+    FinMismoDia,
+    HoraRecurso,
+    LineaEntrada,
+    es_codigo_ci,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +83,12 @@ MOTIVO_SIN_LABORABLE = (
     "registran sus horas extra"
 )
 MOTIVO_TIPO = "tipo de hora no reconocido"
+#: F-085 (R19, D6): una linea de horas con un codigo de incidencia (CI* o
+#: CIZ, o un `hora_ide` que es un CI* del recurso) no se escribe: sv5
+#: tomaria el primer HL* o HE* del recurso y escribiria horas (caso 0678).
+MOTIVO_CODIGO_INCIDENCIA = (
+    "codigo de incidencia en una linea de horas: vuelve a elegir el codigo "
+    "en el portal")
 #: F-019 (R0): plantilla del motivo de una accion `dedicacion`.
 MOTIVO_DEDICACION = (
     "recurso mensual ({codigo}): sus horas van a dedicacion, no a Sigrid"
@@ -88,6 +116,50 @@ MOTIVO_RECURSO_AMBIGUO = (
 )
 
 
+#: F-072 (R36): prefijo del motivo de la guarda de las obras agrupadas.
+MOTIVO_PARTIDA_AGRUPADA = "partida_agrupada"
+#: Tope del motivo (lo que cabe en la columna de sv4).
+MAX_MOTIVO = 255
+
+
+def _sin_tildes(texto: str) -> str:
+    plano = unicodedata.normalize("NFKD", texto)
+    return plano.encode("ascii", "ignore").decode("ascii")
+
+
+def motivo_partida_agrupada(linea: LineaEntrada, hojas: Iterable,
+                            tipo: str, desde: int | None, *,
+                            obra_cod: str | None = None) -> str | None:
+    """F-072 (R36): por que una linea de una obra agrupada NO se escribe,
+    o None si es una entrada buena.
+
+    Hace falta la marca de la entrada (`partida_metodo` igual al tipo de la
+    obra), una partida que sea hoja activa del presupuesto de esa obra
+    (`hojas`, de `partidas_de_obra`) y, en VAR, que este en el universo VAR
+    (numero inicial >= `desde`). El motivo nombra la partida por su codigo,
+    va sin tildes y en `MAX_MOTIVO` caracteres."""
+    donde = f" de la obra {obra_cod}" if obra_cod else ""
+    if (linea.partida_metodo or "").strip().lower() != tipo:
+        texto = (f"sin entrada {tipo}: la linea no trae la marca de una "
+                 f"entrada{donde}")
+    elif not linea.partida_ide:
+        texto = f"sin partida: la entrada {tipo}{donde} necesita una"
+    else:
+        hoja = next((h for h in hojas if int(h.ide) == int(linea.partida_ide)),
+                    None)
+        cod = ((hoja.cod if hoja is not None else None) or linea.partida_cod
+               or str(linea.partida_ide))
+        if hoja is None or not (hoja.es_hoja and hoja.activa):
+            texto = (f"la partida {cod} no es una partida activa del "
+                     f"presupuesto{donde}")
+        elif tipo == VAR and not es_partida_var(hoja, int(desde or 0)):
+            texto = (f"la partida {cod} esta fuera del universo VAR (desde "
+                     f"{desde})")
+        else:
+            return None
+    return _sin_tildes(f"{MOTIVO_PARTIDA_AGRUPADA}: {texto}")[:MAX_MOTIVO]
+
+
 class ReglasRegistro:
     """Decide, para cada linea, si se escribe y con que codigo/precio.
 
@@ -97,14 +169,20 @@ class ReglasRegistro:
 
     `mensuales_a_dedicacion` (F-019, DA8): el interruptor de R0. Apagado,
     las reglas son las de siempre.
+
+    `mover_ciz` (F-062, DA1): el interruptor `MOVER_CIZ`. Encendido, el
+    `inicio` que sv4 marca con `ciz_mismo_dia` lleva ademas su CIZ hermano
+    (R6). Apagado, las reglas son las de antes de F-062 (R8).
     """
 
     def __init__(self, horas_por_recurso: dict[int, list[HoraRecurso]],
                  omisiones: dict[int, str] | None = None,
-                 mensuales_a_dedicacion: bool = False) -> None:
+                 mensuales_a_dedicacion: bool = False,
+                 mover_ciz: bool = False) -> None:
         self._horas = horas_por_recurso
         self._omisiones = omisiones or {}
         self._a_dedicacion = mensuales_a_dedicacion
+        self._mover_ciz = mover_ciz
 
     # ------------------------------------------------------------- #
     def decidir(self, linea: LineaEntrada) -> AccionLinea:
@@ -122,6 +200,8 @@ class ReglasRegistro:
         previa = self._omisiones.get(linea.registro_id)
         if previa:
             return omitir(previa)
+        if self._codigo_incidencia_en_horas(linea):
+            return omitir(MOTIVO_CODIGO_INCIDENCIA)          # F-085 (R19)
         mensual = self._decidir_mensual(linea, base)
         if mensual is not None:
             return mensual
@@ -157,6 +237,21 @@ class ReglasRegistro:
             accion="escribir", hora_ide=hora.horide, hora_codigo=hora.cod,
             can=can, pre=pre, tot=round(can * pre, 2), **base,
         )
+
+    # ------------------------------------------------------------- #
+    def _codigo_incidencia_en_horas(self, linea: LineaEntrada) -> bool:
+        """F-085 (R19, D6): una linea que no es incidencia con un codigo
+        de incidencia o de fin, o con un `hora_ide` que es un CI* de su
+        recurso. Va tras las omisiones previas y antes de todo lo demas:
+        nunca se escribe un HL* o HE* por ella."""
+        if linea.es_incidencia:
+            return False
+        if es_codigo_ci(linea.hora_codigo):
+            return True
+        if not linea.hora_ide or not linea.recurso_ide:
+            return False
+        return any(h.es_incidencia and h.horide == int(linea.hora_ide)
+                   for h in self._horas.get(int(linea.recurso_ide), []))
 
     # ------------------------------------------------------------- #
     def _decidir_mensual(self, linea: LineaEntrada,
@@ -212,10 +307,10 @@ class ReglasRegistro:
         cis = [h for h in disponibles if h.es_incidencia]
         if not cis:
             return omitir(MOTIVO_SIN_CI)
+        ciz = next((h for h in cis if (h.cod or "").upper() == "CIZ"),
+                   None)
         # FIN de incidencia: se registra con CIZ, no con el codigo leido.
         if rol == "fin":
-            ciz = next((h for h in cis
-                        if (h.cod or "").upper() == "CIZ"), None)
             if ciz is None:
                 return omitir(MOTIVO_SIN_CIZ)
             # Las incidencias van SIN horas (como en los partes reales).
@@ -239,8 +334,24 @@ class ReglasRegistro:
         # linea marca el hecho, no una cantidad).
         return AccionLinea(
             accion="escribir", hora_ide=hora.horide, hora_codigo=hora.cod,
-            can=0.0, pre=float(hora.pre or 0.0), tot=0.0, **base,
+            can=0.0, pre=float(hora.pre or 0.0), tot=0.0,
+            fin_mismo_dia=self._fin_mismo_dia(linea, rol, ciz), **base,
         )
+
+    def _fin_mismo_dia(self, linea: LineaEntrada, rol: str,
+                       ciz: HoraRecurso | None) -> FinMismoDia | None:
+        """F-062 (R6-R8): el CIZ hermano del `inicio` que sv4 marca con
+        `ciz_mismo_dia`, con `MOVER_CIZ` encendido. Sin el codigo CIZ en
+        el recurso, solo el CI* y un WARNING sin nombres ni DNIs (R7, DA9).
+        """
+        if not (self._mover_ciz and linea.ciz_mismo_dia and rol == "inicio"):
+            return None
+        if ciz is None:
+            logger.warning("[registro] sin_ciz_mismo_dia registro_id=%s",
+                           linea.registro_id)
+            return None
+        return FinMismoDia(horide=ciz.horide, hora_codigo=ciz.cod,
+                           pre=float(ciz.pre or 0.0))
 
     # ------------------------------------------------------------- #
     @staticmethod

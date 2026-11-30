@@ -36,8 +36,9 @@ class CalendarioFake(CalendarioLaboralPort):
 
     `no_laborables` puede ser un conjunto de fechas ISO (aplica a todos) o
     un dict `{dni: {fechas}}`. `degradados` son las fechas cuya resolucion
-    se declara degradada a traves de `consumir_degradacion()`, la misma
-    senal que ofrece `SesameCalendarioLaboral`.
+    se declara degradada a traves de `consumir_degradacion()`, la senal
+    que el conciliador sigue buscando por duck-typing (F-003, R26; desde
+    F-032 ningun calendario de produccion la ofrece).
     """
 
     def __init__(
@@ -141,6 +142,26 @@ class RepositorioFake:
     def fetch_registros_para_recurso(self) -> list[dict]:
         self.orden.append("fetch")
         return list(self.registros)
+
+    # ---- F-069: la pasada lee una vez y escribe una vez ---- #
+    def leer_pasada(self):
+        from application.services.pareja_extra import LecturaPasada
+
+        self.revertidos += 1
+        self.orden.append("leer")
+        return LecturaPasada(registros=list(self.registros), huellas={})
+
+    def escribir_pasada(self, lectura, updates: list[dict],
+                        splits: list[dict]):
+        from infrastructure.database.sqlalchemy_parte_repository import (
+            ResumenEscritura,
+        )
+
+        self.orden.append("escribir")
+        self.matches.extend(updates)
+        self.splits.extend(splits)
+        return ResumenEscritura(actualizados=len(updates),
+                                aplicados=len(splits), nuevas=len(splits))
 
     def apply_recurso_matches(self, updates: list[dict]) -> int:
         self.matches.extend(updates)

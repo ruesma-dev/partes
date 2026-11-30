@@ -30,7 +30,7 @@
 <div class="alert warn parte-congelado">🔒 {{ parte.congelado_doc }}</div>
 {% endif %}
 
-<div class="info-grid" data-parte-contenido data-document-id="{{ parte.document_id }}"{% if parte.document_id in recalculando %} data-recalculando="1"{% endif %}>
+<div class="info-grid" data-parte-contenido data-document-id="{{ parte.document_id }}"{% if parte.document_id in recalculando %} data-recalculando="1"{% if parte.document_id in nuevos %} data-recalculo-motivo="nuevo"{% endif %}{% endif %}>
   <div class="info-item">
     <span class="info-k">Fecha</span>
     <span class="info-v">
@@ -39,7 +39,7 @@
              data-status="fechaStatus"
              title="Es la fecha del PARTE: cambiarla mueve todas sus líneas y trabajadores" aria-label="Fecha del parte"
              value="{{ parte.fecha or '' }}"{% if parte.congelado_doc %} disabled{% endif %}>
-      {% if parte.document_id in recalculando %}<span class="recalculando-marca">recalculando…</span>{% endif %}
+      {% if parte.document_id in recalculando %}<span class="recalculando-marca">{{ "procesando…" if parte.document_id in nuevos else "recalculando…" }}</span>{% endif %}
       <span class="edit-status" id="fechaStatus"></span>
     </span>
   </div>
@@ -118,7 +118,7 @@
   {% endif %}
 </div>
 
-<div class="panel" data-parte-contenido data-document-id="{{ parte.document_id }}"{% if parte.document_id in recalculando %} data-recalculando="1"{% endif %}>
+<div class="panel" data-parte-contenido data-document-id="{{ parte.document_id }}"{% if parte.document_id in recalculando %} data-recalculando="1"{% if parte.document_id in nuevos %} data-recalculo-motivo="nuevo"{% endif %}{% endif %}>
   <div class="panel-header"><h2>Personal ({{ parte.empleados|length }})</h2></div>
   {% if parte.empleados %}
     {% for emp in parte.empleados %}
@@ -189,7 +189,7 @@
                   {% elif r.partida_match_method == 'parte' %}<span class="tag-auto" title="Partida escrita en el propio parte (codigo {{ r.partida_leida or r.partida_cod }})">del parte</span>{% endif %}
                 </div>
               {% else %}
-                {% if r.partida_leida %}<span class="muted partida-warn" title="El parte indica la partida {{ r.partida_leida }} pero ese código no existe (o es ambiguo) en el presupuesto de la obra. Asígnala a mano.">⚠ {{ r.partida_leida }} no encontrada</span>{% else %}<span class="muted partida-warn" title="No se encontró partida ni por nombre ni por categoría en CI. No es obligatoria; puedes asignarla a mano.">⚠ sin partida</span>{% endif %}
+                {% if r.partida_match_method == 'manual' %}<span class="muted partida-sin" title="Sin partida elegida a mano en el portal">sin partida</span> <span class="tag-manual">manual</span>{% elif r.partida_leida %}<span class="muted partida-warn" title="El parte indica la partida {{ r.partida_leida }} pero ese código no existe (o es ambiguo) en el presupuesto de la obra. Asígnala a mano.">⚠ {{ r.partida_leida }} no encontrada</span>{% else %}<span class="muted partida-warn" title="No se encontró partida ni por nombre ni por categoría en CI. No es obligatoria; puedes asignarla a mano.">⚠ sin partida</span>{% endif %}
               {% endif %}
             </td>
             <td class="cell-recurso">
@@ -212,7 +212,7 @@
   {% endif %}
 </div>
 
-<div class="action-bar">
+<div class="action-bar" data-parte-acciones data-document-id="{{ parte.document_id }}">
   {% if parte.approved %}
   <form method="post" action="/documents/{{ parte.document_id }}/unapprove">
     <input type="hidden" name="back" value="{{ back }}">

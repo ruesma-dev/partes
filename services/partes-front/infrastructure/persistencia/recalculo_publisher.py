@@ -42,6 +42,20 @@ MOTIVO_REAJUSTE = "reajuste_reparto"
 #: F-049 (R23, R27): tras guardar (o deshacer) una celda de la matriz.
 MOTIVO_EDICION_CELDA = "edicion_celda"
 MOTIVO_DESHACER_CELDA = "deshacer_edicion_celda"
+#: F-052 (R23, DA15): tras «Traer de Sigrid» horas a lineas congeladas.
+MOTIVO_SINCRONIZAR = "sincronizar"
+#: F-068 (R1, R17, R19): tras casar en Conciliar, reasignar el trabajador
+#: o deshacer cualquiera de los dos.
+MOTIVO_CASADO_CONCILIACION = "casado_conciliacion"
+MOTIVO_REASIGNACION = "reasignacion_trabajador"
+MOTIVO_DESHACER_TRABAJADOR = "deshacer_trabajador"
+#: F-084 (R18, R23): tras recuperar un parte sustituido o deshacerlo.
+MOTIVO_RECUPERAR_PARTE = "recuperar_parte"
+MOTIVO_DESHACER_RECUPERAR = "deshacer_recuperar_parte"
+#: F-085 (R11): tras un cambio de clase por el codigo de hora (una linea
+#: que pasa a incidencia o vuelve a horas) o al deshacerlo.
+MOTIVO_CODIGO_INCIDENCIA = "codigo_incidencia"
+MOTIVO_DESHACER_CODIGO_INCIDENCIA = "deshacer_codigo_incidencia"
 
 #: Estado del recalculo en la respuesta del portal (`recalculo`).
 ESTADO_PEDIDO = "pedido"

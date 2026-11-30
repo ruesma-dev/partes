@@ -46,6 +46,17 @@ from application.services.comprobacion_sigrid import (
     RegistroComprobaciones,
 )
 from application.services.congelacion import CongeladoError
+from application.services.sincronizar_ambito import (
+    SincronizadorAmbito,
+    motivo_no_sincronizable,
+)
+from application.services.parte_vacio import DuplicadoActivoError
+from application.services.partes_con_problemas import (
+    TEXTOS as TEXTOS_PROBLEMAS,
+    ChoqueRecuperarError,
+    NoRecuperableError,
+)
+from application.services.seguimiento_recalculo import MOTIVO_NUEVO
 from application.services.edicion_celda import (
     MOTIVO_CELDA_CAMBIADA,
     Cambio,
@@ -58,7 +69,6 @@ from application.services.reparto_aviso import (
     ESTADO_APLICANDO,
     ESTADO_PENDIENTE,
     RepartoCambiadoError,
-    RepartoPendienteError,
     bloque_repartos,
     payload_reajuste,
 )
@@ -69,7 +79,13 @@ from application.services.incidencias_horas import (
     resumen_por_dia,
 )
 from application.services.tipo_hora_catalog import TipoHoraCatalog
+from application.services.clase_hora import (
+    es_hora_extra,
+    tipo_hora_de_codigo,
+)
+from application.services.conversion_clase import error_de_codigo
 from application.services.calendar_builder import (
+    MODE_NOMINA,
     build_calendar,
     build_period_options,
     normalize_mode,
@@ -101,7 +117,6 @@ from application.services.jornada_resolver import (
     parsear_mapa_semanal,
 )
 from config.settings import Settings
-from infrastructure.sesame.sesame_api_client import SesameApiClient
 from infrastructure.database.parte_repository import (
     ParteReviewRepository,
     extras_por_jornada,
@@ -109,11 +124,20 @@ from infrastructure.database.parte_repository import (
 from infrastructure.database.session_factory import SessionFactory
 from infrastructure.persistencia.recalculo_publisher import (
     ESTADO_FALLO,
+    ESTADO_PEDIDO,
     MOTIVO_CAMBIO_FECHA,
+    MOTIVO_CASADO_CONCILIACION,
+    MOTIVO_CODIGO_INCIDENCIA,
     MOTIVO_DESHACER_CELDA,
+    MOTIVO_DESHACER_CODIGO_INCIDENCIA,
     MOTIVO_DESHACER_FECHA,
+    MOTIVO_DESHACER_RECUPERAR,
+    MOTIVO_DESHACER_TRABAJADOR,
     MOTIVO_EDICION_CELDA,
     MOTIVO_REAJUSTE,
+    MOTIVO_REASIGNACION,
+    MOTIVO_RECUPERAR_PARTE,
+    MOTIVO_SINCRONIZAR,
     RecalculoPublisher,
     pedir_recalculo,
     peor_estado,
@@ -130,9 +154,11 @@ from interface_adapters.web.identidad import (
     CABECERA_NOMBRE,
     CABECERA_TOKEN,
     actor_desde_cabeceras,
+    clave_filtros,
     senal_de_despliegue,
 )
 from application.services.obra_catalog import ObraCatalog
+from application.services.catalogo_entradas import CatalogoEntradas
 from application.services.empleado_catalog import EmpleadoCatalog
 from application.services.empresas import (
     NOMBRES_EMPRESA,
@@ -143,6 +169,7 @@ from application.services.recurso_catalog import (
     asignacion_de,
 )
 from application.services import empleado_reconciler as recon
+from application.services import franquicia as fq
 from application.services.reparto_obras import (
     SEPARADOR_CLAVE,
     UMBRAL_PLEGADO,
@@ -169,12 +196,13 @@ class Preparado:
     claves: dict[str, list[str]]
     datos: dict
 
-#: F-003 (R23/R24). Motivo del bloqueo del registro cuando Sesame esta
-#: configurado pero no responde: sin sus festivos, el computo de horas
-#: puede estar mal y registrar en Sigrid escribe de verdad. La unica
-#: salida es el override consciente del modal, que queda marcado.
-MOTIVO_BLOQUEO_SESAME = (
-    "calendario Sesame no disponible: el calculo puede ser incorrecto"
+#: F-032 (R22, R25). Aviso del preflight de una obra con alguna linea sin
+#: calendario de Sesame (trabajador sin fila en `festivos_trabajador`, o la
+#: tabla sin leer): sus festivos salen del calendario local. Desde DA17 = B
+#: es solo un aviso; el bloqueo de F-003 y su override se retiraron.
+AVISO_SESAME = (
+    "Sin calendario de Sesame para algun trabajador de esta obra: sus "
+    "festivos salen del calendario local"
 )
 
 #: F-022 (DA11): ids por aprobacion con `ambito`. Una obra x mes ronda las
@@ -286,6 +314,27 @@ class ComprobarSigridPayload(BaseModel):
     origen: str | None = None
 
 
+class SincronizarPayload(BaseModel):
+    """F-052 (R7): `{vista, obra_key | worker_key, period, mode}`; lo
+    valida `SincronizadorAmbito` (R15)."""
+    ambito: dict[str, Any]
+
+
+class ItemSincronizarPayload(BaseModel):
+    """F-052 (R18): un item que el usuario vio, con su firma."""
+    registro_id: int = Field(gt=0)
+    firma: str = Field(min_length=1, max_length=64)
+
+
+class AplicarSincronizarPayload(BaseModel):
+    """F-052 (R18): `{accion, ambito, items}`; el tope de items
+    (`SINCRONIZAR_MAX_ITEMS_ACCION`) y la accion los valida
+    `SincronizadorAmbito.validar_peticion`."""
+    accion: str
+    ambito: dict[str, Any]
+    items: list[ItemSincronizarPayload] = Field(min_length=1)
+
+
 class EstadoAprobacionPayload(BaseModel):
     registro_ids: list[int] = Field(min_length=1,
                                     max_length=MAX_IDS_COMPROBAR)
@@ -295,10 +344,19 @@ class FechaPayload(BaseModel):
     fecha: str  # ISO 'YYYY-MM-DD' (input date) o 'DD/MM/YYYY'
 
 
+class RecuperarPayload(BaseModel):
+    """F-084 (R17): fecha opcional; vacia o ausente = sin cambio."""
+
+    fecha: str | None = None
+
+
 class ObraPayload(BaseModel):
     codigo: str
     ide: int | None = None
     nombre: str | None = None
+    # F-072 (R27): con la partida, la obra elegida es una ENTRADA de la obra
+    # agrupada `ide`.
+    partida_ide: int | None = None
 
     @field_validator("codigo", mode="before")
     @classmethod
@@ -484,6 +542,7 @@ def build_app(
             function_key=settings.sigrid_api_function_key,  # type: ignore[arg-type]
             database=settings.sigrid_api_database,          # type: ignore[arg-type]
             timeout_s=settings.sigrid_api_timeout_s,
+            max_rows=settings.sigrid_api_max_rows,
         )
         logger.info(
             "[sigrid-lookup][wiring] CABLEADO base_url=%s database=%s",
@@ -496,6 +555,10 @@ def build_app(
         )
     catalog = TipoHoraCatalog(client=sigrid_client)
     obra_catalog = ObraCatalog(client=sigrid_client)
+    # F-072 (R25): las entradas de las obras agrupadas (vacio si apagado).
+    catalogo_entradas = CatalogoEntradas(
+        obra_catalog=obra_catalog, sigrid_client=sigrid_client,
+        ajustes=settings.obras_agrupadas)
     empleado_catalog = EmpleadoCatalog(client=sigrid_client)
     # F-035: recursos activos de clase persona para los selectores.
     recurso_catalog = RecursoCatalog(client=sigrid_client)
@@ -513,38 +576,29 @@ def build_app(
         )
 
     # Festivos. El respaldo (libreria `holidays` + extras) sigue siendo
-    # el de siempre; con Sesame configurado, el proveedor lo antepone con
-    # el calendario REAL de cada trabajador y deja el respaldo para
-    # cuando Sesame no esta (F-003).
+    # el de siempre; con FESTIVOS_SESAME_ENABLED, el proveedor lo antepone
+    # con los festivos de cada trabajador GUARDADOS en `festivos_trabajador`
+    # (F-032: los escribe sv3 al ingerir; F-077: sv4 no llama a Sesame
+    # para nada) y deja el respaldo para quien no tiene fila, con aviso y
+    # sin bloqueo (DA17 = B).
     holiday_provider = HolidayProvider(
         enabled=settings.holidays_enabled,
         subdiv=settings.holidays_subdiv,
         extra_iso=settings.holidays_extra_list,
     )
     if calendario_provider is None:
-        sesame_client: SesameApiClient | None = None
         if settings.sesame_enabled:
-            sesame_client = SesameApiClient(
-                base_url=settings.sesame_api_base_url,   # type: ignore[arg-type]
-                api_key=settings.sesame_api_key,         # type: ignore[arg-type]
-                timeout_s=settings.sesame_api_timeout_s,
-            )
-            logger.info(
-                "[sesame][wiring] CABLEADO base_url=%s key_len=%s ttl_s=%s",
-                settings.sesame_api_base_url,
-                len(settings.sesame_api_key or ""),
-                settings.sesame_cache_ttl_s,
-            )
+            logger.info("[sesame][wiring] CABLEADO festivos=tabla "
+                        "(sv4 no llama a Sesame)")
         else:
             logger.info(
-                "[sesame][wiring] DESACTIVADO (faltan SESAME_API_*); los "
-                "festivos salen del respaldo local y no se bloquea ningun "
-                "registro."
+                "[sesame][wiring] DESACTIVADO (FESTIVOS_SESAME_ENABLED=false);"
+                " los festivos salen del respaldo local."
             )
         calendario_provider = CalendarioProvider(
-            cliente=sesame_client,
+            activo=settings.sesame_enabled,
             respaldo_holiday_name=holiday_provider.name,
-            ttl_seconds=settings.sesame_cache_ttl_s,
+            leer_festivos=repository.list_festivos_trabajador,
         )
 
     # Excepciones de jornada (`empleado_jornada`). La tabla nace vacia:
@@ -581,6 +635,22 @@ def build_app(
             recientes=RegistroComprobaciones(
                 ttl_s=settings.comprobacion_sigrid_ttl_s),
         )
+
+    # F-052: sincronizar con Sigrid (via sv5, solo lectura). UNO por
+    # proceso: su candado por ambito es el de R29. En modo seco (DA18, por
+    # defecto) no escribe nada en la base `partes`.
+    sincronizador: SincronizadorAmbito | None = None
+    if transfer_client is not None:
+        sincronizador = SincronizadorAmbito(
+            repository=repository, transfer_client=transfer_client,
+            comprobacion=comprobacion_sigrid,
+            timeout_s=settings.sincronizar_timeout_s,
+            seco=settings.sincronizar_seco,
+            lote_comprobar=settings.comprobacion_sigrid_lote,
+            timeout_comprobar_s=settings.comprobacion_sigrid_timeout_s,
+            max_items_accion=settings.sincronizar_max_items_accion)
+        logger.info("[sincronizar][wiring] CABLEADO seco=%s timeout_s=%s",
+                    settings.sincronizar_seco, settings.sincronizar_timeout_s)
 
     # F-042: peticion de recalculo de extras a sv3 por `q-persistencia`,
     # con el MISMO cliente de cola de la gestion de poison (R10). Sin cola
@@ -666,6 +736,30 @@ def build_app(
                     "%s (%s); los partes esperaran hasta vencer.",
                     marcado, type(exc).__name__)
         return estado, marcado
+
+    def _recalculo_de_trabajador(documentos: list[str], motivo: str,
+                                 actor: str | None, *, etiqueta: str,
+                                 updated: int, congeladas: int) -> dict:
+        """F-068 (R1-R8): `{recalculo, partes_recalculo}` tras casar,
+        reasignar o deshacer un trabajador.
+
+        Sin partes (nada escrito) no marca ni publica: `recalculo` None y
+        0 partes (R2). Con partes, UN recalculo con pedido compartido
+        (D1-a, D2-a) y un INFO sin nombres, DNI ni nombre leido (R8). No
+        lanza: `_pedir_recalculo_compartido` ya no lanza (R5-R7).
+        `partes_recalculo` cuenta los partes en espera: 0 si no hubo pedido
+        (`sin_cola`, o `fallo`, que lo anula), como dice R3.
+        """
+        if not documentos:
+            return {"recalculo": None, "partes_recalculo": 0}
+        estado, pedido = _pedir_recalculo_compartido(
+            documentos, motivo, actor)
+        logger.info("[%s] casado updated=%s congeladas=%s documentos=%s "
+                    "pedido=%s recalculo=%s", etiqueta, updated, congeladas,
+                    documentos, pedido, estado)
+        return {"recalculo": estado,
+                "partes_recalculo": (len(documentos)
+                                     if estado == ESTADO_PEDIDO else 0)}
 
     # Resolver de trabajadores SIN codigo de hora extra (fuente: reshor de
     # Sigrid, ANCLADO POR DNI), con cache en proceso de 10 min. Ante fallo
@@ -814,13 +908,20 @@ def build_app(
         devuelve vacio** (R7): desde F-017, un NULL en una columna de
         autor significa «fila anterior al corte» — en las columnas que el
         portal escribe; `undo_log.actor` no participa del criterio porque
-        no la escribe nadie (es trabajo de F-018).
+        casi nadie la escribe: solo `parte_recuperar` (F-084); el resto es
+        trabajo de F-018.
 
         Se mantiene el tipo `str | None` aunque hoy nunca devuelva `None`:
         es el que aceptan las siete columnas y los repositorios.
         """
         actor, _origen = _resolver_identidad(request)
         return actor
+
+    # F-064 (R1-R3): la clave de filtros que `base.html` pinta en
+    # `<body data-filtros-usuario>`. Delega en el resolutor: no lee
+    # cabeceras por su cuenta, y el actor en claro no llega al HTML.
+    templates.env.globals["clave_filtros_de"] = (
+        lambda request: clave_filtros(*_resolver_identidad(request)))
 
     def _exigir_admin_jornadas() -> None:
         """Puerta UNICA de la pantalla de jornadas (R15).
@@ -1118,18 +1219,12 @@ def build_app(
             (detail.dni, ano) for ano in anos_consultados
         )
 
-        # R13/R14: tipo de jornada del contrato. Sesame NO da las horas
-        # (peticion P1), asi que esto no toca ni un calculo; sirve para
-        # ensenar el dato y para avisar de una divergencia que hoy no ve
-        # nadie: contrato de jornada reducida contra jornada aplicada de
-        # 8 h. `reducida=None` es "no se sabe" y no dispara el aviso.
-        jornada_contrato = calendario_provider.jornada_contrato(detail.dni)
-        jornada_divergente = bool(
-            jornada_contrato is not None
-            and jornada_contrato.reducida
-            and _cd_efectivo >= settings.jornada_por_defecto
-        )
+        # F-077 (R22): fuera la jornada del contrato de Sesame (badge y
+        # aviso de divergencia de F-003 R13/R14): Sesame HR no tiene
+        # contratos y sv4 ya no llama a Sesame. Los KPI salen del candef.
 
+        recalculando = repository.documentos_en_espera(
+            r.document_id for r in detail.registros)
         context = {
             "request": request,
             "title": settings.app_title,
@@ -1141,8 +1236,6 @@ def build_app(
             "dias_incompletos": dias_incompletos,
             "dias_incompatibles": dias_incompatibles,
             "sesame_degradado": sesame_degradado,
-            "jornada_contrato": jornada_contrato,
-            "jornada_divergente": jornada_divergente,
             "extras": extras_por_jornada(detail.registros),
             "borradas_sigrid": _borradas_sigrid(detail.registros),
             "period_options": period_options,
@@ -1151,12 +1244,17 @@ def build_app(
             "sigrid_enabled": settings.sigrid_lookup_enabled,
             "preview_enabled": settings.preview_enabled,
             "transfer_enabled": transfer_client is not None,
+            # F-052 (R15, R30): boton «Sincronizar con Sigrid».
+            "sincronizar_enabled": sincronizador is not None,
+            "sincronizar_motivo": motivo_no_sincronizable(
+                "trabajador", worker_key),
             "back": f"/trabajadores/{worker_key}",
             "worker_key": worker_key,
             "message": message,
-            # F-043 (R37): documentos de la vista en espera de sv3.
-            "recalculando": repository.documentos_en_espera(
-                r.document_id for r in detail.registros),
+            # F-043 (R37): documentos de la vista en espera de sv3, y
+            # F-047 (R13): de ellos, los partes nuevos.
+            "recalculando": recalculando,
+            "nuevos": _partes_nuevos(recalculando),
         }
         # F-046 (R37): lineas (y dias) con reparto pendiente de decidir.
         context["con_reparto"] = repository.registros_con_reparto(
@@ -1164,6 +1262,9 @@ def build_app(
         context["dias_reparto"] = {
             r.fecha for r in detail.registros
             if r.id in context["con_reparto"] and r.fecha}
+        # F-056 (R20): el ajuste de franquicia del periodo (modo nomina).
+        context["franquicia"] = _vista_franquicia(
+            detail.registros, context["selected_period"], mode)
         return templates.TemplateResponse(
             request=request, name="trabajador_detail.html", context=context
         )
@@ -1203,12 +1304,12 @@ def build_app(
         message: str | None = Query(default=None),
     ) -> HTMLResponse:
         mode = normalize_mode(modo)
-        # La COLUMNA se tinta con el calendario por defecto (D6): una
-        # consulta, no una por fila x dia. La exactitud por trabajador
-        # vive donde importa, en los avisos de jornada incompleta.
+        # F-032 (R26): cada CELDA se tiñe con el calendario del DNI de su
+        # fila (una consulta por fila; sin DNI, el respaldo). La cabecera
+        # ya no marca festivos (R27).
         detail = repository.get_obra(
             obra_key, period_key=period, mode=mode,
-            holiday_name=calendario_provider.holiday_name_para(None),
+            holiday_name_de=calendario_provider.holiday_name_para,
             sin_extra_resolver=recursos_sin_extra_resolver,
             incidencias=tabla_incidencias,
         )
@@ -1243,9 +1344,9 @@ def build_app(
         _consultas: set[tuple[str | None, int]] = set()
         for _row in detail.rows:
             _real = _candef_real.get(_row.nombre or "")
-            # Festivo SEGUN EL CALENDARIO DE ESTA FILA (R2): la columna
-            # pinta el calendario por defecto, pero el aviso no puede
-            # heredar los festivos de otra provincia.
+            # Festivo SEGUN EL CALENDARIO DE ESTA FILA (R2): el mismo que
+            # tiñe sus celdas (F-032, R26); la cabecera ya no marca
+            # festivos (R27) y el aviso no hereda los de otra provincia.
             _es_festivo = calendario_provider.holiday_name_para(_row.dni)
 
             def _es_laborable_fila(d: date, _dni=_row.dni) -> bool:
@@ -1271,8 +1372,8 @@ def build_app(
                 if 0.0 < (_c.normal or 0.0) < _eff - 1e-9:
                     incompletos.add((_row.nombre or "") + "|"
                                     + (_c.date_iso or ""))
-        _dias_periodo = {int(d.date_iso[:4]) for d in detail.days if d.date_iso}
-        _consultas.update((None, ano) for ano in _dias_periodo)
+        # F-032 (R28): el aviso se evalua sobre (DNI de cada fila x ano),
+        # sin `(None, ano)` por una cabecera que ya no marca festivos.
         sesame_degradado = not calendario_provider.fiable_para(_consultas)
 
         # F-035 (R20): el combo de trabajador ofrece solo recursos de la
@@ -1284,6 +1385,8 @@ def build_app(
         except Exception as exc:  # noqa: BLE001
             logger.warning("[obra-detail] empresa de la obra: %r", exc)
 
+        recalculando = repository.documentos_en_espera(
+            r.document_id for r in detail.registros)
         context = {
             "request": request,
             "title": settings.app_title,
@@ -1293,6 +1396,10 @@ def build_app(
             "extras": extras_por_jornada(_regs_kpi),
             "borradas_sigrid": _borradas_sigrid(detail.registros),
             "transfer_enabled": transfer_client is not None,
+            # F-052 (R15, R30): boton «Sincronizar con Sigrid».
+            "sincronizar_enabled": sincronizador is not None,
+            "sincronizar_motivo": motivo_no_sincronizable(
+                "obra", detail.obra_key),
             "candef_minimo": settings.candef_minimo_valido,
             "jornada_defecto": settings.jornada_por_defecto,
             "incompletos": incompletos,
@@ -1304,9 +1411,10 @@ def build_app(
             "obra_key": obra_key,
             "empresa_obra": empresa_obra,
             "message": message,
-            # F-043 (R37): documentos de la vista en espera de sv3.
-            "recalculando": repository.documentos_en_espera(
-                r.document_id for r in detail.registros),
+            # F-043 (R37): documentos de la vista en espera de sv3, y
+            # F-047 (R13): de ellos, los partes nuevos.
+            "recalculando": recalculando,
+            "nuevos": _partes_nuevos(recalculando),
             # F-046 (R37): lineas con reparto pendiente de decidir.
             "con_reparto": repository.registros_con_reparto(
                 r.id for r in detail.registros),
@@ -1445,11 +1553,12 @@ def build_app(
                  f"recurso_ide={data.get('recurso_ide')!r}."},
                 status_code=400,
             )
+        docs: list[str] = []   # F-068: los partes que el casado escribe
         try:
             updated, congeladas = repository.backfill_empleado(
                 nombre_leido=nombre_leido, ide=emp["ide"],
                 codigo=emp["codigo"], nombre=emp["nombre"], dni=emp["dni"],
-                reside=emp["reside"],
+                reside=emp["reside"], documentos=docs,
             )
         except Exception as exc:  # noqa: BLE001
             logger.exception("[conciliacion] backfill fallo")
@@ -1473,14 +1582,20 @@ def build_app(
             except Exception as exc:  # noqa: BLE001
                 alias_ok = False
                 logger.warning("[conciliacion] alias no guardado: %r", exc)
-        return JSONResponse({
+        res = {
             "ok": True, "updated": updated, "alias_ok": alias_ok,
             # F-004 R8: las lineas congeladas se omiten; decirlo evita
             # que el usuario crea que su casado se aplico entero.
             "congeladas": congeladas,
             "empleado": {"ide": emp["ide"], "codigo": emp["codigo"],
                          "nombre": emp["nombre"]},
-        })
+        }
+        # F-068 (R1): DESPUES de los commits del casado y del alias, para
+        # que la pasada de sv3 los lea.
+        res.update(_recalculo_de_trabajador(
+            docs, MOTIVO_CASADO_CONCILIACION, _actor(request),
+            etiqueta="conciliacion", updated=updated, congeladas=congeladas))
+        return JSONResponse(res)
 
     @app.get("/api/conciliacion/buscar")
     def conciliacion_buscar(
@@ -1541,13 +1656,14 @@ def build_app(
         updated = 0
         congeladas = 0
         leidos: list[str] = []
+        docs: list[str] = []   # F-068 (R17): los partes que se escriben
         try:
             if isinstance(registro_ids_in, list) and registro_ids_in:
                 ids = [_as_int(x) for x in registro_ids_in]
                 ids = [x for x in ids if x is not None]
                 updated, congeladas = (
                     repository.reassign_empleado_by_registro_ids(
-                        registro_ids=ids, **quien,
+                        registro_ids=ids, documentos=docs, **quien,
                     )
                 )
                 # Acotado a lineas concretas: no se crea alias de mapeo.
@@ -1560,18 +1676,18 @@ def build_app(
                         status_code=400,
                     )
                 updated, congeladas = repository.reassign_empleado_by_leido(
-                    nombre_leido=leido, **quien,
+                    nombre_leido=leido, documentos=docs, **quien,
                 )
                 leidos = [leido]
             elif worker_key:
                 updated, leidos, congeladas = (
                     repository.reassign_empleado_by_worker_key(
-                        worker_key=worker_key, **quien,
+                        worker_key=worker_key, documentos=docs, **quien,
                     )
                 )
             elif nombre_leido_in:
                 updated, congeladas = repository.reassign_empleado_by_leido(
-                    nombre_leido=nombre_leido_in, **quien,
+                    nombre_leido=nombre_leido_in, documentos=docs, **quien,
                 )
                 leidos = [nombre_leido_in]
             else:
@@ -1602,12 +1718,18 @@ def build_app(
             except Exception as exc:  # noqa: BLE001
                 alias_ok = False
                 logger.warning("[reasignar] alias no guardado: %r", exc)
-        return JSONResponse({
+        res = {
             "ok": True, "updated": updated, "alias_ok": alias_ok,
             "congeladas": congeladas,   # F-004 R8
             "empleado": {"ide": emp["ide"], "codigo": emp["codigo"],
                          "nombre": emp["nombre"]},
-        })
+        }
+        # F-068 (R17, D3-b): como Conciliar, tras la reasignacion y los
+        # alias.
+        res.update(_recalculo_de_trabajador(
+            docs, MOTIVO_REASIGNACION, _actor(request),
+            etiqueta="reasignar", updated=updated, congeladas=congeladas))
+        return JSONResponse(res)
 
     # ----------------------------- DESHACER --------------------------- #
     @app.get("/api/undo/list", include_in_schema=False)
@@ -1630,12 +1752,16 @@ def build_app(
                 {"ok": False, "error": f"{type(exc).__name__}: {exc}"},
                 status_code=500,
             )
-        if res.get("ok") and res.get("action") == "parte_fecha":
+        motivos_deshacer = {"parte_fecha": MOTIVO_DESHACER_FECHA,
+                            "parte_recuperar": MOTIVO_DESHACER_RECUPERAR}
+        if res.get("ok") and res.get("action") in motivos_deshacer:
             # F-042 (DA1, R7): deshacer un cambio de fecha es la misma
             # accion en sentido contrario; sin recalculo, la fecha vieja
             # quedaria con el reparto nuevo hasta la siguiente ingesta.
+            # F-084 (R23): igual al deshacer «Recuperar parte».
+            motivo = motivos_deshacer[res["action"]]
             estados = [
-                _pedir_recalculo_seguido(doc_id, MOTIVO_DESHACER_FECHA, actor)
+                _pedir_recalculo_seguido(doc_id, motivo, actor)
                 for doc_id in res.get("document_ids") or []
             ]
             if estados:
@@ -1648,6 +1774,20 @@ def build_app(
             if ids:
                 res["recalculo"], _pedido = _pedir_recalculo_compartido(
                     ids, MOTIVO_DESHACER_CELDA, actor)
+        if (res.get("ok") and res.get("action") == "empleado"
+                and res.get("document_ids")):
+            # F-068 (R19, D4-b): deshacer casar o reasignar cambia la
+            # jornada de esas lineas como el casado; UN recalculo
+            # compartido de los partes de las lineas restauradas.
+            res["recalculo"], _pedido = _pedir_recalculo_compartido(
+                res["document_ids"], MOTIVO_DESHACER_TRABAJADOR, actor)
+        if (res.get("ok") and res.get("action") == "registro_clase"
+                and res.get("document_ids")):
+            # F-085 (R11): deshacer un cambio de clase cambia el reparto
+            # del dia como el cambio; UN recalculo compartido de los partes
+            # de los dias de las lineas restauradas.
+            res["recalculo"], _pedido = _pedir_recalculo_compartido(
+                res["document_ids"], MOTIVO_DESHACER_CODIGO_INCIDENCIA, actor)
         return JSONResponse(res, status_code=200 if res.get("ok") else 400)
 
     @app.get("/partes", response_class=HTMLResponse)
@@ -1661,6 +1801,8 @@ def build_app(
         partes = repository.list_partes(
             search=search, only_pending=only_pending
         )
+        # F-047 (R14): los partes en espera de toda la base, en UNA consulta.
+        espera = repository.motivos_espera(None)
         context = {
             "request": request,
             "title": settings.app_title,
@@ -1670,6 +1812,8 @@ def build_app(
             "total_pendientes": sum(1 for p in partes if not p.approved),
             "total_sin_firmar": sum(1 for p in partes if not p.firmado),
             "message": message,
+            "recalculando": set(espera),
+            "nuevos": {d for d, m in espera.items() if m == MOTIVO_NUEVO},
         }
         return templates.TemplateResponse(
             request=request, name="partes_list.html", context=context
@@ -1684,6 +1828,7 @@ def build_app(
         detail = repository.get_parte(document_id)
         if detail is None:
             raise HTTPException(status_code=404, detail="Parte no encontrado")
+        recalculando = repository.documentos_en_espera([detail.document_id])
         context = {
             "request": request,
             "title": settings.app_title,
@@ -1693,9 +1838,10 @@ def build_app(
             "preview_url": f"/partes/{document_id}/preview",
             "back": f"/partes/{document_id}",
             "message": message,
-            # F-043 (R37): el parte, si esta en espera de sv3.
-            "recalculando": repository.documentos_en_espera(
-                [detail.document_id]),
+            # F-043 (R37): el parte, si esta en espera de sv3; F-047 (R13),
+            # si ademas es nuevo.
+            "recalculando": recalculando,
+            "nuevos": _partes_nuevos(recalculando),
         }
         return templates.TemplateResponse(
             request=request, name="parte_detail.html", context=context
@@ -1726,6 +1872,9 @@ def build_app(
                         "codigo": t.codigo,
                         "descripcion": t.descripcion,
                         "ext": t.ext,
+                        # F-066 (R9): la clase por la regla del codigo; el
+                        # JS agrupa por ella (`ext` queda informativo).
+                        "extra": es_hora_extra(t.codigo) is True,
                     }
                     for t in items
                 ],
@@ -1804,6 +1953,16 @@ def build_app(
                 {"ok": False, "error": f"Error consultando Sigrid: {exc}",
                  "items": []}
             )
+        ajustes = settings.obras_agrupadas
+        # F-072 (R26, DA7): las agrupadas no se ofrecen como obra normal;
+        # sus entradas, si.
+        normales = [o for o in items if not ajustes.tipo_de(o.codigo)]
+        entradas = [
+            {"ide": e.obra_ide, "codigo": e.codigo, "nombre": e.nombre,
+             "empresa": e.empresa,
+             "empresa_nombre": nombre_empresa_o_vacio(e.empresa),
+             "agrupada": e.tipo, "partida_ide": e.partida_ide}
+            for e in catalogo_entradas.entradas()]
         return JSONResponse(
             {
                 "ok": True,
@@ -1811,8 +1970,8 @@ def build_app(
                     {"ide": o.ide, "codigo": o.codigo, "nombre": o.nombre,
                      "empresa": o.empresa,     # F-023 (R40)
                      "empresa_nombre": nombre_empresa_o_vacio(o.empresa)}
-                    for o in items
-                ],
+                    for o in normales
+                ] + entradas,
             }
         )
 
@@ -2078,6 +2237,86 @@ def build_app(
         return {"ok": True, "fecha": fecha_iso, "fecha_int": fecha_int,
                 "recalculo": recalculo}
 
+    # ----------------------------------------------------------- #
+    # F-084: partes con problemas (pestaña y contador) y recuperar
+    # un parte sustituido por el reemplazo de sv3.
+    # ----------------------------------------------------------- #
+    @app.get("/problemas", response_class=HTMLResponse,
+             include_in_schema=False)
+    def problemas(request: Request,
+                  message: str | None = Query(default=None)) -> HTMLResponse:
+        filas = repository.list_partes_con_problemas()
+        grupos: list[dict] = []
+        for fila in filas:   # ya vienen por motivo y fecha (R11)
+            if not grupos or grupos[-1]["motivo"] != fila["motivo"]:
+                grupos.append({"motivo": fila["motivo"],
+                               "texto": fila["texto_motivo"],
+                               "cuenta": fila["cuenta"], "filas": []})
+            grupos[-1]["filas"].append(fila)
+        context = {
+            "request": request,
+            "title": settings.app_title,
+            "preview_enabled": settings.preview_enabled,
+            "grupos": grupos,
+            "textos": TEXTOS_PROBLEMAS,
+            "total": sum(1 for f in filas if f["cuenta"]),
+            "n_filas": len(filas),
+            "message": message,
+        }
+        return templates.TemplateResponse(
+            request=request, name="problemas.html", context=context
+        )
+
+    @app.get("/api/problemas/resumen", include_in_schema=False)
+    def problemas_resumen() -> JSONResponse:
+        """R25: el contador de la navegacion. Un fallo no rompe la pagina:
+        200 con `ok: false` y el JS no pinta nada."""
+        try:
+            res = repository.resumen_problemas()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[problemas] no se pudo calcular el resumen (%s)",
+                           type(exc).__name__)
+            return JSONResponse({"ok": False, "total": 0})
+        return JSONResponse({"ok": True, "total": res["total"],
+                             "por_motivo": res["por_motivo"]})
+
+    @app.post("/api/partes/{document_id}/recuperar", include_in_schema=False)
+    def recuperar_parte(
+        document_id: str,
+        request: Request,
+        payload: RecuperarPayload | None = Body(default=None),
+    ) -> JSONResponse:
+        """R17-R22: devuelve activo un sustituido, con fecha opcional."""
+        fecha_iso = fecha_int = None
+        texto = ((payload.fecha if payload else None) or "").strip()
+        if texto:
+            parsed = _parse_fecha_to_iso_int(texto)
+            if parsed is None:
+                return JSONResponse({"ok": False, "error": "Fecha invalida."},
+                                    status_code=400)
+            fecha_iso, fecha_int = parsed
+        actor = _actor(request)
+        try:
+            res = repository.recuperar_parte(
+                document_id=document_id, fecha_iso=fecha_iso,
+                fecha_int=fecha_int, actor=actor)
+        except ChoqueRecuperarError as exc:   # R19
+            return JSONResponse({"ok": False, "error": exc.motivo,
+                                 "partes": exc.partes}, status_code=409)
+        except (NoRecuperableError, DuplicadoActivoError) as exc:   # R20, R22
+            return JSONResponse({"ok": False, "error": exc.motivo},
+                                status_code=409)
+        # CongeladoError y RecalculandoError (R21): el 409 de F-004.
+        if res is None:
+            return JSONResponse({"ok": False, "error": "Parte no encontrado"},
+                                status_code=404)
+        # R18: la recuperacion ya esta confirmada; un fallo de la cola no
+        # la deshace.
+        recalculo = _pedir_recalculo_seguido(
+            document_id, MOTIVO_RECUPERAR_PARTE, actor)
+        return JSONResponse({"ok": True, "document_id": res["document_id"],
+                             "fecha": res["fecha"], "recalculo": recalculo})
+
     def _norm_grupos(cod: str | None) -> str:
         """Normaliza un codigo de partida por grupos numericos: '3.9' y
         '03.09' son la misma partida. Los grupos no numericos se comparan
@@ -2120,6 +2359,8 @@ def build_app(
         # (gemelas de dos empresas) y por codigo solo se resuelve si es unico.
         ide = payload.ide
         nombre = payload.nombre
+        codigo = payload.codigo
+        codigo_real = payload.codigo
         if obra_catalog.enabled:
             opt = obra_catalog.get_by_ide(
                 payload.ide) or obra_catalog.get_by_codigo(
@@ -2127,11 +2368,30 @@ def build_app(
             if opt is not None:
                 ide = opt.ide
                 nombre = opt.nombre
+                codigo_real = opt.codigo
+        # F-072 (R27, R28): una obra agrupada solo con una entrada valida.
+        entrada = None
+        if payload.partida_ide is not None:
+            entrada = catalogo_entradas.entrada(payload.ide,
+                                                payload.partida_ide)
+            if entrada is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Esa entrada de obra agrupada no esta en el "
+                           "catalogo: elige otra obra.")
+            ide, codigo, nombre = (entrada.obra_ide, entrada.obra_codigo,
+                                   entrada.obra_nombre)
+        elif settings.obras_agrupadas.tipo_de(codigo_real):
+            raise HTTPException(
+                status_code=422,
+                detail="Es una obra agrupada (postventa o VAR): elige una de "
+                       "sus entradas.")
         objetivos = repository.update_parte_obra(
             document_id=document_id,
             obra_ide=ide,
-            obra_codigo=payload.codigo,
+            obra_codigo=codigo,
             obra_nombre=nombre,
+            **({"entrada": entrada} if entrada is not None else {}),
         )
         if objetivos is None:
             raise HTTPException(status_code=404, detail="Parte no encontrado")
@@ -2181,7 +2441,7 @@ def build_app(
         return {
             "ok": True,
             "obra_ide": ide,
-            "obra_codigo": payload.codigo,
+            "obra_codigo": codigo,
             "obra_nombre": nombre,
             "partidas_recasadas": recasadas,
             "partidas_sin_match": sin_match,
@@ -2369,7 +2629,9 @@ def build_app(
         datos = repository.lineas_para_registro(
             ids, incluir_borradas=bool(body.get("incluir_borradas")),
             incidencias=tabla_incidencias,
-            repartos_decididos=repartos_decididos)   # F-046 (R32)
+            repartos_decididos=repartos_decididos,   # F-046 (R32)
+            mover_ciz=settings.mover_ciz,            # F-060 (R26 bis)
+            mover_inicio=settings.mover_inicio)      # F-085 (R29)
         excluidas = datos["excluidas"]
         if not datos["lineas"]:
             return JSONResponse(
@@ -2442,15 +2704,35 @@ def build_app(
                 mode=ambito.get("mode") or "nomina")
         else:
             permitidos = repository.registro_ids_de_trabajador(clave)
-        fuera = len(set(ids) - set(permitidos))
+        ajenos = set(ids) - set(permitidos)
+        fuera = len(ajenos)
         if fuera:
             logger.warning("[aprobar] %s id(s) fuera del ambito %s=%s",
                            fuera, campo, clave)
+            # F-069 (R20, R21, DA1): si alguno ya no existe, lo mas probable
+            # es que sv3 este recalculando las extras: se dice y se pide
+            # recargar. Una sola consulta y solo cuando ya hay ids fuera.
+            inexistentes = len(
+                ajenos - repository.registro_ids_existentes(sorted(ajenos)))
+            if inexistentes:
+                return _rechazo_ambito(
+                    f"{fuera} línea(s) no son de esta vista: {inexistentes} "
+                    "ya no existen porque se están recalculando las extras. "
+                    "Recarga en unos segundos y vuelve a seleccionar",
+                    fuera_de_ambito=fuera, inexistentes=inexistentes)
             return _rechazo_ambito(
                 f"{fuera} linea(s) no son de esta vista (otra obra, otro "
                 "periodo, otra persona o en la papelera): recarga la pagina "
                 "y vuelve a seleccionar", fuera_de_ambito=fuera)
         return None
+
+    def _partes_nuevos(recalculando: set[str]) -> set[str]:
+        """F-047 (R13): de los documentos en espera, los partes nuevos. Sin
+        espera, ni una consulta mas."""
+        if not recalculando:
+            return set()
+        return {d for d, m in repository.motivos_espera(recalculando).items()
+                if m == MOTIVO_NUEVO}
 
     def _motivo_sin_lineas(excluidas: dict) -> str:
         """R23: por que no queda nada que registrar."""
@@ -2472,6 +2754,10 @@ def build_app(
             partes.append(f"{excluidas['incompatible']} con una incidencia "
                           "de día completo y horas el mismo día (corrige el "
                           "día en el portal)")
+        if excluidas.get("recalculando"):
+            # F-047 (R17).
+            partes.append(f"{excluidas['recalculando']} en espera de "
+                          "reparto (pulsa Actualizar cuando termine)")
         if not partes:
             return "no hay lineas activas que registrar"
         return "no hay lineas que registrar: " + " y ".join(partes)
@@ -2526,11 +2812,11 @@ def build_app(
     def _calendario_fiable(lineas: list[dict]) -> bool:
         """True si el calendario de TODAS las lineas del lote es de fiar.
 
-        Con Sesame configurado pero caido, el computo de horas pierde los
-        festivos reales y las jornadas reducidas: lo que se registraria
-        puede estar mal. `fiable_para` devuelve True siempre que Sesame
-        no este configurado, asi que con la feature apagada esto no
-        bloquea nada (R27).
+        F-032 (R22): False si algun trabajador no tiene fila en
+        `festivos_trabajador` (o no se pudo leer); solo enciende el
+        `aviso_sesame` del preflight, ya no bloquea nada (DA17 = B).
+        `fiable_para` devuelve True siempre que Sesame no este
+        configurado, asi que con la feature apagada no hay aviso (R27).
         """
         consultas: set[tuple[str | None, int]] = set()
         for linea in lineas:
@@ -2712,6 +2998,346 @@ def build_app(
                              "excluidas": cuerpo.get("excluidas") or {},
                              "aviso": cuerpo.get("error")})
 
+    # ------------------------------------------------------------------ #
+    # F-056: franquicia de extras (aviso del preflight y decision humana).
+    # X la lee sv5 del campo extendido; aqui solo se decide y propone.
+    # ------------------------------------------------------------------ #
+    def _franquicias_sv5(recursos: list[int]
+                         ) -> tuple[dict[int, dict] | None, str | None]:
+        """R43, R44: la franquicia de los recursos de la seleccion (UNA
+        llamada a sv5, en lotes de 500 si hiciera falta). `({}, None)` con
+        la franquicia `apagada`; `(None, motivo)` si sv5 no la sabe."""
+        out: dict[int, dict] = {}
+        for i in range(0, len(recursos), 500):
+            try:
+                r = transfer_client.franquicia_recursos(
+                    recursos[i:i + 500],
+                    timeout_s=settings.comprobacion_sigrid_timeout_s)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("[franquicia] /recursos fallo", exc_info=True)
+                return None, str(exc)
+            estado = r.get("estado")
+            if estado == "apagada":
+                return {}, None
+            if estado != "ok":
+                return None, (r.get("motivo") or r.get("error")
+                              or f"respuesta no esperada ({estado})")
+            out.update({int(k): v for k, v in
+                        (r.get("recursos") or {}).items()})
+        return out, None
+
+    def _dia_ajuste(periodo: fq.Periodo,
+                    lineas_p: list[dict]) -> fq.DiaAjuste:
+        """R5, R6: el dia de ajuste con el calendario y la jornada del
+        trabajador (dni y candef de sus lineas del periodo). F-032 (R23):
+        con el calendario resuelto, sea o no fiable."""
+        dni = next((x["dni"] for x in lineas_p if x.get("dni")), None)
+        candef = next((x["candef"] for x in lineas_p
+                       if x.get("candef") is not None), None)
+
+        def _jornada(d: date) -> float:
+            return jornada_dia(
+                d, candef=candef, minimo=settings.candef_minimo_valido,
+                por_defecto=settings.jornada_por_defecto, mapa=mapa_semanal,
+                es_laborable=lambda x: calendario_provider.dia(x, dni)
+                .laborable,
+                excepcion=jornada_provider.excepcion_para(dni, d))
+        return fq.DiaAjuste(fq.dia_de_ajuste(periodo, _jornada))
+
+    def _propuesta(rec: int, periodo: fq.Periodo, lineas_p: list[dict],
+                   dia: fq.DiaAjuste) -> dict | None:
+        """R7: dia, obra y partida del ajuste (None si no hay). La obra
+        sale SOLO de las lineas del recurso del ajuste (DA32); el dia, de
+        las de la persona (`_dia_ajuste`, DA6)."""
+        if dia.fecha is None:
+            return None
+        dia_int = fq.fecha_a_int(dia.fecha)
+        propias = fq.lineas_del_recurso(lineas_p, rec)
+        obra = fq.elegir_obra(
+            [x for x in propias if x["fecha_int"] == dia_int], propias)
+        if obra is None:
+            return None
+        return dict(obra, recurso_ide=rec, periodo=periodo.clave,
+                    fecha_int=dia_int)
+
+    class _LineasPeriodo:
+        """Las lineas del trabajador por (recurso, periodo), leidas una
+        sola vez por peticion."""
+
+        def __init__(self) -> None:
+            self._cache: dict[tuple[int, str], list[dict]] = {}
+
+        def __call__(self, rec: int, periodo: fq.Periodo) -> list[dict]:
+            clave = (rec, periodo.clave)
+            if clave not in self._cache:
+                self._cache[clave] = repository.lineas_trabajador_periodo(
+                    rec, periodo.inicio_int, periodo.fin_int)
+            return self._cache[clave]
+
+    def _veredicto_franquicia(c: dict, evaluados: list[dict],
+                              lineas_de: _LineasPeriodo,
+                              actor: str | None) -> dict:
+        """R9-R12, R14: la propuesta y lo que dice sv5 `comprobar` de UN
+        candidato. Solo lectura; un fallo de sv5 se queda en su motivo."""
+        rec, periodo, fila = c["recurso_ide"], c["periodo"], c.get("fila")
+        pendientes = fq.extras_pendientes(evaluados, rec, periodo)
+        v: dict[str, Any] = {"pendientes": pendientes, "sv5": None,
+                             "motivo": None, "propuesta": None}
+        if c["tipo"] in (fq.TIPO_RECHAZADO, fq.INVALIDA) or c.get("motivo"):
+            return v
+        lineas_p = lineas_de(rec, periodo)
+        if fq.varios_recursos(lineas_p):
+            return dict(v, motivo=fq.MOTIVO_VARIOS_RECURSOS)
+        if fila is not None:
+            # F-072 (enmienda b): la marca de entrada de la linea base.
+            datos = fq.con_metodo_base(fila, lineas_p)
+        else:
+            datos = _propuesta(rec, periodo, lineas_p,
+                               fq.DiaAjuste(c.get("dia")))
+            if datos is None:
+                return dict(v, motivo=fq.MOTIVO_SIN_OBRA)
+        v["propuesta"] = datos
+        try:
+            v["sv5"] = dict(transfer_client.franquicia_comprobar(
+                fq.payload_franquicia(datos, extras_pendientes=pendientes,
+                                      usuario=actor),
+                timeout_s=settings.comprobacion_sigrid_timeout_s))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[franquicia] comprobar %s fallo", c["clave"],
+                           exc_info=True)
+            v["sv5"] = {"ok": False, "error": str(exc)}
+        return v
+
+    def _bloque_franquicias(grupos: list, evaluados: list[dict],
+                            actor: str | None) -> dict | None:
+        """R9-R14, R43, R44: el bloque `franquicias` del preflight (None si
+        no hay nada que decir). Consultivo: no escribe, y un fallo propio
+        sale como aviso sin tumbar el preflight."""
+        try:
+            lineas = [x for g in grupos for x in g.lineas]
+            recursos = sorted({int(x.get("recurso_ide") or 0)
+                               for x in lineas} - {0})
+            if not recursos:
+                return None
+            franquicias, aviso = _franquicias_sv5(recursos)
+            claves = set()
+            for x in lineas:
+                d = fq.fecha_de_int(x.get("fecha_int"))
+                if d is not None and int(x.get("recurso_ide") or 0) > 0:
+                    claves.add((int(x["recurso_ide"]), fq.periodo_de(d).clave))
+            filas = repository.ajustes_de(claves)
+            lineas_de = _LineasPeriodo()
+
+            def _dia_de(clave: tuple[int, str]) -> fq.DiaAjuste:
+                periodo = fq.periodo_de_clave(clave[1])
+                return _dia_ajuste(periodo, lineas_de(clave[0], periodo))
+            cands = fq.candidatos(lineas, filas, franquicias, _dia_de)
+            veredictos = {c["clave"]: _veredicto_franquicia(
+                c, evaluados, lineas_de, actor) for c in cands}
+            bloque = fq.bloque_franquicias(cands, veredictos, aviso)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[franquicia] el aviso del preflight fallo",
+                           exc_info=True)
+            bloque = fq.bloque_franquicias([], {}, str(exc))
+        return bloque if (bloque["items"] or bloque["aviso"]) else None
+
+    def _planes_franquicia(body: dict) -> list[tuple] | JSONResponse:
+        """R15, R12, R6: valida `franquicias` (formato, ambito y que cada
+        clave sea de la seleccion: 422) y calcula la propuesta de cada
+        decision ANTES de tocar nada. `ajustar`/`recalcular` con extras de
+        varios recursos, o `ajustar` sin dia ni obra, es 409. Sin sv5."""
+        crudo = body.get("franquicias")
+        if crudo is None or crudo == []:
+            return []
+        ids = _ids_pedidos(body)
+        if body.get("ambito") is not None:
+            rechazo = _validar_ambito(body["ambito"], ids)
+            if rechazo is not None:
+                return rechazo
+        validas = set()
+        for rec, fecha_int in repository.recurso_fechas_de(ids):
+            d = fq.fecha_de_int(fecha_int)
+            if d is not None and rec:
+                validas.add(fq.clave_de(int(rec), fq.periodo_de(d).clave))
+        try:
+            decisiones = fq.validar_decisiones(crudo, validas)
+        except fq.DecisionInvalida as exc:
+            return _rechazo_ambito(str(exc))
+        lineas_de = _LineasPeriodo()
+        filas = repository.ajustes_de([(r, p) for r, p, _d in decisiones])
+        return [(rec, per, decision,
+                 _plan_franquicia(rec, per, decision, lineas_de, filas))
+                for rec, per, decision in decisiones]
+
+    def _plan_franquicia(rec: int, per: str, decision: str,
+                         lineas_de: _LineasPeriodo,
+                         filas: dict) -> dict | None:
+        """R6-R8, R12: la propuesta (dia, obra, partida) de UNA decision,
+        antes de guardar nada; la usan el modal (R15) y la vista (R45).
+        `ajustar`/`recalcular` con extras de varios recursos, o `ajustar`
+        sin dia ni obra y sin fila que ya los tenga, es 409."""
+        if decision == fq.MANTENER:
+            return None
+        periodo = fq.periodo_de_clave(per)
+        lineas_p = lineas_de(rec, periodo)
+        if decision != fq.NO_AJUSTAR and fq.varios_recursos(lineas_p):
+            raise fq.AjusteCambiadoError(fq.MOTIVO_VARIOS_RECURSOS)
+        dia = _dia_ajuste(periodo, lineas_p)
+        datos = _propuesta(rec, periodo, lineas_p, dia)
+        fila = filas.get((rec, per)) or {}
+        if (decision == fq.AJUSTAR and datos is None
+                and not fila.get("fecha_int")):
+            raise fq.AjusteCambiadoError(
+                f"no se puede ajustar la franquicia de {per}: "
+                f"{dia.motivo or fq.MOTIVO_SIN_OBRA}")
+        return datos
+
+    def _guardar_franquicias(planes: list[tuple],
+                             actor: str | None) -> list[dict]:
+        """R15, R16: guarda cada decision (CAS en el repositorio; 409 si
+        el estado cambio). `mantener` sin fila no lista nada."""
+        out = []
+        for rec, per, decision, datos in planes:
+            fila = repository.decidir_ajuste(rec, per, decision, datos,
+                                             actor=actor)
+            if fila is not None:
+                out.append({"id": fila["id"], "estado": fila["estado"],
+                            "recurso_ide": rec, "periodo": per})
+        return out
+
+    def _con_franquicias(respuesta, franquicias: list[dict]):
+        """La respuesta (dict o JSONResponse) con lo decidido (R16)."""
+        if not franquicias:
+            return respuesta
+        if isinstance(respuesta, dict):
+            return dict(respuesta, franquicias=franquicias)
+        cuerpo = json.loads(respuesta.body)
+        cuerpo["franquicias"] = franquicias
+        return JSONResponse(cuerpo, status_code=respuesta.status_code)
+
+    def _sin_lineas_tras_decisiones(rechazo: JSONResponse,
+                                    repartos: list[dict],
+                                    franquicias: list[dict]) -> JSONResponse:
+        """F-046 y F-056: si se decidio algo y ya no queda nada que
+        registrar, la peticion SI hizo algo: 200 con lo decidido."""
+        if not franquicias:
+            return _sin_lineas_tras_repartos(rechazo, repartos)
+        cuerpo = json.loads(rechazo.body)
+        respuesta = {"ok": True, "grupos": [], "franquicias": franquicias,
+                     "excluidas": cuerpo.get("excluidas") or {},
+                     "aviso": cuerpo.get("error")}
+        if repartos:
+            respuesta["repartos"] = repartos
+        return JSONResponse(respuesta)
+
+    def _vista_franquicia(registros, period_key: str | None,
+                          mode: str) -> dict | None:
+        """R20, R43, R44: el ajuste de franquicia del periodo en la vista de
+        trabajador, con la X actual de sv5 (UNA llamada). Solo en modo
+        nomina; un fallo propio sale como aviso, sin tumbar la pagina."""
+        periodo = fq.periodo_de_clave(period_key)
+        recursos = sorted({int(r.recurso_ide) for r in registros
+                           if r.recurso_ide})
+        if mode != MODE_NOMINA or periodo is None or not recursos:
+            return None
+        try:
+            franquicias, aviso = ((None, None) if transfer_client is None
+                                  else _franquicias_sv5(recursos))
+            filas = repository.ajustes_de(
+                [(r, periodo.clave) for r in recursos])
+            return fq.vista_franquicia(periodo, recursos, filas,
+                                       franquicias, aviso)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[franquicia] el ajuste de la vista fallo",
+                           exc_info=True)
+            return fq.vista_franquicia(periodo, [], {}, None, str(exc))
+
+    @app.post("/api/franquicia/decidir", include_in_schema=False)
+    async def franquicia_decidir(request: Request) -> JSONResponse:
+        """R45, R21 (DA28): «Ajustar» o «Recalcular» desde la vista de
+        trabajador. Mismas comprobaciones que la decision del modal: formato
+        y decision (solo `ajustar`/`recalcular`), lineas activas de ese
+        recurso en el periodo (422 si no), propuesta (`_plan_franquicia`,
+        409 si no cabe) y el CAS de `decidir_ajuste` (409 si cambio). Sin
+        sv5: la vista aplica despues con el `id` devuelto (R46)."""
+        if transfer_client is None:
+            return JSONResponse(
+                {"ok": False, "error": "registro en Sigrid no configurado "
+                                       "(TRANSFER_BASE_URL)"},
+                status_code=503)
+        actor = _actor(request)
+        try:
+            crudo = await request.json()
+        except ValueError:
+            crudo = None
+        try:
+            rec, per, decision = fq.decision_vista(crudo)
+        except fq.DecisionInvalida as exc:
+            return _rechazo_ambito(str(exc))
+        lineas_de = _LineasPeriodo()
+        if not any(int(x.get("recurso_ide") or 0) == rec
+                   for x in lineas_de(rec, fq.periodo_de_clave(per))):
+            return _rechazo_ambito(
+                f"el recurso {rec} no tiene lineas en el periodo {per}: "
+                "recarga la pagina")
+        datos = _plan_franquicia(rec, per, decision, lineas_de,
+                                 repository.ajustes_de([(rec, per)]))
+        ajuste = repository.decidir_ajuste(rec, per, decision, datos,
+                                           actor=actor)
+        return JSONResponse({"ok": True, "ajuste": ajuste})
+
+    @app.post("/api/franquicia/{ajuste_id}/aplicar", include_in_schema=False)
+    def franquicia_aplicar(ajuste_id: int, request: Request) -> JSONResponse:
+        """R17-R19, R21: sv5 `ejecutar` del ajuste y cierre de la fila:
+        `aplicado` con E, A, la X que uso sv5, la linea y el parte, o
+        `error` con el motivo. Solo desde `decidido` o `error` (409 si no);
+        con lineas del trabajador aun en cola, 409 sin llamar a sv5 (R18).
+        Seguro de repetir: sv5 es idempotente por la synckey (R19)."""
+        if transfer_client is None:
+            return JSONResponse(
+                {"ok": False, "error": "registro en Sigrid no configurado "
+                                       "(TRANSFER_BASE_URL)"},
+                status_code=503)
+        actor = _actor(request)
+        fila = repository.ajuste(ajuste_id)
+        if fila is None:
+            return JSONResponse(
+                {"ok": False, "error": "ajuste de franquicia no encontrado"},
+                status_code=404)
+        if fila["estado"] not in (fq.DECIDIDO, fq.ERROR):
+            raise fq.AjusteCambiadoError(
+                f"el ajuste de franquicia {ajuste_id} esta {fila['estado']}: "
+                "solo se aplica uno decidido o con error; recarga la pagina")
+        periodo = fq.periodo_de_clave(fila["periodo"])
+        if repository.encolados_de(fila["recurso_ide"], periodo.inicio_int,
+                                   periodo.fin_int):
+            raise fq.AjusteCambiadoError(
+                "quedan lineas del trabajador en cola hacia Sigrid: espera a "
+                "que termine el registro y vuelve a aplicar")
+        datos = fila
+        if settings.obras_agrupadas.tipo_de(fila.get("obra_codigo")):
+            # F-072 (enmienda b): en una obra agrupada sv5 exige la marca de
+            # entrada de la linea base; la fila no la guarda (DA5).
+            datos = fq.con_metodo_base(
+                fila, repository.lineas_trabajador_periodo(
+                    fila["recurso_ide"], periodo.inicio_int, periodo.fin_int))
+        try:
+            r = dict(transfer_client.franquicia_ejecutar(
+                fq.payload_franquicia(datos, usuario=actor)))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[franquicia] aplicar %s fallo", ajuste_id,
+                           exc_info=True)
+            r = {"ok": False, "sin_respuesta": True, "error": str(exc)}
+        ok = bool(r.get("ok"))
+        error = None if ok else (r.get("motivo") or r.get("error")
+                                 or "sv5 rechazo el ajuste")
+        ajuste = repository.cerrar_ajuste(
+            ajuste_id, ok=ok, sv5=None if r.get("sin_respuesta") else r,
+            error=error, actor=actor)
+        return JSONResponse({
+            "ok": ok and ajuste["estado"] == fq.APLICADO, "error": error,
+            "accion": r.get("accion"), "ajuste": ajuste})
+
     @app.post("/api/aprobar/preflight", include_in_schema=False)
     async def aprobar_preflight(request: Request) -> JSONResponse:
         if transfer_client is None:
@@ -2741,6 +3367,10 @@ def build_app(
             umbral_plegado=UMBRAL_PLEGADO)
         if bloque:
             respuesta["repartos"] = bloque
+        # F-056 (R9-R14, R43, R44): el aviso de franquicia, consultivo.
+        franquicias = _bloque_franquicias(preparado.grupos, evaluados, actor)
+        if franquicias is not None:
+            respuesta["franquicias"] = franquicias
         return JSONResponse(respuesta)
 
     def _evaluar_grupo(grupo: GrupoObra, claves: list[str],
@@ -2748,8 +3378,8 @@ def build_app(
         """F-022 (R17, R18, R23-R25): el preflight de UNA obra.
 
         Un fallo de sv5 en esta obra no tumba las demas: el grupo sale con
-        `ok` falso y su motivo. Avisos de calendario y bloqueo de Sesame
-        son los de SUS lineas (R31).
+        `ok` falso y su motivo. Avisos de calendario y de Sesame son los de
+        SUS lineas (R31).
         """
         try:
             pf = dict(transfer_client.preflight(
@@ -2761,17 +3391,18 @@ def build_app(
         evaluado = dict(pf, clave=grupo.clave, obra=grupo.obra,
                         registro_ids=grupo.registro_ids,
                         avisos_calendario=_avisos_calendario(grupo.lineas),
-                        avisos_incidencia=grupo.avisos_incidencia)  # F-025
-        # F-003 R23: el preflight se sirve igual (el humano tiene que poder
-        # ver que se iba a registrar), pero con el motivo del bloqueo dentro.
+                        avisos_incidencia=grupo.avisos_incidencia,  # F-025
+                        avisos_racha=grupo.avisos_racha)  # F-060 (R10)
+        # F-032 (R22): sin calendario de Sesame para alguna linea, un
+        # aviso; el registro sigue (DA17 = B).
         if not _calendario_fiable(grupo.lineas):
-            evaluado["sesame_bloqueo"] = MOTIVO_BLOQUEO_SESAME
+            evaluado["aviso_sesame"] = AVISO_SESAME
         evaluado["listado"] = listado_grupo(grupo, pf)
         evaluado["totales"] = totales(evaluado["listado"])
         return evaluado
 
-    def _trazar(resultado: dict, ids: list[int], *, actor: str | None,
-                sin_sesame: bool = False) -> None:
+    def _trazar(resultado: dict, ids: list[int], *,
+                actor: str | None) -> None:
         """Traza el veredicto en `parte_registros`, sin tumbar la respuesta.
 
         Que falle la traza no invalida lo que sv5 ya escribio en Sigrid;
@@ -2781,7 +3412,6 @@ def build_app(
         try:
             aplicar_resultado(repository, resultado, registro_ids=ids,
                               usuario=actor,
-                              sin_sesame=sin_sesame,
                               incidencias=tabla_incidencias)  # F-019
         except Exception:
             logger.warning("[transfer] no se pudo guardar la traza del "
@@ -2796,58 +3426,37 @@ def build_app(
                 status_code=503)
         body = await request.json()
         actor = _actor(request)
+        # F-056 (R15): las decisiones de franquicia se validan ANTES de
+        # nada (422/409 sin tocar Sigrid ni `partes`).
+        planes = _planes_franquicia(body)
+        if isinstance(planes, JSONResponse):
+            return planes
         # F-046 (R32, R33, R35): las decisiones de reparto ANTES de las
         # lineas: «Aplicar» edita Sigrid y deja viajar las del dia.
         repartos = _procesar_repartos(body, actor)
         if isinstance(repartos, JSONResponse):
             return repartos
+        # F-056 (R15, R16): la decision de franquicia, antes de las lineas.
+        franquicias = _guardar_franquicias(planes, actor)
         preparado = _preparar_registro(body, _aplicados(repartos))
         if isinstance(preparado, JSONResponse):
-            return _sin_lineas_tras_repartos(preparado, repartos)
-        # F-003 R24: la guarda la impone el SERVIDOR, no el modal. Una
-        # peticion a pelo, sin pasar por el preflight, se para igual.
-        # F-022 (R18, R22): por obra y una tras otra; una obra bloqueada o
-        # que falla no para a las demas (DA16).
-        forzar = bool(body.get("forzar_sin_sesame"))
+            return _sin_lineas_tras_decisiones(preparado, repartos,
+                                               franquicias)
+        # F-022 (R18, R22): por obra y una tras otra; una obra que falla no
+        # para a las demas (DA16). F-032 (R21): ningun calendario bloquea
+        # el registro; el override de F-003 se retiro y se ignora.
         ejecutados = []
         for grupo in preparado.grupos:
-            degradado = not _calendario_fiable(grupo.lineas)
-            if degradado and not forzar:
-                ejecutados.append(_bloqueado_sesame(grupo))
-                continue
             resultado = _ejecutar_grupo(grupo, preparado.claves[grupo.clave],
                                         actor)
-            if degradado:
-                # F-003 R17: saltarse la guarda de Sesame es una decision
-                # humana consciente, y queda con NOMBRE en el log. El actor
-                # nunca es vacio (F-017 R7).
-                logger.warning(
-                    "[sesame] registro FORZADO por %s con el calendario de "
-                    "Sesame no disponible (obra %s); las lineas quedan "
-                    "marcadas.", actor, grupo.clave)
-            _trazar(resultado, grupo.registro_ids, actor=actor,
-                    sin_sesame=degradado)
+            _trazar(resultado, grupo.registro_ids, actor=actor)
             ejecutados.append(dict(resultado, clave=grupo.clave,
                                    obra=grupo.obra,
                                    registro_ids=grupo.registro_ids))
-        if all(e.get("bloqueado_sesame") for e in ejecutados):
-            return JSONResponse(
-                {"ok": False, "error": MOTIVO_BLOQUEO_SESAME,
-                 "sesame_bloqueo": MOTIVO_BLOQUEO_SESAME},
-                status_code=422)
-        return JSONResponse(_con_decisiones(
+        return JSONResponse(_con_franquicias(_con_decisiones(
             dict(agregar_ejecucion(ejecutados), grupos=ejecutados,
-                 excluidas=preparado.datos["excluidas"]), repartos))
-
-    def _bloqueado_sesame(grupo: GrupoObra) -> dict:
-        """F-022 (R18): una obra con el calendario no fiable y sin override
-        no se envia; sus lineas no cambian."""
-        logger.warning(
-            "[sesame] registro BLOQUEADO: obra %s, %s lineas con calendario "
-            "no fiable y sin override.", grupo.clave, len(grupo.lineas))
-        return {"clave": grupo.clave, "obra": grupo.obra,
-                "registro_ids": grupo.registro_ids, "ok": False,
-                "bloqueado_sesame": True, "error": MOTIVO_BLOQUEO_SESAME}
+                 excluidas=preparado.datos["excluidas"]), repartos),
+            franquicias))
 
     def _ejecutar_grupo(grupo: GrupoObra, claves: list[str],
                         actor: str | None) -> dict:
@@ -2889,27 +3498,27 @@ def build_app(
                                        "(TRANSFER_BASE_URL)"},
                 status_code=503)
         actor = _actor(request)
+        # F-056 (R15): las decisiones de franquicia se validan primero.
+        planes = _planes_franquicia(body)
+        if isinstance(planes, JSONResponse):
+            return planes
         # F-046: decisiones de reparto ANTES de publicar (HTTP sincrono a
         # sv5: destructivo, nunca por cola).
         repartos = _procesar_repartos(body, actor)
         if isinstance(repartos, JSONResponse):
             return repartos
+        # F-056 (R15, R16): la decision de franquicia, antes de las lineas.
+        franquicias = _guardar_franquicias(planes, actor)
         preparado = _preparar_registro(body, _aplicados(repartos))
         if isinstance(preparado, JSONResponse):
-            return _sin_lineas_tras_repartos(preparado, repartos)
+            return _sin_lineas_tras_decisiones(preparado, repartos,
+                                               franquicias)
         excluidas = preparado.datos["excluidas"]
-        # F-022 (R20, R21): una peticion por obra. Una obra bloqueada o que
-        # no se pudo publicar no para a las demas.
+        # F-022 (R20, R21): una peticion por obra. Una obra que no se pudo
+        # publicar no para a las demas. F-032 (R21): sin bloqueo de Sesame.
         grupos = []
         for grupo in preparado.grupos:
-            # F-003 R24/R25: igual que `pisar_claves`, el override de
-            # Sesame es una decision humana consciente y NO viaja por una
-            # cola con reentregas; sin override, la obra degradada se para.
-            if not _calendario_fiable(grupo.lineas):
-                grupos.append(dict(_bloqueado_sesame(grupo),
-                                   estado="bloqueado_sesame",
-                                   peticion_id=None))
-            elif publisher is None:
+            if publisher is None:
                 resultado = _ejecutar_grupo(grupo, [], actor)     # F-002 R3
                 _trazar(resultado, grupo.registro_ids, actor=actor)
                 grupos.append(dict(resultado, clave=grupo.clave,
@@ -2917,18 +3526,11 @@ def build_app(
                                    registro_ids=grupo.registro_ids))
             else:
                 grupos.append(_publicar_grupo(grupo, actor))
-        if all(g.get("bloqueado_sesame") for g in grupos):
-            return JSONResponse(
-                {"ok": False,
-                 "error": MOTIVO_BLOQUEO_SESAME + " Para registrarlo de "
-                          "todas formas hay que confirmarlo a mano: usa "
-                          "/api/aprobar/ejecutar.",
-                 "sesame_bloqueo": MOTIVO_BLOQUEO_SESAME},
-                status_code=422)
         if publisher is None:
-            return JSONResponse(_con_decisiones(
+            return JSONResponse(_con_franquicias(_con_decisiones(
                 dict(agregar_ejecucion(grupos), modo="sincrono",
-                     excluidas=excluidas, grupos=grupos), repartos))
+                     excluidas=excluidas, grupos=grupos), repartos),
+                franquicias))
         encolados = [g for g in grupos if g["estado"] == "encolado"]
         if not encolados:
             return JSONResponse(
@@ -2936,17 +3538,19 @@ def build_app(
                  "error": "no se pudo encolar ninguna obra: "
                           + "; ".join(f"{g['obra'].get('codigo') or g['clave']}"
                                       f": {g['error']}" for g in grupos),
-                 "excluidas": excluidas, "grupos": grupos},
+                 "excluidas": excluidas, "grupos": grupos,
+                 **({"franquicias": franquicias} if franquicias else {})},
                 status_code=502)
         ids = [i for g in encolados for i in g["registro_ids"]]
         # F-024 (R27): los ids encolados, para que el modal sondee su
         # estado (R29) en vez de recargar antes de que llegue el resultado.
-        return JSONResponse(_con_decisiones({
+        return JSONResponse(_con_franquicias(_con_decisiones({
             "ok": True, "modo": "asincrono",
             "peticion_id": encolados[0]["peticion_id"],
             "peticiones": [g["peticion_id"] for g in encolados],
             "encoladas": len(ids), "registro_ids": ids,
-            "excluidas": excluidas, "grupos": grupos}, repartos))
+            "excluidas": excluidas, "grupos": grupos}, repartos),
+            franquicias))
 
     def _publicar_grupo(grupo: GrupoObra, actor: str | None) -> dict:
         """F-022 (R20, R21): encola UNA obra y marca sus lineas.
@@ -3012,6 +3616,54 @@ def build_app(
         res = comprobacion_sigrid.comprobar_ids(
             p.registro_ids, origen=origen, forzar=p.forzar)
         return JSONResponse(res, status_code=200 if res["ok"] else 502)
+
+    @app.post("/api/sincronizar", include_in_schema=False)
+    def sincronizar(p: SincronizarPayload) -> JSONResponse:
+        """F-052 (R7, R13, R15, R29, R30): compara las lineas del ambito con
+        Sigrid. Lo llama SOLO el boton «Sincronizar con Sigrid» (R27).
+        `def`: corre en un hilo del pool mientras sv5 lee Sigrid. 422 si el
+        ambito no lee Sigrid, 409 si ya se sincroniza o no cuadra, 502 si
+        sv5 falla (sin items), 503 sin sv5."""
+        if sincronizador is None:
+            return JSONResponse(
+                {"ok": False, "error": "registro en Sigrid no configurado "
+                                       "(TRANSFER_BASE_URL)"},
+                status_code=503)
+        res = sincronizador.sincronizar(p.ambito)
+        return JSONResponse(res.cuerpo, status_code=res.status)
+
+    @app.post("/api/sincronizar/aplicar", include_in_schema=False)
+    def sincronizar_aplicar(request: Request,
+                            p: AplicarSincronizarPayload) -> JSONResponse:
+        """F-052 (R16-R25): aplica una accion a items de una sincronizacion.
+
+        Antes de releer nada: la peticion (accion, tope) y, salvo
+        `restaurar`, el ambito como F-022 (`_validar_ambito`: un id ajeno
+        rechaza todo, 422). `restaurar` va sobre lineas de la papelera, que
+        la vista no tiene: su ambito lo prueba la relectura, donde el id
+        tiene que salir como item. Luego `SincronizadorAmbito.aplicar`
+        relee y aplica solo lo que no cambio. El actor es `_actor` (F-017)
+        y el recalculo, el compartido de F-049 con motivo `sincronizar`.
+        No escribe en Sigrid (R26)."""
+        if sincronizador is None:
+            return JSONResponse(
+                {"ok": False, "error": "registro en Sigrid no configurado "
+                                       "(TRANSFER_BASE_URL)"},
+                status_code=503)
+        items = [i.model_dump() for i in p.items]
+        motivo = sincronizador.validar_peticion(p.accion, items)
+        if motivo is not None:
+            return _rechazo_ambito(motivo)
+        if p.accion != "restaurar":
+            rechazo = _validar_ambito(p.ambito,
+                                      [i["registro_id"] for i in items])
+            if rechazo is not None:
+                return rechazo
+        res = sincronizador.aplicar(
+            p.accion, p.ambito, items, actor=_actor(request),
+            recalcular=lambda ids, actor: _pedir_recalculo_compartido(
+                ids, MOTIVO_SINCRONIZAR, actor))
+        return JSONResponse(res.cuerpo, status_code=res.status)
 
     @app.post("/api/aprobar/estado", include_in_schema=False)
     def aprobar_estado(p: EstadoAprobacionPayload) -> JSONResponse:
@@ -3345,8 +3997,14 @@ def build_app(
     @app.patch("/api/registros/{registro_id}/hora")
     def set_registro_hora(
         registro_id: int,
+        request: Request,
         payload: HoraPayload = Body(...),
     ) -> dict[str, Any]:
+        """F-066 y F-085: guarda el codigo de hora y la clase que le da a
+        la linea. Un CI* con letra la convierte en incidencia y un codigo
+        de horas devuelve una incidencia a horas; `CIZ` y un CI* sin letra,
+        400 sin tocar nada (R5, R6). Con cambio de clase, UN recalculo
+        compartido de los partes de ese (recurso, dia) (R11)."""
         if not catalog.enabled:
             raise HTTPException(
                 status_code=503,
@@ -3359,7 +4017,10 @@ def build_app(
                 status_code=400,
                 detail="El tipo de hora seleccionado no existe en Sigrid.",
             )
-        ok = repository.set_registro_hora(
+        error = error_de_codigo(option.codigo, tabla_incidencias)
+        if error is not None:
+            raise HTTPException(status_code=400, detail=error)   # R5, R6
+        res = repository.set_registro_hora(
             registro_id=registro_id,
             hora_ide=option.ide,
             hora_codigo=option.codigo,
@@ -3367,9 +4028,21 @@ def build_app(
             hora_ext=option.ext,
             hora_precio_coste=option.pre,
             hora_precio_nomina=option.prenom,
+            incidencias=tabla_incidencias,
         )
-        if not ok:
+        if not res:
             raise HTTPException(status_code=404, detail="Registro no encontrado")
+        recalculo = None
+        if res.clase_cambiada:
+            pares = ([(res.recurso_ide, res.fecha_int)]
+                     if res.recurso_ide and res.fecha_int else [])
+            docs = repository.documentos_de_los_dias(pares) or [
+                res.document_id]
+            recalculo, _pedido = _pedir_recalculo_compartido(
+                docs, MOTIVO_CODIGO_INCIDENCIA, _actor(request))
+            logger.info("[hora] cambio de clase registro_id=%s tipo=%s "
+                        "documentos=%s recalculo=%s", registro_id,
+                        res.tipo_hora, docs, recalculo)
         return {
             "ok": True,
             "registro_id": registro_id,
@@ -3377,7 +4050,15 @@ def build_app(
             "hora_codigo": option.codigo,
             "hora_descripcion": option.descripcion,
             "hora_ext": option.ext,
-            "tipo_hora": "extra" if option.ext == 1 else "normal",
+            # F-066 (R17): por la regla del codigo, no por `auxhor.ext`.
+            # F-085 (R9): una incidencia da su letra.
+            "tipo_hora": (res.tipo_hora if res.es_incidencia
+                          else tipo_hora_de_codigo(option.codigo)
+                          or "normal"),
+            "es_incidencia": res.es_incidencia,
+            "incidencia_codigo": res.incidencia_codigo,
+            "clase_cambiada": res.clase_cambiada,
+            "recalculo": recalculo,
         }
 
     @app.patch("/api/registros/{registro_id}/partida")
@@ -3437,7 +4118,7 @@ def build_app(
                 document_id=document_id,
                 approved_by=_actor(request),
             )
-        except RepartoPendienteError as exc:   # F-046 (R36, DA13)
+        except CongeladoError as exc:   # F-046 (R36) y F-047 (R16)
             return _redirect(back, exc.motivo)
         return _redirect(back, "Parte aprobado")
 
@@ -3475,19 +4156,27 @@ def build_app(
     # ----------------------------------------------------------- #
     # BORRADO: linea / obra / persona  (soft -> papelera -> hard).
     # ----------------------------------------------------------- #
+    def _duplicado_activo(exc: DuplicadoActivoError) -> JSONResponse:
+        """F-061 (R7): 409 legible en vez del 500 del indice unico."""
+        return JSONResponse(status_code=409,
+                            content={"ok": False, "error": exc.motivo})
+
     @app.post("/api/registro/{registro_id}/delete", include_in_schema=False)
     def api_registro_delete(request: Request,
                             registro_id: int) -> JSONResponse:
-        ok = repository.soft_delete_registro(
+        # F-061 (R1): `parte_retirado` y `document_id` le dicen al portal
+        # que el parte se quedo sin lineas (el detalle daria 404).
+        return JSONResponse(repository.borrar_linea(
             registro_id=registro_id, by=_actor(request)
-        )
-        return JSONResponse({"ok": ok})
+        ))
 
     @app.post("/api/registro/{registro_id}/restore", include_in_schema=False)
     def api_registro_restore(registro_id: int) -> JSONResponse:
-        return JSONResponse(
-            {"ok": repository.restore_registro(registro_id=registro_id)}
-        )
+        try:
+            ok = repository.restore_registro(registro_id=registro_id)
+        except DuplicadoActivoError as exc:   # F-061 R7
+            return _duplicado_activo(exc)
+        return JSONResponse({"ok": ok})
 
     @app.post("/api/registro/{registro_id}/hard-delete", include_in_schema=False)
     def api_registro_hard(registro_id: int) -> JSONResponse:
@@ -3516,9 +4205,11 @@ def build_app(
 
     @app.post("/api/documento/{document_id}/restore", include_in_schema=False)
     def api_documento_restore(document_id: str) -> JSONResponse:
-        return JSONResponse(
-            {"ok": repository.restore_document(document_id=document_id)}
-        )
+        try:
+            ok = repository.restore_document(document_id=document_id)
+        except DuplicadoActivoError as exc:   # F-061 R7
+            return _duplicado_activo(exc)
+        return JSONResponse({"ok": ok})
 
     @app.post("/api/documento/{document_id}/hard-delete", include_in_schema=False)
     def api_documento_hard(document_id: str) -> JSONResponse:
@@ -3674,6 +4365,18 @@ def build_app(
         partida_metodo = "manual" if partida_ide else None
         partida_score = 1.0 if partida_ide else None
         obra_ide_int = _as_int(data.get("obra_ide"))
+        # F-072 (R28, R30): en una obra agrupada, solo con una entrada.
+        entrada = None
+        obra_sel = obra_catalog.get_by_ide(obra_ide_int) if (
+            obra_ide_int and obra_catalog.enabled) else None
+        if settings.obras_agrupadas.tipo_de(
+                obra_sel.codigo if obra_sel else data.get("obra_codigo")):
+            entrada = catalogo_entradas.entrada(obra_ide_int, partida_ide)
+            if entrada is None:
+                return JSONResponse(
+                    {"ok": False,
+                     "error": "Es una obra agrupada (postventa o VAR): elige "
+                              "una de sus entradas."}, status_code=422)
         if partida_ide is None and sigrid_client is not None and obra_ide_int:
             try:
                 from application.services.partida_catalog import (
@@ -3697,10 +4400,13 @@ def build_app(
                     "[partes-nuevo] casado de partida fallo: %r", exc
                 )
 
+        obra_txt = ((entrada.obra_codigo, entrada.obra_nombre) if entrada
+                    else (data.get("obra_codigo") or None,
+                          data.get("obra_nombre") or None))
         res = repository.crear_parte_manual(
             obra_ide=_as_int(data.get("obra_ide")),
-            obra_codigo=(data.get("obra_codigo") or None),
-            obra_nombre=(data.get("obra_nombre") or None),
+            obra_codigo=obra_txt[0],
+            obra_nombre=obra_txt[1],
             empleado_ide=_as_int(data.get("empleado_ide")),
             empleado_codigo=(data.get("empleado_codigo") or None),
             empleado_nombre=nombre,
@@ -3721,6 +4427,7 @@ def build_app(
             hora_normal=hora_normal,
             hora_extra=hora_extra,
             by=_actor(request),
+            **({"entrada": entrada} if entrada is not None else {}),
         )
         ok = not res.get("error") and (res.get("lineas") or 0) > 0
         return JSONResponse(

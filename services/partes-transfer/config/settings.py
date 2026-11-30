@@ -2,8 +2,10 @@
 """Configuracion de partes-transfer (sv5): registro de partes en Sigrid."""
 from __future__ import annotations
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from application.services.obras_agrupadas import Ajustes, ajustes_de
 
 
 class Settings(BaseSettings):
@@ -19,9 +21,22 @@ class Settings(BaseSettings):
     sigrid_api_database: str = Field("ruesma", alias="SIGRID_API_DATABASE")
     # F-023 (DA5): SIGRID_EMPRESA ya no existe. La empresa de la cabecera
     # es la de la obra destino; si la variable sigue en Azure, se ignora.
-    sigrid_api_timeout_s: float = Field(60.0, alias="SIGRID_API_TIMEOUT_S")
+    # F-038 (R14, DA4): (0, 200]; el plazo HTTP suma 30 s y el balanceador
+    # de sigrid-api corta a los 230 s.
+    sigrid_api_timeout_s: float = Field(60.0, alias="SIGRID_API_TIMEOUT_S",
+                                        gt=0, le=200)
+    # F-038 (R2, R3; DA1 = B, DA2 = A): opcional, 1..500.000 (tope de la
+    # instancia); el defecto es el MAX_ROWS_DEFECTO del cliente.
+    sigrid_api_max_rows: int = Field(500_000, alias="SIGRID_API_MAX_ROWS",
+                                     ge=1, le=500_000)
     # Tope de sentencias por batch de sigrid-api (MAX_STATEMENTS_PER_BATCH=20).
     sigrid_max_statements: int = Field(15, alias="SIGRID_MAX_STATEMENTS")
+    # F-052 (R6, DA11): `registro_ids` por peticion de sincronizar. 3000 son
+    # 15 lotes de 200 synckeys (unos 2 min con los 7,9 s de M1), dentro de
+    # los 150 s de sv4; mas es 422. No hay tope de lineas: el limite es el
+    # corte por tiempo (R4).
+    sincronizar_max_registro_ids: int = Field(
+        3000, alias="SINCRONIZAR_MAX_REGISTRO_IDS", ge=1)
 
     # --- Modo PRUEBAS (OPCIONAL, por defecto DESACTIVADO) --- #
     # true  -> TODAS las escrituras se desvian a `obra_pruebas_cod`,
@@ -39,6 +54,41 @@ class Settings(BaseSettings):
     #         (salvo las extras de un mensual con HE*, que siguen igual).
     mensuales_a_dedicacion: bool = Field(False,
                                          alias="MENSUALES_A_DEDICACION")
+
+    # --- F-060 (DA11, DA12): el CIZ de una racha se mueve, no se duplica --- #
+    # false (por defecto) -> cada `fin` escribe un CIZ nuevo, como siempre.
+    # true -> si la racha ya tiene su CIZ en Sigrid (synckey de una de sus
+    #         lineas), se mueve al dia nuevo con un UPDATE. Se enciende
+    #         tras las verificaciones M1-M3.
+    # La MISMA variable gobierna sv4 (rol de la racha y `racha_registro_ids`):
+    # se enciende aqui y LUEGO en sv4; se apaga en sv4 y LUEGO aqui. La
+    # vuelta atras completa es apagarla en los DOS (lo ya movido en Sigrid
+    # no se deshace): apagada solo aqui, sv4 sigue con la regla nueva y la
+    # aprobacion dia a dia escribe un CIZ por dia de la racha.
+    # F-062 (DA1): con el mismo interruptor, el `inicio` que sv4 marca con
+    # `ciz_mismo_dia` escribe su CI* y un CIZ el mismo dia (synckey
+    # `partes:<id>:ciz`, una sola sentencia de dos filas) y el siguiente
+    # `fin` lo encuentra por esa synckey y lo mueve. NO volver sv5 a una
+    # imagen anterior a F-062 con hermanos escritos: no leeria `:ciz` y el
+    # siguiente `fin` escribiria otro CIZ.
+    mover_ciz: bool = Field(False, alias="MOVER_CIZ")
+    # F-085 (parte B, R21-R27): con `MOVER_INICIO` (y `MOVER_CIZ`, porque
+    # usa su paso 6 bis), el `inicio` aprobado ANTES del inicio ya escrito
+    # de su racha lo mueve a su dia con el `UPDATE` de F-060 en vez de
+    # escribir otro CI*. Apagada por defecto. Se enciende aqui y LUEGO en
+    # sv4; se apaga en sv4 y LUEGO aqui. Lo ya movido no se deshace.
+    mover_inicio: bool = Field(False, alias="MOVER_INICIO")
+
+    # --- F-056 (DA1 = C, DA29-DA31, R3, R38): franquicia de extras --- #
+    # `cod` del campo EXTENDIDO de recurso (`defext` tip 33; hoy `10`,
+    # «Franquicia Horas») donde Administracion pone la franquicia mensual
+    # de extras de cada recurso (X, horas enteras, en `conext.valn`). Vacio
+    # (por defecto) -> franquicia `apagada`: sv5 no lee el campo y no hay
+    # ajustes. SIN validador a proposito: un codigo que no case, una
+    # definicion que falte, sobre o no sea numero entero dejan la
+    # franquicia `no_disponible` con un WARNING, nunca impiden arrancar
+    # (DA23).
+    franquicia_campo_ext: str = Field("", alias="FRANQUICIA_CAMPO_EXT")
 
     # --- Constantes del modelo Sigrid (confirmadas con datos reales) --- #
     tip_parte_trabajo: int = Field(35, alias="TIP_PARTE_TRABAJO")
@@ -95,3 +145,27 @@ class Settings(BaseSettings):
         """Hay cola configurada (nube o Azurite)."""
         return bool((self.colas_connection_string or "").strip()
                     or (self.colas_account_url or "").strip())
+
+    # ------------------------------------------------------------ #
+    # F-072 · obras agrupadas (postventa y VAR como entradas). SIN
+    # valores en el codigo (DA11): vacio = apagado. Con VAR_OBRA_COD,
+    # VAR_PARTIDA_DESDE es un entero >= 0 o no arranca (R2). sv5 no usa los alias.
+    # ------------------------------------------------------------ #
+    postventa_obra_cod: str | None = Field(None, alias="POSTVENTA_OBRA_COD")
+    var_obra_cod: str | None = Field(None, alias="VAR_OBRA_COD")
+    var_partida_desde: str | None = Field(None, alias="VAR_PARTIDA_DESDE")
+
+    @property
+    def obras_agrupadas(self) -> Ajustes:
+        """Ajustes validados de las obras agrupadas (gemelo F-072)."""
+        return ajustes_de(
+            postventa_cod=self.postventa_obra_cod,
+            var_cod=self.var_obra_cod,
+            var_desde=self.var_partida_desde,
+        )
+
+    @model_validator(mode="after")
+    def _validar_obras_agrupadas(self) -> Settings:
+        """R2: el error nombra VAR_PARTIDA_DESDE y el servicio no arranca."""
+        self.obras_agrupadas
+        return self

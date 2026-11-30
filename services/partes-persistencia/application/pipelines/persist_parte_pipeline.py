@@ -18,9 +18,21 @@ Pasos:
          ficha enlazada o, sin ella, los del recurso (`recurso_dni` /
          `recurso_nombre`, sin `empleado_ide`), y siempre `reside` =
          el recurso elegido, que el conciliador confirma despues.
+     F-072: con las obras agrupadas encendidas, la forma del «Nº OBRA»
+     (marca de postventa o VAR) decide la ENTRADA en vez del casado
+     normal (`ResolutorEntradas`); sin entrada, el parte va sin obra.
   5. Calcula ``review_required`` (un casado por recurso no lo sube; sin
      obra casada o sin fecha => revision, F-054, con un WARNING).
-  6. Persiste documento + registros.
+  5 bis. F-032: con el refresco de festivos cableado, pide a Sesame HR los
+     festivos de cada DNI del parte (anos de su semana ISO) y los guarda
+     en `festivos_trabajador`; un (DNI, ano) sin festivos ni fila sube el
+     parte a revision (R8). El duplicado no llega aqui (R10).
+  6. Persiste documento + registros y concilia (partidas y recurso).
+  7. F-047: marca el parte nuevo como repartido. Con el conciliador de
+     recurso y el seguimiento cableados, el documento nace «en espera»
+     (pedido = su id, mismo commit) y, si la conciliacion de recurso no
+     lanzo, se marca terminado; si lanzo, no se marca y sv4 lo da por
+     vencido a los 10 min.
 """
 from __future__ import annotations
 
@@ -34,13 +46,16 @@ from typing import Any, Optional
 
 from application.services import text_match as tm
 from application.services.casado_recurso import casar_trabajador
+from application.services.obras_agrupadas import Forma, clave, leer_forma
 from application.services.parte_normalizer import ParteNormalizer
+from application.services.refresco_festivos import anos_de_semana
 from application.services.sigrid_matcher_provider import (
     Matchers,
     SigridMatcherProvider,
 )
 from domain.models.parte_records import (
     EmpleadoMatch,
+    EntradaPartida,
     ObraMatch,
     ParteDocumento,
     PersistParteResult,
@@ -118,7 +133,10 @@ class PersistPartePipeline:
         sharepoint_uploader: Any = None,
         partida_conciliador: Any = None,
         recurso_conciliador: Any = None,
+        recalculo_seguimiento: Any = None,
         hoy: Callable[[], date] = date.today,
+        refresco_festivos: Any = None,
+        entradas: Any = None,
     ) -> None:
         # F-023 (R16): de donde sale «hoy» cuando el parte no trae fecha.
         self._hoy = hoy
@@ -132,6 +150,15 @@ class PersistPartePipeline:
         # partidas (presupuesto) y recurso/parte de trabajo. Si None, se omiten.
         self._partida_conciliador = partida_conciliador
         self._recurso_conciliador = recurso_conciliador
+        # F-047: adaptador de F-043 (duck-typing: `.marcar_terminado(
+        # document_id, peticion_id) -> bool`). Si None, sin pedido ni marca.
+        self._recalculo_seguimiento = recalculo_seguimiento
+        # F-032 (R4): `RefrescoFestivos` (duck-typing: `.refrescar(dnis,
+        # anos)`). None mientras Sesame no este cableado (R12).
+        self._refresco_festivos = refresco_festivos
+        # F-072: `ResolutorEntradas` (con sus `ajustes`). None, o con las
+        # obras agrupadas apagadas, el casado de obra es el de siempre (R3).
+        self._entradas = entradas
 
     def run(self, request: PersistParteRequest) -> PersistParteResult:
         envelope = request.extraction_envelope or {}
@@ -187,11 +214,19 @@ class PersistPartePipeline:
 
         review_required = self._compute_review_required(parte)
 
+        # ---- F-032: festivos de Sesame de los trabajadores del parte ---- #
+        document_id = str(uuid.uuid4())
+        if self._refrescar_festivos_safely(parte, document_id):
+            review_required = True
+
         # ---- Archivado en SharePoint (best-effort) ---- #
         self._archive_to_sharepoint(parte, request, sha256)
 
         # ---- Persistencia ---- #
-        document_id = str(uuid.uuid4())
+        # F-047 (R1, R2): el parte nuevo espera su reparto solo si alguien
+        # lo va a marcar terminado (conciliador de recurso + seguimiento).
+        seguido = (self._recurso_conciliador is not None
+                   and self._recalculo_seguimiento is not None)
         self._repository.save_parte(
             document_id=document_id,
             parte=parte,
@@ -200,6 +235,7 @@ class PersistPartePipeline:
             raw_extraction_json=json.dumps(envelope, ensure_ascii=False),
             raw_context_json=json.dumps(context, ensure_ascii=False),
             review_required=review_required,
+            recalculo_pedido_id=document_id if seguido else None,
         )
         motivos = motivos_cabecera(parte)
         if motivos:
@@ -213,7 +249,11 @@ class PersistPartePipeline:
 
         # ---- Conciliacion automatica (todos los partes): partida + recurso ----
         self._conciliar_partidas_safely()
-        self._conciliar_recursos_safely()
+        repartido = self._conciliar_recursos_safely()
+        # F-047 (R4, R5): solo si la de recurso acabo bien; la de partidas
+        # no cuenta (lo que se espera es el reparto de horas, DA2).
+        if seguido and repartido:
+            self._marcar_parte_nuevo(document_id)
 
         empleados = {
             r.empleado.ide or r.trabajador_nombre_leido
@@ -235,11 +275,49 @@ class PersistPartePipeline:
         )
 
     # ----------------------------------------------------------------- #
-    def _conciliar_partidas_safely(self) -> None:
+    def _refrescar_festivos_safely(self, parte: ParteDocumento,
+                                   document_id: str) -> bool:
+        """F-032 (R4, R8, R9): refresca los festivos de los DNIs del parte.
+
+        True si el parte debe ir a revision: algun (DNI, ano) se quedo sin
+        festivos de Sesame y sin fila (`sin_dato`), o el refresco lanzo. Un
+        404 (`sin_calendario`) no marca nada (R5). Nunca lanza: el parte se
+        guarda siempre. El WARNING da el recuento, nunca DNIs (R3).
+        """
+        if self._refresco_festivos is None:
+            return False
+        dnis = {tm.normalize_dni(r.empleado.dni) for r in parte.registros}
+        dnis.discard("")
+        if not dnis:
+            return False
+        try:
+            try:
+                anos = anos_de_semana(parte.fecha_iso or self._hoy())
+            except (TypeError, ValueError):
+                anos = anos_de_semana(self._hoy())
+            sin_dato = self._refresco_festivos.refrescar(
+                sorted(dnis), anos).sin_dato
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "[festivos] parte %s a revision: el refresco de festivos "
+                "fallo (%s)", document_id, type(exc).__name__,
+            )
+            return True
+        if sin_dato > 0:
+            logger.warning(
+                "[festivos] parte %s a revision: %s clave(s) sin festivos de "
+                "Sesame", document_id, sin_dato,
+            )
+            return True
+        return False
+
+    # ----------------------------------------------------------------- #
+    def _conciliar_partidas_safely(self) -> bool:
         """Lanza la conciliacion de partidas sobre TODOS los partes activos.
-        Best-effort: nunca rompe la persistencia del parte."""
+        Best-effort: nunca rompe la persistencia del parte. True si se lanzo
+        y no fallo."""
         if self._partida_conciliador is None:
-            return
+            return False
         try:
             res = self._partida_conciliador.conciliar_todos()
             logger.info("[persist-parte] conciliacion de partidas: %s", res)
@@ -248,13 +326,18 @@ class PersistPartePipeline:
                 "[persist-parte] conciliacion de partidas fallo "
                 "(no bloquea el guardado): %r", exc
             )
+            return False
+        return True
 
     # ----------------------------------------------------------------- #
-    def _conciliar_recursos_safely(self) -> None:
+    def _conciliar_recursos_safely(self) -> bool:
         """Lanza la conciliacion de recurso/parte sobre TODOS los partes
-        activos. Best-effort: nunca rompe la persistencia."""
+        activos. Best-effort: nunca rompe la persistencia. True si se lanzo
+        y no fallo (F-047: el reparto de horas ya esta hecho); False sin
+        conciliador o si lanzo, tambien la `TimeoutError` del candado de
+        F-046."""
         if self._recurso_conciliador is None:
-            return
+            return False
         try:
             res = self._recurso_conciliador.conciliar_todos()
             logger.info("[persist-parte] conciliacion de recurso: %s", res)
@@ -263,6 +346,29 @@ class PersistPartePipeline:
                 "[persist-parte] conciliacion de recurso fallo "
                 "(no bloquea el guardado): %r", exc
             )
+            return False
+        return True
+
+    # ----------------------------------------------------------------- #
+    def _marcar_parte_nuevo(self, document_id: str) -> None:
+        """F-047 (R4, R6): da por repartido el parte nuevo (pedido = su id)
+        con el UPDATE condicional de F-043, que no toca un pedido posterior
+        de sv4 (R7). Best-effort: un fallo deja el parte en espera hasta que
+        vence (10 min) y nunca rompe la persistencia."""
+        try:
+            marcado = self._recalculo_seguimiento.marcar_terminado(
+                document_id, document_id)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "[persist-parte] no se pudo marcar el parte nuevo "
+                "document_id=%s (%s): sv4 lo dara por vencido.",
+                document_id, type(exc).__name__,
+            )
+            return
+        logger.info(
+            "[persist-parte] parte nuevo repartido document_id=%s marcado=%s",
+            document_id, marcado,
+        )
 
     # ----------------------------------------------------------------- #
     def _archive_to_sharepoint(
@@ -304,13 +410,24 @@ class PersistPartePipeline:
         } - {""})
         discriminantes = [indice.empresas_con_recurso(d, fecha) for d in dnis]
 
-        # Obra (nivel parte) y empresa del parte.
-        parte.obra = matchers.obra.match(
-            codigo=parte.obra_numero_leido,
-            nombre=parte.obra_nombre_leido,
-            empresa_membrete=empresa_m,
-            discriminantes=discriminantes,
-        )
+        # Obra (nivel parte) y empresa del parte. F-072: con forma de obra
+        # agrupada, la entrada; si el casado normal da una obra agrupada,
+        # tambien (R18): una obra agrupada solo llega con su entrada.
+        forma = self._forma(parte.obra_numero_leido, matchers)
+        if forma is None:
+            parte.obra = matchers.obra.match(
+                codigo=parte.obra_numero_leido,
+                nombre=parte.obra_nombre_leido,
+                empresa_membrete=empresa_m,
+                discriminantes=discriminantes,
+            )
+            tipo = (self._entradas.ajustes.tipo_de(parte.obra.codigo)
+                    if self._entradas is not None and parte.obra.ide else None)
+            if tipo is not None:
+                forma = Forma(tipo=tipo, resto="")
+        if forma is not None:
+            self._casar_entrada(parte, forma, matchers, empresa_m,
+                                discriminantes)
         parte.empresa, parte.empresa_origen = empresa_del_parte(
             parte.obra, empresa_m
         )
@@ -365,6 +482,48 @@ class PersistPartePipeline:
                 )
                 if reg.hora.descripcion:
                     ord_desc_by_emp[key] = reg.hora.descripcion
+
+    # ----------------------------------------------------------------- #
+    def _forma(self, leido: str | None, matchers: Matchers) -> Forma | None:
+        """F-072 (R42, R43): la forma de obra agrupada de `obra_numero_leido`
+        (solo de ahi), o None. Lo que es exactamente una marca es forma base
+        aunque exista una obra con ese codigo (la antigua `POSTV`); si no, y
+        la clave de lo leido es el codigo de una obra real no agrupada, gana
+        esa obra por el casado normal con un WARNING `marca_colisiona`."""
+        if self._entradas is None or not self._entradas.ajustes.activo:
+            return None
+        ajustes = self._entradas.ajustes
+        forma = leer_forma(leido, ajustes.marcas)
+        if forma is None or not forma.resto:
+            return forma
+        reales = [o for o in matchers.obra.obras_de_clave(clave(leido))
+                  if ajustes.tipo_de(o.codigo) is None]
+        if reales:
+            logger.warning(
+                "[persist-parte] marca_colisiona: lo leido es el codigo de "
+                "una obra real y gana el casado normal (leido=%r tipo=%s "
+                "obras=%s)", leido, forma.tipo, sorted(o.ide for o in reales))
+            return None
+        return forma
+
+    def _casar_entrada(self, parte: ParteDocumento, forma: Forma,
+                       matchers: Matchers, empresa_m: int | None,
+                       discriminantes: list) -> None:
+        """F-072 (R14-R17): la obra del parte y su entrada. Un fallo de
+        lectura del presupuesto sube (R19): el parte no se guarda."""
+        res = self._entradas.resolver(forma, parte, matchers, empresa_m,
+                                      discriminantes)
+        parte.obra = res.obra
+        parte.entrada = None
+        if res.partida is not None:
+            parte.entrada = EntradaPartida(
+                ide=res.partida.ide, cod=res.partida.cod, res=res.partida.res,
+                capitulo=res.partida.categoria, tipo=res.tipo)
+        logger.info(
+            "[persist-parte] obra agrupada tipo=%s leido=%r obra=%s "
+            "metodo=%s partida=%s", forma.tipo, parte.obra_numero_leido,
+            parte.obra.ide, parte.obra.method,
+            None if parte.entrada is None else parte.entrada.cod)
 
     # ----------------------------------------------------------------- #
     def _casar_trabajador(

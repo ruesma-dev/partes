@@ -1,6 +1,7 @@
 # config/logging_config.py
 from __future__ import annotations
 
+import logging
 import logging.config
 from pathlib import Path
 
@@ -41,3 +42,6 @@ def configure_logging(log_dir: Path, level: str) -> None:
         },
     }
     logging.config.dictConfig(config)
+    # F-032 (R3): httpx escribe en INFO la URL completa con su query (y
+    # alguna puede llevar datos personales). Como en sv5, solo sus WARNING.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
