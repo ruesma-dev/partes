@@ -2523,7 +2523,8 @@ def build_app(
     ) -> JSONResponse:
         """F-049 (R7, R11-R24, R33-R35, R38, R39): guarda la celda entera
         en una transacción y pide UN recálculo con pedido compartido de los
-        partes tocados y de los de otras obras del mismo día."""
+        partes tocados, de los demás partes de la celda (F-057) y de los de
+        otras obras del mismo día."""
         fecha_iso = payload.fecha.isoformat()
         ctx = repository.contexto_celda(obra_key=payload.obra_key,
                                         worker_key=payload.worker_key,
@@ -2563,13 +2564,15 @@ def build_app(
         if res["editadas"] or res["creadas"]:
             afectados = [a["document_id"] for a in res["afectadas"]]
             recalculo, pedido = _pedir_recalculo_compartido(
-                res["documentos"] + afectados, MOTIVO_EDICION_CELDA, actor)
+                res["documentos"] + res["de_la_celda"] + afectados,
+                MOTIVO_EDICION_CELDA, actor)
             logger.info(
                 "[celda] guardada obra=%s fecha=%s editadas=%s "
-                "materializadas=%s creadas=%s documentos=%s afectados=%s "
-                "pedido=%s recalculo=%s", payload.obra_key, fecha_iso,
-                res["editadas"], res["materializadas"], res["creadas"],
-                res["documentos"], afectados, pedido, recalculo)
+                "materializadas=%s creadas=%s documentos=%s de_la_celda=%s "
+                "afectados=%s pedido=%s recalculo=%s", payload.obra_key,
+                fecha_iso, res["editadas"], res["materializadas"],
+                res["creadas"], res["documentos"], res["de_la_celda"],
+                afectados, pedido, recalculo)
         return JSONResponse({"ok": True, "editadas": res["editadas"],
                              "creadas": res["creadas"],
                              "recalculo": recalculo,

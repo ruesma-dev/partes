@@ -97,6 +97,7 @@ from application.services.edicion_celda import (
     Cambio,
     CeldaInvalida,
     LineaCelda,
+    partes_restantes,
     planificar_celda,
     plantilla,
 )
@@ -2223,9 +2224,13 @@ class ParteReviewRepository:
         La plantilla siempre es una de las líneas enviadas (R12 exige que
         sean exactamente las libres), así que sus guardas R14/R15 ya están
         hechas. Sin cambios ni nuevas, no escribe ni registra deshacer.
+
+        F-057 (R12): `de_la_celda` son los demás partes de la celda (los
+        que no son `documentos`, en el orden de su primera línea), que
+        reciben el mismo pedido de recálculo sin escribirse.
         """
         vacio = {"editadas": [], "materializadas": [], "creadas": [],
-                 "documentos": [], "afectadas": []}
+                 "documentos": [], "de_la_celda": [], "afectadas": []}
         with self._session_factory.create_session() as session:
             celda = self._celda(session, obra_key, worker_key,
                                 _fecha_int_iso(fecha_iso))
@@ -2245,6 +2250,8 @@ class ParteReviewRepository:
                 raise CeldaInvalida(MOTIVO_CELDA_CAMBIADA, 409)      # R12
             if not plan.hay_algo:
                 return vacio
+            de_la_celda = list(partes_restantes(
+                (r.document_id for r in celda), plan.documentos))  # F-057
             tocadas = list(dict.fromkeys(
                 [i for i, _ in plan.cambios]
                 + [i for i, _ in plan.materializar]))
@@ -2279,6 +2286,7 @@ class ParteReviewRepository:
                 "materializadas": [i for i, _ in plan.materializar],
                 "creadas": [r.id for r in creadas],
                 "documentos": list(plan.documentos),
+                "de_la_celda": de_la_celda,
                 "afectadas": afectadas,
             }
 
