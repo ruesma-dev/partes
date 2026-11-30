@@ -152,7 +152,9 @@ No aplica: la Frontera de `design.md` §8 dice «No». Comprobado que `azure-app
 |---|---|
 | Tests de F-057 | 33 (todos en verde) |
 | Suite de sv4 | 4297 passed, 1 skipped (23 min 12 s) |
-| `init.sh` | ver abajo |
-| Cobertura de líneas cambiadas | ver la línea `PUERTA COBERTURA` abajo |
+| `init.sh` (T11, 3c6cf1e) | exit 0, «ENTORNO LISTO»; suites 2553 passed/50 skipped (37 min 35 s) y sv4 4297 passed/1 skipped (32 min 53 s) |
+| Cobertura de líneas cambiadas | `PUERTA COBERTURA: 100.0% de 8 líneas cambiadas cubiertas (8/8, umbral 80%)` |
+| Otras puertas | `PUERTA TAMAÑO` en verde (requirements 114/150, design 213/250, impl 158/220); `PUERTA CARRIL` N/A (estandar) |
+| Avisos (no bloquean) | F-057 sin `spec_aprobada` en `features.json` (es del líder: aprobada el 2026-10-24); ruff con 1262 avisos de deuda previa |
 | Mutación | pendiente: pasada de campaña (T9, informativa en `estandar`) |
 | Capa e2e | N/A: ningún requisito `(capa: e2e)`, sin cambios en JS ni en plantillas |

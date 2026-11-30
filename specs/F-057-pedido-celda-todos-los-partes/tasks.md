@@ -15,4 +15,4 @@
 - [x] T8: Actualizar `docs/ARCHITECTURE.md` (semánticas 3 y 10, l. ~275 y ~482) y confirmar que `azure-apps/partes.md` no necesita cambio  |  Verificación: revisión del reviewer; `python -m harness.tamano --feature F-057` en verde
 - [ ] T9: Campaña de mutación muestreada e informativa (rigor `estandar`, sin analizar supervivientes) sobre lo cambiado en `edicion_celda.py`, `parte_repository.py` y `app.py`; resultado en `progress/impl_F-057.md`  |  Verificación: `python -m harness.mutacion` con el nivel de `harness/rigor.json`
 - [ ] T10: M2 tras desplegar sv4 (`.\redeploy_partes.ps1 -Solo sv4` desde `infra/`, lo lanza el humano; el sv3 de F-049 ya está activo)  |  Verificación: MANUAL (humano), solo lectura: `psql -X -v ON_ERROR_STOP=1 -c "SELECT id, recalculo_pedido_id, recalculo_terminado_id FROM parte_documents WHERE id IN ('<doc 1>', '<doc 2>')" "host=<servidor> dbname=partes user=<usuario> sslmode=require"` ⇒ mismo pedido y, tras la pasada, mismo terminado en los dos
-- [ ] T11: Ejecutar `bash harness/init.sh` en verde  |  Verificación: salida «ENTORNO LISTO»
+- [x] T11: Ejecutar `bash harness/init.sh` en verde  |  Verificación: salida «ENTORNO LISTO»
