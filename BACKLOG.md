@@ -3,11 +3,13 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **81 features**, 19 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 62 en Done.
+Resumen: **81 features**, 19 abiertas y 62 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 62 en Done.
 
 ## Review
 
-_Nada esperando revisión._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | reviewer | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
 
 ## Blocked
 
@@ -15,9 +17,7 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | implementer | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
+_Ninguna feature en implementación._
 
 ## Spec aprobada
 
@@ -197,7 +197,7 @@ Petición del humano del 2026-10-12: mover a UN solo trabajador de un parte a ot
 
 ### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
 
-estado **en curso** · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
+estado **en QA / revisión** · spec aprobada el 2026-10-24 · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
 
 **Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
 
