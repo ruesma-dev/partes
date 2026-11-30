@@ -1331,6 +1331,23 @@
         "«Aprobar seleccionadas» también reaprueba las líneas de la selección que ofrecen «Reaprobar»",
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ]
+    },
+    {
+      "id": "F-087",
+      "title": "«Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea",
+      "priority": 2,
+      "rigor": "express",
+      "sdd": false,
+      "status": "todo",
+      "spec": "sin spec",
+      "branch": "feature/F-087-sincronizar-nombre-del-recurso",
+      "description": "Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.",
+      "acceptance": [
+        "Cada fila de «Sincronizar con Sigrid» que tiene línea en el portal muestra el nombre del trabajador de esa línea",
+        "Una fila auxiliar que solo está en Sigrid (el CIZ hermano de una incidencia) muestra el nombre del trabajador de la línea del portal a la que pertenece",
+        "Una fila de Sigrid sin ninguna línea del portal no deja la columna vacía: muestra el nombre del recurso si el portal lo conoce o, si no, su identificador",
+        "No cambia qué se compara ni cómo se clasifica cada fila (iguales, pendientes, no viajan, solo en Sigrid)"
+      ]
     }
   ]
 }
