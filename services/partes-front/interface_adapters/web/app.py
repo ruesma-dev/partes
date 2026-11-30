@@ -1768,8 +1768,10 @@ def build_app(
                 res["recalculo"] = peor_estado(estados)
         if res.get("ok") and res.get("action") == "celda_edit":
             # F-049 (R27): UN recálculo con pedido compartido de los partes
-            # de la celda y de las otras obras de ese día.
+            # de la celda y de las otras obras de ese día. F-057 (R13):
+            # también los demás partes de la celda en este momento.
             ids = (list(res.get("document_ids") or [])
+                   + list(res.get("de_la_celda") or [])
                    + [a["document_id"] for a in res.get("afectadas") or []])
             if ids:
                 res["recalculo"], _pedido = _pedir_recalculo_compartido(

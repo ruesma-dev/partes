@@ -4035,7 +4035,10 @@ class ParteReviewRepository:
         celda ahora. Devuelve `(campos de la respuesta, omitidas)`.
 
         F-061 (R2, R3): bloquea los partes de las creadas antes de
-        tocarlas y retira el que se queda sin lineas vivas."""
+        tocarlas y retira el que se queda sin lineas vivas.
+
+        F-057 (R13, R14): `de_la_celda`, los demas partes de esa celda
+        ahora (los que no estan en `document_ids`), para el mismo pedido."""
         ahora = datetime.now(timezone.utc).isoformat()
         omitidas = 0
         creadas = [reg for rid in payload.get("creadas") or []
@@ -4064,7 +4067,10 @@ class ParteReviewRepository:
             + [r.document_id for r in regs]))
         session.flush()
         celda = self._celdas_de(session, regs)
-        return ({"document_ids": [d for d in documentos if d],
+        document_ids = [d for d in documentos if d]
+        de_la_celda = list(partes_restantes(                     # F-057
+            (r.document_id for r in celda), document_ids))
+        return ({"document_ids": document_ids, "de_la_celda": de_la_celda,
                  "afectadas": self._afectadas(session, celda)}, omitidas)
 
     @staticmethod
