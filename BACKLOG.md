@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **80 features**, 18 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 2 en Spec aprobada, 5 en To do, 11 en Backlog y 62 en Done.
+Resumen: **81 features**, 19 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 2 en Spec aprobada, 6 en To do, 11 en Backlog y 62 en Done.
 
 ## Review
 
@@ -31,6 +31,7 @@ _Ninguna feature en implementación._
 | F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | sin spec | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
 | F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
+| F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
 | F-071 | Fecha de un parte incoherente con las páginas vecinas del mismo PDF o incompleta | sin spec | 4 | estandar | `feature/F-071-fecha-coherente-paginas` |
 
@@ -144,6 +145,14 @@ estado **to do (comprometida)** · prioridad 2 · rigor `critico` · SDD sí · 
 **Pendiente**: al escribir su spec: F-085 D14 (decidido por el humano el 2026-11-27) enmienda su R3: un CI* o el CIZ no cuenta como «ordinaria» (422), con es_codigo_incidencia y es_codigo_fin de clase_hora.py
 
 Pedida por el humano el 2026-11-23: «quiero poder editar lineas de sigrid, pero no borrar. al borrar seria dejarla a cero». Hoy una línea registrada está congelada (F-004, candado: «editarla aquí no la cambiaría allí»; la corrige Administración en Sigrid). Piezas que ya existen: sv5 ya actualiza líneas registradas en el reajuste (F-046) y ya pone a 0 en vez de borrar (F-053, stmt_anular_linea con WHERE optimista y guarda de parte abierto de F-034); F-052 lee y compara Sigrid. A REVISAR EN LA SPEC: qué campos se editan (horas, código de hora, partida, fecha, recurso, obra) y cuáles no; «borrar» = UPDATE a 0 horas conservando synckey; guardas (parte mensual hmo cerrado, línea enlazada, línea cambiada en Sigrid desde que se registró: concurrencia optimista); quién puede y rastro (undo_log, usuario); qué pasa con el reparto/extras del día (F-045/F-046) y con la franquicia; congelación gemela sv3/sv4 (lista cerrada); azure-apps/partes.md. Rigor crítico: escribe en Sigrid.
+
+### F-087 · «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea
+
+estado **to do (comprometida)** · prioridad 2 · rigor `express` · SDD no · rama `feature/F-087-sincronizar-nombre-del-recurso`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.
 
 ### F-070 · sv3: un parte no sustituye a otro del mismo PDF
 
