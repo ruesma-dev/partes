@@ -117,7 +117,8 @@ Es el efecto pedido; el modal lo enseña antes (R22) y no se bloquea (D4).
 
 Quién: `sigrid_registrado_by` de la línea del portal (ya existe) y `usuario=` en el INFO de sv5.
 Sobre qué línea: `junto_a` en el INFO y en `sigrid_motivo` («anadida: convive con la linea N del
-parte P»), visible en el `title` del badge `registrado`. Sin nombres, DNIs ni `tex`.
+parte P»). Se **guarda** en `sigrid_motivo` (R19), pero el badge `registrado` de los templates no lo
+enseña: queda en la base y en el log, no en pantalla. Sin nombres, DNIs ni `tex`.
 
 ## 6. Límite de servicio, gemelos y otras features
 
@@ -149,8 +150,9 @@ clave del Key Vault, base `ruesma`).
   «Añadir». Comprobar: el resultado dice «1 linea(s) anadidas…»; L2 `registrado` con el motivo
   `anadida: convive con la linea <ide de L1>…`; Lectura S `SELECT ide, synckey, can, tot FROM hmores
   WHERE reside = <R> AND fec = <D> AND tex = 'PRUEBA-IA'` da las dos con sus horas; el log de sv5
-  tiene `[registro] anadida`; reaprobar L2 da «ya estaban registradas»; «Sincronizar con Sigrid» de
-  la 0404 da las dos `igual`.
+  tiene `[registro] anadida`; reaprobar L2 da «ya estaban registradas». No se comprueba
+  «Sincronizar con Sigrid»: con `OBRA_PRUEBAS_FORZAR` lo escrito va a la 0404 y la obra del portal
+  es otra, así que la sincronización de su ámbito no ve esas líneas (§4 explica el casado por synckey).
 - **M2 (mismo entorno)**: una L3 igual: el conflicto lista las dos; «No registrar» ⇒ L3
   `conflicto` con el texto nuevo; reaprobar L3 con «Pisar» ⇒ L1 y L2 a 0 en Sigrid (Lectura S) y
   L3 escrita: «pisar» sigue como hoy.

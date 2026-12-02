@@ -179,6 +179,20 @@ def test_f088_r4_la_ambigua_no_frena_a_las_demas() -> None:
     assert [e["registro_id"] for e in r.escritas] == [502]
 
 
+def test_f088_r4_ambigua_sin_conflicto_se_escribe_sin_warning(caplog) -> None:
+    """R4 enmendado (ciclo 1): sin conflicto no hay lineas que retener."""
+    cli = _abierto(_fila(9001, can=0.0))
+    enviadas = _espiar(cli)
+    with caplog.at_level("INFO"):
+        r = _anadir(cli, pisar=(CLAVE,))
+    assert [e["registro_id"] for e in r.escritas] == [501]
+    assert "junto_a" not in r.escritas[0]
+    assert r.pendientes_confirmacion == [] and r.anadidas == []
+    assert [s["op"] for s in enviadas] == ["insert"]
+    assert not [rec for rec in caplog.records
+                if "decision_ambigua" in rec.getMessage()]
+
+
 # ===================== R5: la clave ya no es conflicto ===================== #
 
 def test_f088_r5_clave_sin_conflicto_se_escribe_como_siempre() -> None:

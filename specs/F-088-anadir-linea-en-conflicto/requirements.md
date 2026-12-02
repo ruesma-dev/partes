@@ -38,7 +38,8 @@ ni DNIs, 255 caracteres como mucho), y la clave en `ResultadoRegistro.anadidas`.
 
 R4. SI una clave viene a la vez en `pisar_claves` y en `anadir_claves`, ENTONCES el sistema no debe
 escribir sus líneas (salen en `pendientes_confirmacion`, como «no registrar») y debe dejar un WARNING
-`[registro] decision_ambigua clave=…`. (capa: unit)
+`[registro] decision_ambigua clave=…`. Si esa clave no es conflicto al evaluar, no hay líneas que
+retener: se tratan como si la clave no viniera (R5) y no hay WARNING. (capa: unit)
 
 R5. CUANDO una clave de `anadir_claves` no es conflicto al evaluar (ya no choca o no existe), el
 sistema debe tratar sus líneas como si la clave no viniera: se escriben o se omiten por su regla,
