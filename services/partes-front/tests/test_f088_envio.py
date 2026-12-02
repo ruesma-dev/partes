@@ -142,6 +142,7 @@ def test_f088_r17_encolar_con_anadir_es_422(portal) -> None:  # noqa: F811
     antes = estados_sigrid(fabrica, _todos(ids))
     r = _encolar(cliente, ids["o10_a"], anadir_claves=["obr-10::k"])
     assert r.status_code == 422
+    assert r.json()["ok"] is False
     assert r.json()["error"] == ("añadir no viaja por la cola: usa "
                                  "/api/aprobar/ejecutar")
     assert publisher.publicadas == [] and sv5.ejecutadas == []
