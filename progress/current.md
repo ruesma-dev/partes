@@ -6,6 +6,17 @@ tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11
 
 Feature activa: ninguna. Última cerrada: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
+## F-088 · implementer (2026-12-02; copia `partes-wt-f088`)
+
+- Hechas T1–T10 y T14 (un commit por tarea). Abiertas: T11 (mutación, líder), T12–T13 (M1–M3 en
+  modo pruebas, con permiso expreso del humano). Informe: `progress/impl_F-088.md`.
+- azure-apps `partes.md`: commit aparte 608e799, **sin push** (antes del push: `pull` y después `push`).
+- Desviaciones (justificadas en el informe): radios con `value` = clave (R21) y `data-op`;
+  `anadir_claves` solo en el payload a sv5 si hay alguna (F-022 R33); texto propio del 422 de añadir.
+- Tests existentes enmendados además de los tres de la spec: `test_f002_publisher` r12 (texto de R20),
+  el plano exacto de `test_f022_r22_agregar_ejecucion_todos_bien` (`anadidas`) y el espía de
+  `test_f060_pipeline_mover` (`anadir_claves`).
+
 ## F-088 · spec escrita (spec-author, 2026-12-02; copia `partes-wt-f088`, sin aprobar)
 
 - `specs/F-088-anadir-linea-en-conflicto/` (requirements 143/150, design 226/250, tasks T0–T14).
