@@ -176,7 +176,45 @@ Antes del push del humano: `git -C <azure-apps> pull` y después `push`.
 | ruff | 1223 avisos, los mismos que en la base (los 2 I001 de los tests nuevos se arreglaron) |
 | Mutantes | **PENDIENTE del líder** (T11, pasada de campaña: `python -m harness.mutacion --feature F-088`) |
 
-`init.sh` previos: el primero, al empezar, corrió mientras yo hacía commits y salió en rojo en sv4
-por `test_f002_publisher` r12 (enmendado, a13b5b6) y en la raíz por `test_f059` r9 (inestable ajeno
-conocido). El segundo salió en rojo en sv4 por `test_f047_r23` (enmendado, bfc8288); su raíz, verde.
+`init.sh` previos en rojo: `test_f002` r12 y `test_f047_r23` (enmendados) y `test_f059` r9 (inestable).
 
+
+## Ciclo 1 (CHANGES_REQUESTED de `review_F-088.md`)
+
+Commits 6f86d47 (C1-1), 45a8479 (C1-2), bb7ba16 (C1-3), baa4463 (C1-4, `escalar_timeout`
+en el test raíz: lo exige `test_f019_r22`), C1-5 (ok=False del 422 de encolar).
+- **Cambio 1 (R22).** `conflictosHtml` suma `nuevas[].can`/`.tot` (redondeo a 2 decimales) cuando
+  no viene `nueva_can`/`nueva_tot`; si viene, manda. Arregla también el «nueva:  h ·  €» de F-053.
+  Test raíz nuevo `tests/test_f088_conflicto_real_js.py`: genera el conflicto con `asdict` del
+  `Conflicto` de sv5 (subproceso en sv5), afirma que no lleva `nueva_can` y lo pinta con `app.js`
+  bajo node. El fixture `CONFLICTO` de `test_f088_modal_js.py` pierde `nueva_can`/`nueva_tot`.
+- **Cambio 2 (R23/R25).** `test_f088_r25_resultado_anadir_va_a_confirmar_por_ejecutar`: con todo en
+  «Añadir», `confirmar` recibe `dec.anadir` con las dos claves y `plan.sincronos == ["obr-10"]`.
+  Mutación a mano `var claves = dec2.pisar;` (app.js, `mostrarResultadoGrupos`): **muere**
+  (`assert ['cerrar', 'reload'] == [['confirmar', …, ['obr-10']]]`), restaurado después.
+- **Obs. 1.** `esc` en cabecera del conflicto (`nombre`, `parte_cod`, `hora_codigo`), contexto
+  (`ide`, `hora_codigo`, `can`, `tot`) y lista de escritas de `resultadoHtml`. Dos tests `obs1`.
+- **Obs. 2 y 4.** `design.md` §5: el motivo se guarda en `sigrid_motivo`, no se ve en el badge.
+  §7 M1: se quita «Sincronizar con Sigrid de la 0404» y se dice por qué (la obra del portal no es la
+  0404 con `OBRA_PRUEBAS_FORZAR`). Templates sin tocar.
+- **Obs. 5.** R4 enmendado; test sv5 `test_f088_r4_ambigua_sin_conflicto_se_escribe_sin_warning`
+  (guarda de un comportamiento que ya existía: pasa sin cambiar código, no hay RED posible).
+- **Supervivientes `app.py:2678`/`2684`/`3529`** (`{"ok": False` → `True`): los tres 422 de
+  `test_f088_envio.py` (prefijo, ambigua, encolar) afirman ahora `ok is False` (C1-2, C1-5). Mutados
+  a mano 2678 y 3529: `assert True is False`; restaurados. 2682: falso superviviente (líder).
+- Obs. 3: no se toca (limitación conocida). Ningún otro test existente modificado.
+RED (`python -m pytest …` con el `app.js` de HEAD 67d8349, antes del arreglo):
+```
+tests/test_f088_conflicto_real_js.py::…suma_y_nueva_con_el_conflicto_real_de_sv5 FAILED
+E  assert 'Si añades: quedarán <strong>14 h</strong> de HL01 ese día en Sigrid' in "…
+   quedarán <strong>6 h</strong> de HL01 …"      (y el span: «nueva:  h ·  €»)
+services/partes-front: pytest tests/test_f088_modal_js.py -k "obs1 or r22"
+FAILED …r22_el_texto_explica_las_tres_y_la_suma   (quedarán 7,5 h, debía 15,5)
+FAILED …r22_la_suma_sin_lineas_ni_nueva           ('nueva: 0 h · 0 €' ausente)
+FAILED …r22_suma_de_varias_nuevas_redondeada      (quedarán 0 h, debía 0,3)
+FAILED …obs1_cabecera_y_contexto_del_conflicto_se_escapan  ('<i>' en el html)
+FAILED …obs1_resultado_escapa_parte_y_codigo      (<li><b>P</b> · <u>H</u> …)
+5 failed, 1 passed
+```
+Después: raíz 2, `modal_js` 20, `envio` 17, `pipeline_anadir` 29 passed. `init.sh` tras 263d1b3: **exit 0**;
+raíz 2555 passed/50 skip, sv4 4334/1 skip, sv5 sin cambios desde la anterior (2024, verde); COBERTURA 100 % (46/46).
