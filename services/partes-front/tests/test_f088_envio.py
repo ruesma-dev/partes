@@ -66,6 +66,7 @@ def test_f088_r15_sin_prefijo_con_varias_obras_es_422(portal) -> None:  # noqa: 
     r = _ejecutar(cliente, ids["o10_a"] + ids["o20_a"],
                   anadir_claves=["obr-10::k1", K])
     assert r.status_code == 422
+    assert r.json()["ok"] is False  # Ciclo 1: superviviente de la campana
     assert r.json()["error"] == ("con varias obras, cada clave que añadir "
                                  "tiene que llevar su obra (<obra>::<clave>)")
     assert sv5.ejecutadas == []
@@ -111,6 +112,7 @@ def test_f088_r16_clave_en_pisar_y_en_anadir_es_422(portal) -> None:  # noqa: F8
                   pisar_claves=[f"obr-10::{K}"],
                   anadir_claves=[f"obr-10::{K}"])
     assert r.status_code == 422
+    assert r.json()["ok"] is False
     assert r.json()["error"] == ("una clave no puede pisarse y añadirse a "
                                  "la vez")
     assert sv5.ejecutadas == []
