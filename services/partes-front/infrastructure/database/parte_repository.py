@@ -3196,7 +3196,10 @@ class ParteReviewRepository:
                 reg.sigrid_hmoide = e.get("hmoide")
                 reg.sigrid_hmores_ide = e.get("hmores_ide")
                 reg.sigrid_parte_cod = e.get("parte_cod")
-                reg.sigrid_motivo = (motivo_ok or None) and motivo_ok[:255]
+                # F-088 (R19): la escrita anadida trae su motivo de sv5
+                # («anadida: convive con...»); sin el, como siempre.
+                motivo = e.get("motivo") or motivo_ok or None
+                reg.sigrid_motivo = motivo[:255] if motivo else None
                 n += 1
                 movidas.append((reg, e))
             for reg, e in movidas:
@@ -3228,7 +3231,8 @@ class ParteReviewRepository:
                 motivo = (
                     "ya hay lineas en Sigrid para ese dia y codigo de hora"
                     + (f" (parte {parte})" if parte else "")
-                    + ": hay que confirmar si se pisan")
+                    + ": hay que decidir si se pisan, se anade la nueva o no "
+                    "se registra")                        # F-088 (R20)
                 for rid in c.get("registros") or []:
                     reg = session.get(ParteRegistroOrm, int(rid))
                     if reg is None:
