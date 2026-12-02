@@ -235,3 +235,16 @@ def test_f088_r20_listado_decide_si_se_pisa_se_anade_o_no() -> None:
     assert (fila["estado"], fila["motivo"]) == ("conflicto", (
         "ya hay una linea en Sigrid con el mismo codigo de hora (parte "
         "PT26/00003): decide si se pisa, se anade o no se registra"))
+
+# ================================ R29 ================================ #
+
+def test_f088_r29_architecture_describe_anadir() -> None:
+    from pathlib import Path
+    texto = (Path(__file__).resolve().parents[3] / "docs"
+             / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    plano = " ".join(texto.split())
+    for nombre in ("anadir_claves", "anadidas", "junto_a", "motivo",
+                   "F-088"):
+        assert nombre in texto, nombre
+    assert "solo viaja por `/api/aprobar/ejecutar`" in plano
+    assert "«Añadir» solo viaja por HTTP síncrono" in plano
