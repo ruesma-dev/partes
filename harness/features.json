@@ -841,13 +841,16 @@
         "Pendiente de spec: los criterios los fija el spec-author y los aprueba el humano",
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ],
-      "status": "human_review",
+      "status": "done",
       "sdd": true,
       "rigor": "estandar",
       "priority": 7,
       "branch": "feature/F-057-pedido-celda-todos-los-partes",
       "spec": "aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`",
-      "spec_aprobada": "2026-10-24"
+      "spec_aprobada": "2026-10-24",
+      "ok_humano": "2026-12-02",
+      "fecha_cierre": "2026-12-02",
+      "pendiente": "desplegar sv4 (humano) y después M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7"
     },
     {
       "id": "F-058",

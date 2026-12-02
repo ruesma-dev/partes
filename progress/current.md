@@ -4,9 +4,9 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: **F-057** (`human_review` desde el 2026-11-30, a la espera del OK del humano). Última cerrada: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-057** (2026-12-02, OK del humano: «ok a todo»; integrada en `dev`, **sin desplegar**: falta sv4 y después M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
-## F-057 · human_review 2026-11-30 (líder; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42)
+## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; **sin desplegar**: falta sv4 y después M2)
 
 - Revisión: `progress/review_F-057.md`, sin cambios requeridos. `ARNES_SIN_CACHE=1 bash harness/init.sh`
   del reviewer: exit 0; sv4 4297 passed, 1 skipped; cobertura 100 % de 8 líneas cambiadas.
@@ -14,6 +14,8 @@ Feature activa: **F-057** (`human_review` desde el 2026-11-30, a la espera del O
   (consulta de `design.md` §7). El arreglo vale para las que vengan; no hay caso real que repasar.
 - **Mutación (T9, informativa)**: 6 generados, 3 evaluados (uno por línea), 3 muertos, 0 supervivientes,
   0 timeouts (`progress/mutacion_F-057.md`).
+- **Cierre (líder, 2026-12-02)**: el humano contestó «ok a todo» al mensaje que enseñaba la spec de
+  F-088 y recordaba que F-057 seguía esperando su OK; el líder lo toma como el OK a F-057 y se lo dice.
 - **Pendiente del humano**: T10 = M2 tras desplegar sv4 (`.\redeploy_partes.ps1 -Solo sv4`), en la obra
   0404, con la consulta de solo lectura de `design.md` §7 («M2») y de `tasks.md` T10.
 - Observación O1 del reviewer (39 avisos de ruff en el test nuevo, mismo patrón que F-069): deuda, no puerta.
