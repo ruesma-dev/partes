@@ -1,140 +1,125 @@
 <!-- progress/review_F-088.md -->
-Revisión completa (pasada 1, principal) · rama `feature/F-088-anadir-linea-en-conflicto`, HEAD c839564, base `dev` 9467c81
+Revisión incremental desde 67d8349 (pasada 2, principal) · HEAD 0cb2bbd · commits 6f86d47..0cb2bbd
 
-# F-088 · Review (reviewer, 2026-12-02)
+# F-088 · Review (reviewer, 2026-12-03)
 
-**Veredicto: CHANGES_REQUESTED** (2 cambios: un fallo real de R22 en producción y un hueco de test en
-el modal de resultado). sv5 —lo que se escribe en Sigrid— está bien y bien probado.
+**Veredicto: APPROVED** (pasada principal; SHA aprobado **0cb2bbd**). Los dos cambios de la pasada 1
+están resueltos y probados. f6a92ca (posterior, del líder) solo añade `progress/mutacion_F-088.*`.
 
-**Nivel de rigor: `critico`** (declarado). Exige RED, cobertura ≥ 90 %, mutación sin supervivientes
-injustificados y RM1–RM7; el diff no toca `rigor.local.json`. Mutación, RM1–RM7 y capa e2e:
-**pendiente: pasada de evidencias** (T11 la lanza el líder).
+Pasada 1 (c839564, 2026-12-02): CHANGES_REQUESTED por (1) la suma de R22 sin las horas nuevas con
+el conflicto real de sv5 y (2) sin test de «Añadir» en el modal de resultado; sv5 aprobado entonces.
+Lo aprobado hasta 67d8349 queda dado por bueno: aquí solo el delta (app.js, tres ficheros de test
+de sv4/sv5, un test raíz nuevo, design §5/§7 y R4). El delta no toca firmas públicas, ficheros de
+producción de sv5 ni el alcance de la campaña fuera de `app.js`.
+
+**Nivel de rigor: `critico`** (declarado). Mutación, RM1–RM7 y capa e2e: **pendiente: pasada de
+evidencias** (campaña incremental del líder sobre 0cb2bbd en marcha).
 
 ## Lo que ejecuté yo (resultado real)
 
 | Qué | Resultado |
 |---|---|
-| `ARNES_SIN_CACHE=1 bash harness/init.sh` en `partes-wt-f088` | Suites en verde: raíz 2553 passed/50 skip (1840 s), sv1 74, sv2 579, sv3 2989, sv4 4329/1 skip (2347 s), sv5 2023/1 skip; COBERTURA 100 % (46/46). Único KO: PUERTA TAMAÑO de **este** informe en borrador (146 > 140); recortado y comprobado con `python -m harness.tamano --feature F-088` |
-| RED de T1: sv5 de db794f4 en copia (`git archive`), `pytest test_f088_*` | `ERROR` de colección (`MOTIVO_ANADIDA` no existe): coincide con el informe |
-| 12 mutaciones a mano en sv5 (copia en scratchpad, `sys.executable -m pytest -x`, base 34 passed) | 11 MATAN; la 12.ª es un control equivalente (variable muerta) y SOBREVIVE, como debe (RM3) |
-| 15 mutaciones a mano en sv4 (copia, base 32 passed) | 14 MATAN; **1 SOBREVIVE** (cambio requerido 2) |
-| Conflicto serializado como lo hace sv5 (`asdict(Conflicto)`) pintado con `conflictosHtml` | «Si añades: quedarán **6 h**» con 6 h en Sigrid y 8 h nuevas: debería decir 14 h (cambio 1) |
+| `ARNES_SIN_CACHE=1 bash harness/init.sh` en `partes-wt-f088` (HEAD 0cb2bbd) | **EXIT=0**. Raíz 2555 passed/50 skip (1339 s), sv1 74, sv2 579/1 skip, sv3 2989/2 skip, sv4 4334/1 skip (1081 s), sv5 2024/1 skip; COBERTURA 100 % (46/46); TAMAÑO, CARRIL y CAPA E2E OK; ruff 1262 (aviso). Sin inestables |
+| Test raíz `tests/test_f088_conflicto_real_js.py` con el `app.js` de 67d8349 (copia `git archive`) | 1 failed («quedarán 6 h», debía 14 h), 1 passed (la premisa): **falla sin el arreglo** |
+| El mismo con el `app.js` de HEAD | 2 passed |
+| Mutación Y repetida a mano (`var claves = dec2.pisar;`) | **MATA**: cae `test_f088_r25_resultado_anadir_va_a_confirmar_por_ejecutar` |
+| Otras 6 mutaciones de `app.js` (copia, `test_f088_modal_js.py`, base 20 passed) | 6 MATAN: `dec` sin `anadir` (Y2), `nuevas[]` ignoradas (N1), `nueva_can` ignorada (N2), sin `esc` en nombre (E1), `ide` de contexto (E2) y `hmores_ide` de resultado (E3) |
+| 2 mutaciones de R4 en sv5 contra el test nuevo **solo** | 2 MATAN: WARNING para toda ambigua (R4a), ambigua sin conflicto retenida (R4b) |
+| `ruff check .` sobre `git archive` de 9467c81, 5d73a57, c839564 y HEAD | 1262 / 1223 / 1262 / 1262; mismo conjunto en base y en HEAD (ver punto 6) |
+| Mutante `app.py:2682` (`if not any(…)`) a mano, mismo entorno que la campaña | 46 failed / 90 passed en `test_f022_aprobar_seleccion` + `test_f088_envio` (punto 7) |
 
-Matan, entre otras: añadir también anula (A), clave ambigua se pisa o se añade (B, C), **la cola
-añade** (F), sobre con la lista (P), `encolar` acepta (O), defecto «Añadir» (U), R26 olvidado (V),
-suma sin la nueva (Z). Sobrevive: «Aplicar lo elegido» solo con pisar (Y).
+## Juicio sobre lo pedido
 
-## Juicio propio sobre lo pedido
+1. **Cambio 1 (R22): resuelto.** `conflictosHtml` calcula `nueva[can, tot]`: si viene `nueva_can`
+   (o `nueva_tot`) no nulo, manda (`Number(v) || 0`); si no, Σ `Number(n[k]) || 0` de `nuevas[]`,
+   redondeada a 2 decimales. La suma «Si añades» parte de `nueva[0]`. El test raíz genera el
+   conflicto en un subproceso con `cwd` en sv5 desde `Conflicto`/`LineaSigrid` y `asdict` (no a mano),
+   afirma que no trae `nueva_can`, lo pinta bajo node y exige «14 h» y «nueva: 8 h · 120 €»; con el
+   `app.js` anterior cae. Bordes: las dos a la vez ⇒ manda `nueva_can` (test r22_si_viene…);
+   `can` nulo ⇒ 0 (test r22_la_suma_sin…); `can` en texto numérico («8») suma bien; un texto no
+   numérico («8,5») cuenta 0 sin avisar (sv5 manda siempre `float`: observación 2).
+2. **Cambio 2 (R23/R25): resuelto.** Y muere con el test nuevo, que además afirma `dec.anadir` con
+   las dos claves y `plan.sincronos == ["obr-10"]` (Y2 también muere).
+3. **Escapado: correcto y sin relajar nada.** Solo cambia la cabecera, el contexto y la lista de
+   escritas; `esc` deja igual texto normal y números (códigos `PT26/…`, `HL01`, ides). Los atributos
+   `value`/`name`/`data-op` de los radios no cambian en el delta. Tests existentes: el único tocado
+   fuera de lo nuevo es el fixture `CONFLICTO` de `test_f088_modal_js.py`, que pierde `nueva_can`
+   (ahora r22 saca el 8 de `nuevas[]`: más exigente, no menos); r22_la_suma_sin… cambia su entrada
+   nula de `nueva_can` a `nuevas[].can` y gana una aserción. f053, f022, f034 y f002 no se tocan.
+4. **Spec y test de R4: aceptados.** design §5 ya no promete el motivo en el badge; §7 quita la
+   comprobación de «Sincronizar» de M1 con su motivo; R4 dice ahora que una ambigua sin conflicto se
+   escribe sin WARNING, que es lo que el código hacía desde la pasada 1 (desviación 4 aceptada
+   entonces). Sin RED posible: es caracterización de un comportamiento existente, lo acepto; y
+   discrimina: R4a y R4b mueren contra ese test solo.
+5. **C1-4: correcto.** El test raíz usa `escalar_timeout(60)` y `escalar_timeout(30)` en sus dos
+   `subprocess.run`; `tests/test_f019_tiempos.py` y `harness/tiempos.py` no aparecen en el diff de
+   la rama, y el barrido de `test_f019_r22` pasa en mi init.sh.
+6. **ruff: los 39 avisos no son de F-088.** Salen todos de
+   `services/partes-front/tests/test_f057_pedido_celda.py`, que llegó con la integración de `dev`
+   (F-057, 7778035). El 1223 del implementer se midió antes de integrar (5d73a57); `dev` 9467c81 ya
+   da 1262, y HEAD da exactamente el mismo conjunto que `dev`: F-088 añade 0 avisos (ninguno en
+   ficheros `f088`).
+7. **Superviviente `app.py:2682` de la campaña (no bloquea).** Lo confirmo como falso superviviente:
+   `generar_mutantes` produce exactamente `if not any(…)` (col 11, CRLF del worktree no desplaza la
+   columna) y, aplicado a mano con `PYTHONDONTWRITEBYTECODE=1` y `PYTHONPYCACHEPREFIX` vacío (lo que
+   pone `EjecutorPytest.entorno`), tumba 46 tests: hasta `encolar` con lista vacía da 422. Con la
+   selección de tests desactivada, la suite entera no puede salir con 0. Descartado: bytecode y
+   aplicación del mutante. No lo reproduzco sin la salida de pytest de ese mutante, que el informe
+   no guarda (propuesta abajo). Los otros tres (`"ok": False → True`) eran reales y el ciclo 1 los
+   mata (`ok is False` en los tres 422).
 
-1. **Lo que se escribe en Sigrid (sv5): correcto.** Una clave en `anadir` solo entra en `res.anadidas`
-   y en `anadida_de`; el bucle de `stmt_anular_linea` (`registro_pipeline.py:969-978`) sigue filtrando
-   por `pisar`, y el `INSERT` lleva `pisadas_de.get(...)`, vacío para la añadida: ninguna sentencia
-   toca la línea que choca (mutación A lo demuestra). Clave en las dos listas: sale de las dos antes de
-   evaluar y cae en `pendientes_confirmacion` + `bloqueadas`. Clave que ya no es conflicto bajo el
-   lock: el bucle recorre `pf.conflictos`, así que no tiene efecto (R5). Omisiones (`parte_cerrado`,
-   `incidencia_en_sigrid`, `linea_enlazada`, CIZ ajeno, franquicia, misma partida en agrupada) ocurren
-   en `_evaluar` paso 7, antes de que exista el conflicto: «añadir» no las alcanza. **R9 en el diff**:
-   con `anadir` vacía, `ambiguas` es vacía, `pisar` no cambia, la rama `elif` no se ejecuta y
-   `anadida_de` queda vacío; las sentencias, el resultado (salvo la clave nueva `anadidas: []`) y los
-   logs son los de antes. `test_f053_pipeline_pisado.py` no se ha tocado y pasa.
-2. **Las seis desviaciones: aceptables.** (1) `value` = clave: lo pide R21 literal; requirements manda.
-   (2) `anadir_claves` solo si hay alguna: `PeticionIn` la pone `[]` por defecto y `ejecutar` pasa
-   `set()`, idéntico a `None` (r9 lo compara); por la cola el publicador escribe siempre `[]` y el
-   consumidor no la lee (`transfer_consumer.py:94`; mutación F). (3) Texto propio del 422: R15 no fija
-   texto. (4) WARNING solo si es conflicto: sin conflicto no hay «sus líneas» que retener; coherente
-   con R5, y sv4 ya corta con 422. (5) N = escritas con `junto_a`: es lo que R27 cuenta. (6) Sin efecto.
-3. **Tests enmendados: ninguno relajado.** f002 r12 cambia la palabra buscada por la del texto nuevo;
-   f022 r22 añade `anadidas: []` al plano exacto (sigue siendo igualdad exacta); f022 r28 **gana** una
-   aserción; f047 r23 mantiene el 301 y descuenta una función nombrada por R23; el espía de f060 solo
-   acepta el kwarg nuevo que el endpoint pasa siempre. f053 r19 conserva «(no se borra)» y «OTRO codigo».
-4. **Los tests nuevos discriminan**, incluidas las ausencias (no se pisa: A; no por la cola: F, P, O;
-   no en lo omitido: r6 ×4 con «escribir» ausente). Salvo el hueco del cambio 2.
-5. **El modal**: «Pisar» por defecto en los dos (U). R26 bien: lo dejado vuelve «No registrar» (V),
-   con las mismas claves con prefijo en los dos modales (`grupoHtml` y `mostrarResultadoGrupos` usan
-   `g.clave`). **La suma de R22 está mal en producción** (cambio 1). Escapado: todo lo que F-088 añade
-   va con `esc` o es constante/número; lo no escapado es previo (observación 1).
-6. **Logs y motivos de sv5**: ASCII, sin nombres, DNIs ni `tex`; `motivo_anadida` recorta a 255 (test).
-7. **Gemelos**: ninguno de la lista cerrada en el diff; sv4 guarda el motivo de sv5 tal cual.
+## Checkpoints (delta; el resto, como en la pasada 1)
 
-## Checkpoints
+- C1 [x] init.sh sin caché: exit 0, todas las suites en verde a la primera.
+- C2 [x] Una sola activa (F-088 `in_review`), rama correcta.
+- C3 [x] Primera línea con ruta en el test raíz nuevo; sin prints ni secretos; datos sintéticos.
+- C3 quater [x] Sin cambios en `azure-apps` en este ciclo (el contrato no cambia: el arreglo es de sv4).
+- C4 [x] Cada R con test que pasa; R22 probado con el conflicto real de sv5; R25 con «Añadir» en el
+  modal de resultado. Sin red ni BBDD (node y subproceso local). MANUAL: M1–M3 (T12–T13).
+- C4 bis: RED [x] del ciclo (salida real en el informe; la del test raíz la reproduje). R4 sin RED,
+  justificado (punto 4). Cobertura [x] 100 % (46/46). Mutación, RM1–RM7: pendiente: pasada de evidencias.
+- C3 bis, C3 ter, C4 ter: N/A (sin documentos externos, sin conversación, sin `rutas_sensibles.json`).
+- C5 [x] Commits `F-088 C1-n`; T11–T13 abiertas a propósito (líder y humano); árbol limpio (los
+  `progress/mutacion_F-088.*` de la primera campaña los commiteó el líder en f6a92ca).
 
-- C1 [x] init.sh sin caché: todo en verde salvo el tamaño de mi borrador (ya corregido; no es de la
-  feature). Sin inestables. Ficheros del arnés presentes.
-- C2 [x] Una sola activa (F-088 `in_review`), rama correcta. `current.md` arrastra F-085: del líder.
-- C3 [x] Hexagonal: regla pura en `application/services/pisado.py`, modelo en `domain`, contrato en
-  `interface_adapters`. Primera línea con ruta en los ficheros nuevos; sin prints ni secretos; tildes
-  solo en textos de sv4 (portal), no en sv5.
-- C3 quater [x] azure-apps 608e799: solo `partes.md`, commit aparte, en `main` sin push (`ahead 7`,
-  ninguno empujado por agentes). Cubre lo que pide `design.md` §9: nota F-022 (≈142), §3.4 (≈553),
-  §3.5 punto 5 y punto 6, y la nota (4) a `porcentajes`.
-- C4 [ ] Cada R tiene test y pasan, pero **R22 no se cumple con los datos reales** (el fixture trae
-  `nueva_can`, que sv5 no envía) y el modal de resultado con «Añadir» no tiene test (mutación Y). Sin
-  red ni BBDD (SQLite, `SigridFake`). MANUAL: M1–M3 en `tasks.md` T12–T13 → `design.md` §7.
-- C4 bis: RED [x] (salida real pegada; la de T1 la reproduje). Cobertura [x] según el informe
-  (46/46, umbral 90 %; mi init.sh da lo mismo). Mutación, RM1–RM7, supervivientes: pendiente:
-  pasada de evidencias. «Evidencias» [x] con los cuatro números y la fila de capa e2e (N/A: ningún
-  servicio declara e2e).
-- C3 bis / C3 ter: N/A, no entra documento externo ni se registra conversación. C4 ter: N/A, no
-  existe `harness/rutas_sensibles.json`.
-- C5 [x] `tasks.md`: T0–T10 y T14 `[x]` con sus commits `F-088 Tn`; T11–T13 abiertas a propósito
-  (líder y humano). Árbol limpio; `features.json` en `in_review`.
-
-## Cobertura requisito → test
+## Cobertura requisito → test (cambios del ciclo en negrita)
 
 | R | Test(s) | R | Test(s) |
 |---|---|---|---|
-| R1 | `pipeline_anadir` r1_inserta…, r1_todo_bajo_el_lock | R16 | `envio` r16 ×3 |
-| R2 | r2_la_que_choca…, r2_anadir_no_relee | R17 | r17 ×3 |
-| R3 | r3 ×6 (motivo, junto_a, plural, dos registros) | R18 | r18 |
-| R4 | r4 ×2 | R19 | r19 ×2, r15_la_traza… |
+| R1 | `pipeline_anadir` r1_inserta…, r1_todo_bajo_el_lock | R16 | `envio` r16 ×3 (**+ `ok is False`**) |
+| R2 | r2 ×2 | R17 | r17 ×3 (**+ `ok is False`**) |
+| R3 | r3 ×6 | R18 | r18 |
+| R4 | r4 ×2, **r4_ambigua_sin_conflicto…** | R19 | r19 ×2, r15_la_traza… |
 | R5 | r5 ×2 | R20 | r20 ×2 (+ f022 r24, f002 r12) |
-| R6 | r6 ×4 (cerrado, imputado, incidencia, enlazada) | R21 | `modal_js` r21 ×2 |
-| R7 | r7 ×2 | R22 | r22 ×2 — **fixture irreal** (cambio 1) |
+| R6 | r6 ×4 | R21 | `modal_js` r21 ×2 |
+| R7 | r7 ×2 | R22 | r22 ×4, **`tests/test_f088_conflicto_real_js.py` ×2** |
 | R8 | r8 | R23 | r23 ×3 |
-| R9 | r9 [pisar, no-registrar], r9_pisar_una_y_anadir_otra; f053 intacto | R24 | r24 |
-| R10 | r10 | R25 | r25 ×3 — **falta «Añadir» en resultado** (cambio 2) |
+| R9 | r9 ×3; f053 intacto | R24 | r24 |
+| R10 | r10 | R25 | r25 ×3, **r25_resultado_anadir_va_a_confirmar…** |
 | R11 | r11 | R26 | r26 |
 | R12 | r12 | R27 | r27 ×2 |
 | R13 | `contrato` r13 ×5 | R28 | r28 (+ f022 r28) |
-| R14 | r14 | R29 | `envio` r29; `azure-apps` revisado a mano |
-| R15 | `envio` r15 ×5 | | |
+| R14 | r14 | R29 | `envio` r29; `azure-apps` revisado en la pasada 1 |
+| R15 | `envio` r15 ×5 (**+ `ok is False`**) | obs. 1 | **obs1 ×2** (escapado) |
 
 ## Cambios requeridos
 
-1. **R22: la suma «Si añades» omite las horas nuevas en producción.** `static/app.js:4280-4282` suma
-   `c.nueva_can`, pero `nueva_can`/`nueva_tot` son `@property` de `Conflicto`
-   (`registro_models.py:317-323`) y `asdict` no las serializa: ni el preflight
-   (`api/app.py:372`) ni `resultado_json.py:31` las envían. Reproducido: con 6 h en Sigrid y 8 h
-   nuevas el modal dice «quedarán 6 h». Es justo la mitigación de §10 («la suma resultante a la
-   vista»). Arreglo propuesto (solo sv4, sin tocar el contrato): sumar `c.nuevas[].can` cuando
-   `nueva_can` no venga. Test: un conflicto **con la forma de `asdict(Conflicto)`** (sin
-   `nueva_can`), mejor generado desde el modelo de sv5 en un test raíz que fijado a mano. El mismo
-   arreglo corrige el «nueva:  h ·  €» vacío de `app.js:4252` (previo, desde F-053; misma causa).
-2. **R23/R25: el modal de resultado con «Añadir» no tiene test.** Cambiar `app.js:4548` a
-   `var claves = dec2.pisar;` deja verde `test_f088_modal_js.py` y también f053, f022 vistas, f034 y
-   f002 resultado (83 tests): elegir «Añadir» en el segundo modal cerraría y recargaría sin enviar
-   nada. Añadir en `test_f088_modal_js.py` un caso con `ELEGIR` que marque `data-op='anadir'` y afirme
-   que `confirmar` recibe `dec.anadir` con la clave y que la obra va en `plan.sincronos`.
+Ninguno en esta pasada. Para la pasada de evidencias: la campaña sobre 0cb2bbd tiene que dar por
+muertos 2678, 2684 y 3529, y el análisis del 2682 tiene que quedar escrito (punto 7).
 
 ## Observaciones (no bloquean)
 
-1. Sin escapar, previo a F-088: `c.nombre`, `c.parte_cod` y `c.hora_codigo` de la cabecera del
-   conflicto y `l.ide`/`l.hora_codigo` del contexto (`app.js:4292-4295`, `4274-4276`), y `e.parte_cod`/
-   `e.hora_codigo` en `resultadoHtml`. F-088 reescribe ese bloque: es barato pasarlos por `esc` ahora.
-2. `design.md` §5 dice que el motivo «anadida…» se ve en el `title` del badge `registrado`; los
-   templates (`obra_detail.html:294`, `trabajador_detail.html`) no muestran `sigrid_motivo` en ese
-   badge. R19 (guardarlo) se cumple; la visibilidad, no. O se corrige §5 o se añade al `title`.
-3. `junto_a` de varios registros de la misma clave sale de `c.lineas`, que son los choques del
-   primero (`_conflictos`, `registro_pipeline.py:851-858`). En obra agrupada con partidas distintas
-   bajo la misma clave podría nombrar una línea de otra partida. Igual que «pisar» hoy (§10).
-4. M1–M3 (`design.md` §7) son ejecutables salvo un punto: «Sincronizar con Sigrid de la 0404»; con
-   `OBRA_PRUEBAS_FORZAR` la obra del portal no es la 0404. Precisar qué ámbito se sincroniza o quitar
-   esa comprobación de M1.
-5. R4 literal habla de «sus líneas»; una clave ambigua que no es conflicto se escribe como si no
-   viniera (desviación 4). Aceptable, pero conviene enmendar R4 para que lo diga.
+1. Sigue abierta la obs. 3 de la pasada 1 (`junto_a` de varios registros de una clave sale de los
+   choques del primero; en obra agrupada con partidas distintas podría nombrar una de otra partida).
+   Limitación conocida, igual que «pisar».
+2. `nuevas[].can` en texto no numérico cuenta 0 en silencio. Hoy no ocurre (sv5 manda `float`).
+3. Formato: el «nueva: X h · Y €» sale con punto decimal (`num` devuelve el número tal cual) y la
+   suma «Si añades» con coma. Es cosmético y el estilo de `num` es previo.
 
 ## Automejora (propuesta, no aplicada)
 
-`CHECKPOINTS.md` C4: «un fixture que imita la respuesta de otro servicio se genera desde su modelo
-(p. ej. `asdict` del dataclass de sv5) o se contrasta con él». Un `nueva_can` inventado tapó aquí que
-el campo nunca viaja: el verde falso que C4 describe para los dobles.
+- `harness/mutacion.py`: guardar en el JSON, por cada superviviente, el código y la cola de la
+  salida de pytest (y el worktree donde corrió). Con eso el 2682 se habría diagnosticado leyendo, sin
+  repetir 40 min de suite; hoy un falso superviviente solo se ve repitiéndolo a mano.
+- Se mantiene la de la pasada 1 para C4 (fixtures de otro servicio generados desde su modelo): el
+  test raíz de este ciclo es justo ese patrón.
