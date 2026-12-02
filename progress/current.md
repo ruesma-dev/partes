@@ -49,6 +49,9 @@ Feature activa: ninguna. Última cerrada: **F-057** (2026-12-02, OK del humano: 
 - Tests existentes enmendados además de los tres de la spec: `test_f002_publisher` r12 (texto de R20),
   el plano exacto de `test_f022_r22_agregar_ejecucion_todos_bien` (`anadidas`) y el espía de
   `test_f060_pipeline_mover` (`anadir_claves`).
+- Ciclo 1 (2026-12-03, commits C1-1…C1-5): R22 suma `nuevas[]` (asdict de sv5 sin `nueva_can`),
+  test de «Añadir» en el modal de resultado, `esc` (obs. 1), design §5/§7 y R4 enmendados,
+  `ok is False` en los tres 422 de añadir. `init.sh` exit 0. Estado sigue `in_review`.
 
 ## F-088 · spec escrita (spec-author, 2026-12-02; copia `partes-wt-f088`, sin aprobar)
 
