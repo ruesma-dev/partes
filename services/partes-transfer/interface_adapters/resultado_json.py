@@ -23,6 +23,9 @@ def resultado_a_dict(r: ResultadoRegistro) -> dict:
         "omitidas": r.omitidas,
         "ya_registradas": r.ya_registradas,
         "pisadas": r.pisadas,
+        # F-088 (R13): claves anadidas; sus escritas llevan `junto_a` y
+        # `motivo` dentro (solo esas).
+        "anadidas": r.anadidas,
         # F-053 (DA7): pisadas puestas a 0 (antes `borradas`).
         "anuladas": r.anuladas,
         "pendientes_confirmacion": [asdict(c)

@@ -21,9 +21,10 @@ Dos clases de fallo, tratadas distinto a proposito:
     reaparece tras el visibility timeout; superados los reintentos va a
     `q-transfer-poison` con su blob intacto (R9).
 
-`pisar_claves` se ignora SIEMPRE: pisar pone a 0 lineas de Sigrid (F-053)
-y es una decision humana que viaja por HTTP sincrono, nunca por una cola
-con reentregas (R10).
+`pisar_claves` y `anadir_claves` se ignoran SIEMPRE: pisar pone a 0
+lineas de Sigrid (F-053) y anadir escribe una segunda linea junto a la que
+choca (F-088); las dos son decisiones humanas que viajan por HTTP sincrono,
+nunca por una cola con reentregas (R10; F-088 R14).
 """
 from __future__ import annotations
 
