@@ -1,0 +1,227 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-088",
+ "sha": "c8395647827fe34b248f6d7c65e3fd9470396a73",
+ "nivel": "critico",
+ "regla": {
+  "por_linea": true,
+  "fraccion": 0.6,
+  "suelo": 100,
+  "techo": 300,
+  "origen": "nivel"
+ },
+ "semilla": 20261030,
+ "generados": 27,
+ "candidatos": 23,
+ "evaluados": [
+  {
+   "fichero": "services/partes-front/application/services/reparto_obras.py",
+   "linea": 186,
+   "col": 42,
+   "operador": "logico",
+   "original": "f\"{conflicto.get('parte_cod') or '?'}): decide si se pisa, se \"",
+   "mutado": "f\"{conflicto.get('parte_cod') and '?'}): decide si se pisa, se \"",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3209,
+   "col": 54,
+   "operador": "logico",
+   "original": "motivo = e.get(\"motivo\") or motivo_ok or None",
+   "mutado": "motivo = e.get(\"motivo\") or motivo_ok and None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3210,
+   "col": 52,
+   "operador": "ternario",
+   "original": "reg.sigrid_motivo = motivo[:255] if motivo else None",
+   "mutado": "reg.sigrid_motivo = motivo[:255] if not motivo else None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3242,
+   "col": 20,
+   "operador": "aritmetico",
+   "original": "+ \": hay que decidir si se pisan, se anade la nueva o no \"",
+   "mutado": "- \": hay que decidir si se pisan, se anade la nueva o no \"",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2674,
+   "col": 56,
+   "operador": "logico",
+   "original": "[str(k) for k in (body.get(\"anadir_claves\") or [])],",
+   "mutado": "[str(k) for k in (body.get(\"anadir_claves\") and [])],",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2676,
+   "col": 18,
+   "operador": "comparacion",
+   "original": "if anadir is None:",
+   "mutado": "if anadir is not None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2678,
+   "col": 23,
+   "operador": "booleano",
+   "original": "{\"ok\": False,",
+   "mutado": "{\"ok\": True,",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2681,
+   "col": 28,
+   "operador": "entero",
+   "original": "status_code=422)",
+   "mutado": "status_code=423)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2682,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if any(set(claves[g]) & set(anadir[g]) for g in claves):",
+   "mutado": "if not any(set(claves[g]) & set(anadir[g]) for g in claves):",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2684,
+   "col": 23,
+   "operador": "booleano",
+   "original": "{\"ok\": False,",
+   "mutado": "{\"ok\": True,",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2686,
+   "col": 28,
+   "operador": "entero",
+   "original": "status_code=422)",
+   "mutado": "status_code=423)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2701,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if anadir:",
+   "mutado": "if not anadir:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 3527,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if body.get(\"anadir_claves\"):",
+   "mutado": "if not body.get(\"anadir_claves\"):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 3529,
+   "col": 23,
+   "operador": "booleano",
+   "original": "{\"ok\": False, \"error\": \"añadir no viaja por la cola: usa \"",
+   "mutado": "{\"ok\": True, \"error\": \"añadir no viaja por la cola: usa \"",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 3531,
+   "col": 28,
+   "operador": "entero",
+   "original": "status_code=422)",
+   "mutado": "status_code=423)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/pipelines/registro_pipeline.py",
+   "linea": 900,
+   "col": 49,
+   "operador": "logico",
+   "original": "anadir = {str(k) for k in (anadir_claves or set())}",
+   "mutado": "anadir = {str(k) for k in (anadir_claves and set())}",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/pipelines/registro_pipeline.py",
+   "linea": 903,
+   "col": 14,
+   "operador": "aritmetico",
+   "original": "pisar -= ambiguas",
+   "mutado": "pisar += ambiguas",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/pipelines/registro_pipeline.py",
+   "linea": 904,
+   "col": 15,
+   "operador": "aritmetico",
+   "original": "anadir -= ambiguas",
+   "mutado": "anadir += ambiguas",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/pipelines/registro_pipeline.py",
+   "linea": 930,
+   "col": 25,
+   "operador": "comparacion",
+   "original": "elif c.clave in anadir:",
+   "mutado": "elif c.clave not in anadir:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/pipelines/registro_pipeline.py",
+   "linea": 935,
+   "col": 27,
+   "operador": "comparacion",
+   "original": "if c.clave in ambiguas:",
+   "mutado": "if c.clave not in ambiguas:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/pipelines/registro_pipeline.py",
+   "linea": 1063,
+   "col": 21,
+   "operador": "comparacion",
+   "original": "if junto is not None:",
+   "mutado": "if junto is None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/services/pisado.py",
+   "linea": 119,
+   "col": 34,
+   "operador": "ternario",
+   "original": "verbo = \"conviven con las\" if plural else \"convive con la\"",
+   "mutado": "verbo = \"conviven con las\" if not plural else \"convive con la\"",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-transfer/application/services/pisado.py",
+   "linea": 121,
+   "col": 25,
+   "operador": "logico",
+   "original": "f\"{parte_cod or '?'}; no se piso\")[:LIMITE_MOTIVO]",
+   "mutado": "f\"{parte_cod and '?'}; no se piso\")[:LIMITE_MOTIVO]",
+   "veredicto": "muerto"
+  }
+ ]
+}
