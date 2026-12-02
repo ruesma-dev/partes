@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from harness.tiempos import escalar_timeout
+
 RAIZ = Path(__file__).resolve().parents[1]
 SV5 = RAIZ / "services" / "partes-transfer"
 APP_JS = RAIZ / "services" / "partes-front" / "static" / "app.js"
@@ -52,7 +54,7 @@ _FUNCIONES = ("esc", "fechaLegible", "num", "claveConGrupo",
 def _conflicto_sv5() -> dict:
     salida = subprocess.run([sys.executable, "-c", _SV5_CONFLICTO],
                             cwd=SV5, capture_output=True, text=True,
-                            encoding="utf-8", timeout=60, check=True)
+                            encoding="utf-8", timeout=escalar_timeout(60), check=True)
     return json.loads(salida.stdout)
 
 
@@ -74,7 +76,7 @@ def _pintar(conflicto: dict) -> str:
                 "conflictosHtml(" + json.dumps([conflicto])
                 + ", \"obr-10\")));\n")
     salida = subprocess.run([NODE, "-e", programa], capture_output=True,
-                            text=True, encoding="utf-8", timeout=30,
+                            text=True, encoding="utf-8", timeout=escalar_timeout(30),
                             check=True)
     return json.loads(salida.stdout)
 
