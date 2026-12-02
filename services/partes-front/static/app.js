@@ -4233,13 +4233,21 @@ var FiltrosSesion = (function () {
     return grupo ? grupo + SEPARADOR_CLAVE + clave : String(clave);
   }
 
-  function conflictosHtml(conflictos, grupo) {
+  /* F-088 (R21, R22): cada conflicto con tres opciones excluyentes
+     (Pisar, Añadir, No registrar); «Pisar» por defecto salvo que
+     `elegidas` (clave con prefijo -> opcion) diga otra (R26). */
+  function conflictosHtml(conflictos, grupo, elegidas) {
+    var OPCIONES = [["pisar", "Pisar"], ["anadir", "Añadir (quedan las dos)"],
+                    ["dejar", "No registrar"]];
     // F-053 (R19): en Sigrid no se borra; pisar pone a 0 la actual.
     return "<p class='ap-warn'>Ya hay lineas en Sigrid con el <strong>mismo "
-      + "codigo de hora</strong> para ese parte, recurso y fecha. Marca las "
-      + "que quieras <strong>pisar</strong>: la linea actual <strong>se pone "
-      + "a 0 en Sigrid</strong> (no se borra) y se escribe la nueva. Las "
-      + "lineas con OTRO codigo de ese dia no se tocan.</p>"
+      + "codigo de hora</strong> para ese parte, recurso y fecha. Elige que "
+      + "hacer con cada una. <strong>Pisar</strong>: la linea actual "
+      + "<strong>se pone a 0 en Sigrid</strong> (no se borra) y se escribe la "
+      + "nueva. <strong>Añadir</strong>: la de Sigrid no se toca y se escribe "
+      + "la nueva al lado; Sigrid sumará las dos. <strong>No "
+      + "registrar</strong>: la nueva no se escribe. Las lineas con OTRO "
+      + "codigo de ese dia no se tocan.</p>"
       + conflictos.map(function (c) {
           var nuevoTxt = num(c.nueva_can) + " h · " + num(c.nueva_tot) + " €";
           var detalle = "";
@@ -4268,14 +4276,49 @@ var FiltrosSesion = (function () {
                     + " · " + num(l.can) + " h · " + num(l.tot) + " €</li>";
                 }).join("") + "</ul></div>";
           }
-          return "<div class='ap-conf'><label><input type='checkbox' "
-            + "class='ap-pisar' value=\"" + esc(claveConGrupo(grupo, c.clave))
-            + "\" checked> "
+          // F-088 (R22): lo que quedaria ese dia y codigo si se anade.
+          var suma = (c.lineas || []).reduce(function (t, l) {
+            return t + (Number(l.can) || 0);
+          }, Number(c.nueva_can) || 0);
+          var sumaTxt = String(Math.round(suma * 100) / 100).replace(".", ",");
+          var clave = claveConGrupo(grupo, c.clave);
+          var elegida = (elegidas && elegidas[clave]) || "pisar";
+          var opciones = OPCIONES.map(function (o) {
+            return "<label><input type='radio' class='ap-conf-op' name=\"ap-conf-"
+              + esc(clave) + "\" value=\"" + esc(clave) + "\" data-op='" + o[0]
+              + "'" + (o[0] === elegida ? " checked" : "") + "> " + o[1]
+              + "</label>";
+          }).join(" ");
+          return "<div class='ap-conf'><p>"
             + "<strong>" + (c.nombre || ("recurso " + c.recurso_ide)) + "</strong> · "
             + fechaLegible(c.fecha_int) + " · parte " + (c.parte_cod || "?")
             + " · <strong>" + (c.hora_codigo || "?") + "</strong>"
-            + "</label><ul class='ap-list'>" + lineas + "</ul>" + ctx + "</div>";
+            + "</p><div class='ap-conf-op'>" + opciones + "</div>"
+            + "<ul class='ap-list'>" + lineas + "</ul>"
+            + "<p class='ap-mini'>Si añades: quedarán <strong>" + sumaTxt
+            + " h</strong> de " + esc(c.hora_codigo || "?") + " ese día en "
+            + "Sigrid.</p>" + ctx + "</div>";
         }).join("");
+  }
+
+  /* F-088 (R23): lo elegido en cada conflicto de la caja, por opcion, con
+     la clave con su prefijo de grupo. */
+  function decisionesConflictos(caja) {
+    var dec = { pisar: [], anadir: [], dejar: [] };
+    Array.prototype.slice.call(
+      caja.querySelectorAll("input.ap-conf-op:checked")).forEach(function (i) {
+        var op = i.getAttribute("data-op");
+        if (dec[op]) dec[op].push(i.value);
+      });
+    return dec;
+  }
+
+  /* F-088 (R26): lo dejado en «No registrar» vuelve asi en el modal de
+     resultado; lo demas, con «Pisar». */
+  function elegidasDe(dec) {
+    var elegidas = {};
+    ((dec && dec.dejar) || []).forEach(function (k) { elegidas[k] = "dejar"; });
+    return elegidas;
   }
 
   function resultadoHtml(r) {
@@ -4291,6 +4334,13 @@ var FiltrosSesion = (function () {
       // F-053 (R20): pisar pone a 0 en Sigrid; no se borra nada.
       html += "<p>" + esc(r.anuladas)
         + " linea(s) anteriores puestas a 0 en Sigrid (pisadas).</p>";
+    }
+    // F-088 (R27): las escritas junto a lo que ya habia (no se piso nada).
+    var anadidas = (r.anadidas || []).length ? (r.escritas || []).filter(
+      function (e) { return (e.junto_a || []).length; }) : [];
+    if (anadidas.length) {
+      html += "<p>" + anadidas.length
+        + " linea(s) anadidas junto a las que ya habia en Sigrid.</p>";
     }
     if ((r.omitidas || []).length) {
       // F-034 (R19): agrupadas por motivo (lo de antes de los primeros dos
@@ -4322,15 +4372,20 @@ var FiltrosSesion = (function () {
     }
     if ((r.escritas || []).length) {
       html += "<ul class='ap-list'>" + r.escritas.map(function (e) {
+        var junto = e.junto_a || [];
+        var nota = junto.length ? " (añadida junto a "
+          + (junto.length > 1 ? "las lineas " : "la linea ")
+          + junto.map(esc).join(", ") + ")" : "";
         return "<li>" + (e.parte_cod || "") + " · " + (e.hora_codigo || "")
-          + " · " + num(e.can) + " h → linea " + (e.hmores_ide || "?") + "</li>";
+          + " · " + num(e.can) + " h → linea " + (e.hmores_ide || "?") + nota
+          + "</li>";
       }).join("") + "</ul>";
     }
     return html;
   }
 
   /* F-022 (R29): que obras van por `ejecutar` (sincrono: hay claves que
-     pisar), cuales por `encolar` y cuales no se envian (preflight
+     pisar o, F-088 R24, que anadir), cuales por `encolar` y cuales no se envian (preflight
      fallido). F-032 (R21): el calendario ya no bloquea ninguna. Puro. */
   function planEnvio(grupos, claves) {
     var conClave = {};
@@ -4363,10 +4418,11 @@ var FiltrosSesion = (function () {
     });
   }
 
-  /* Confirmar: primero lo sincrono (pisar es una decision humana que no
-     viaja por la cola) y luego lo encolado; cada llamada lleva los ids de
-     SUS obras y el mismo `ambito`, y el servidor reparte igual. */
-  function confirmar(peticion, plan, claves, boton, contexto, decisiones,
+  /* Confirmar: primero lo sincrono (pisar y anadir son decisiones humanas
+     que no viajan por la cola) y luego lo encolado; cada llamada lleva los
+     ids de SUS obras y el mismo `ambito`, y el servidor reparte igual.
+     F-088 (R24): `dec` = {pisar, anadir, dejar} de `decisionesConflictos`. */
+  function confirmar(peticion, plan, dec, boton, contexto, decisiones,
                      franq) {
     if (boton) { boton.disabled = true; boton.textContent = "Registrando…"; }
     var base = { ambito: peticion.ambito,
@@ -4390,7 +4446,8 @@ var FiltrosSesion = (function () {
       paso = paso.then(function () {
         var cuerpo = conDecisiones(Object.assign({}, base, {
           registro_ids: idsDe(plan.sincronos),
-          pisar_claves: clavesDe(plan.sincronos, claves) }));
+          pisar_claves: clavesDe(plan.sincronos, dec.pisar),
+          anadir_claves: clavesDe(plan.sincronos, dec.anadir) }));
         return post("/api/aprobar/ejecutar", cuerpo).then(function (r) {
           respuestas.sincrono = r;
         });
@@ -4405,7 +4462,8 @@ var FiltrosSesion = (function () {
       });
     }
     paso.then(function () {
-      mostrarResultadoGrupos(peticion, plan, respuestas, contexto, franq);
+      mostrarResultadoGrupos(peticion, plan, respuestas, contexto, franq,
+                             dec);
     }).catch(function (e) {
       modal("Error de red", "<p class='ap-warn'>" + esc(e) + "</p>",
             [{ texto: "Cerrar", onClick: cerrar }]);
@@ -4440,9 +4498,10 @@ var FiltrosSesion = (function () {
 
   /* El resultado por obra de las dos llamadas, mas las obras que no se
      enviaron con su motivo. Si alguna obra se encolo, sondea su estado
-     (F-024 R29, por obra); si quedan conflictos, ofrece pisarlos. */
+     (F-024 R29, por obra); si quedan conflictos, ofrece decidirlos otra
+     vez (F-088: pisar, anadir o no registrar; lo dejado vuelve dejado). */
   function mostrarResultadoGrupos(peticion, plan, respuestas, contexto,
-                                  franq) {
+                                  franq, dec) {
     var html = "", sondeos = [], pendientes = [], decididas = [];
     [respuestas.sincrono, respuestas.cola].forEach(function (r) {
       if (!r) return;
@@ -4480,20 +4539,20 @@ var FiltrosSesion = (function () {
     }
     pendientes.forEach(function (g) {
       html += "<hr><p><strong>" + esc(obraTexto(g)) + "</strong></p>"
-        + conflictosHtml(g.pendientes_confirmacion, g.clave);
+        + conflictosHtml(g.pendientes_confirmacion, g.clave,
+                         elegidasDe(dec));                 // F-088 (R26)
     });
     var sondeo = { terminado: !sondeos.length, soltar: function () {} };
     var acciones = [];
     if (pendientes.length) {
-      acciones.push({ texto: "Pisar las marcadas", clase: "ok",
+      acciones.push({ texto: "Aplicar lo elegido", clase: "ok",
         onClick: function (cj, b) {
-          var claves = Array.prototype.slice.call(
-            cj.querySelectorAll(".ap-pisar:checked")).map(function (i) {
-              return i.value;
-            });
+          // F-088 (R23, R25): sin nada que pisar ni anadir, como hoy.
+          var dec2 = decisionesConflictos(cj);
+          var claves = dec2.pisar.concat(dec2.anadir);
           sondeo.soltar();
           if (!claves.length) { cerrar(); window.location.reload(); return; }
-          confirmar(peticion, planEnvio(pendientes, claves), claves, b,
+          confirmar(peticion, planEnvio(pendientes, claves), dec2, b,
                     contexto);
         } });
       acciones.push({ texto: "Dejarlo asi", onClick: function () {
@@ -5387,7 +5446,7 @@ var FiltrosSesion = (function () {
       }
       var titulo = "Confirmar registro en Sigrid";
       if (conflictos.length) {
-        titulo = "Confirmar: hay lineas que se pisarian";
+        titulo = "Confirmar: hay lineas que ya estan en Sigrid";  // F-088
       } else if ((pf.repartos || []).length) {
         titulo = "Confirmar: hay un reparto de jornada pendiente";
       } else if (((pf.franquicias || {}).items || []).some(function (it) {
@@ -5395,13 +5454,11 @@ var FiltrosSesion = (function () {
         titulo = "Confirmar: hay un ajuste de franquicia de extras";
       }
       var cajaPf = modal(titulo, html, [
-          { texto: conflictos.length ? "Registrar (pisando las marcadas)"
+          { texto: conflictos.length ? "Registrar con lo elegido"
                                      : "Registrar", clase: "ok",
             onClick: function (cj, b) {
-              var claves = Array.prototype.slice.call(
-                cj.querySelectorAll(".ap-pisar:checked")).map(function (i) {
-                  return i.value;
-                });
+              // F-088 (R23, R24): pisar y anadir van por `ejecutar`.
+              var dec = decisionesConflictos(cj);
               // F-046 (R32): sin decision, las lineas del dia no viajan.
               var decisiones = decisionesReparto(cj, pf.repartos);
               if (decisiones === null) {
@@ -5416,8 +5473,8 @@ var FiltrosSesion = (function () {
                   + "de extras.");
                 return;
               }
-              var plan = planEnvio(grupos, claves);
-              confirmar(peticion, plan, claves, b, contexto, decisiones,
+              var plan = planEnvio(grupos, dec.pisar.concat(dec.anadir));
+              confirmar(peticion, plan, dec, b, contexto, decisiones,
                         { decisiones: decFranq,
                           x: xAvisoDe(pf.franquicias) });
             } },

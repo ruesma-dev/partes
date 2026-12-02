@@ -393,7 +393,9 @@ def test_f022_r28_js_plegado_con_conflictos_y_errores_fuera() -> None:
     assert "Sin calendario de &lt;Sesame&gt;" in fuera        # F-032 R22
     assert "Bloqueada" not in html
     assert 'value="obr-10::501|20260302|1"' in fuera        # R19
-    assert "ap-pisar" not in html[:html.index("</details>")]
+    # F-088: la casilla `ap-pisar` pasa a tres radios `ap-conf-op`.
+    assert "ap-conf-op" not in html[:html.index("</details>")]
+    assert "ap-conf-op" in fuera
 
 
 @sin_node
