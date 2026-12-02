@@ -78,6 +78,13 @@ D7 (b); guardar la decisión (D3 (b)); atar la decisión a los ides vistos.
 - Tests que fijan los textos de hoy y se enmiendan con su porqué: `test_f053_textos_pisado.py` r19,
   `test_f022_reparto_obras.py` ≈362, `test_f022_vistas_seleccion.py:396`.
 
+## M0 pasada por el líder (2026-12-02, solo lectura en `partes`)
+
+- En `conflicto`: 0 líneas. Omitidas por `linea_enlazada`: 0. Por `parte_cerrado`: 0. Por
+  `incidencia_en_sigrid`: 1 (obra 0694, CIV del 16/10, omitida el 11/11).
+- Mide el estado de hoy, no la historia: un conflicto ya pisado no deja rastro en estas columnas.
+- Lectura: D1 (b) y (c) no tienen hoy ningún caso que resolver; se sostiene D1 (a).
+
 ## Preguntas para el líder
 
 1. Pasar **M0** (`design.md` §7, lectura P, solo lectura) antes de enseñar la spec: da cuántas
