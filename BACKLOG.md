@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **82 features**, 20 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 3 en Spec aprobada, 6 en To do, 11 en Backlog y 62 en Done.
+Resumen: **82 features**, 20 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 2 en Spec aprobada, 6 en To do, 11 en Backlog y 62 en Done.
 
 ## Review
 
@@ -15,13 +15,14 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-_Ninguna feature en implementación._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | implementer | specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo») | 2 | critico | `feature/F-088-anadir-linea-en-conflicto` |
 
 ## Spec aprobada
 
 | # | Feature | Spec aprobada | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-02 | specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo») | 2 | critico | `feature/F-088-anadir-linea-en-conflicto` |
 | F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | pendiente de tu aprobación | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
 | F-065 | sv1 lee el buzón cuando llega un correo (aviso de Microsoft Graph) y no con una réplica siempre activa | pendiente de tu aprobación | aprobada 2026-10-30 (DA1 = D, DA2–DA9 = A) | 16 | estandar | `feature/F-065-buzon-por-aviso-de-graph` |
 
@@ -157,7 +158,7 @@ Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678
 
 ### F-088 · Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea
 
-estado **spec lista** · spec aprobada el 2026-12-02 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-088-anadir-linea-en-conflicto`
+estado **en curso** · spec aprobada el 2026-12-02 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-088-anadir-linea-en-conflicto`
 
 **Spec**: specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo»)
 
