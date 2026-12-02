@@ -165,7 +165,7 @@ Antes del push del humano: `git -C <azure-apps> pull` y después `push`.
 
 | Evidencia | Valor real |
 |---|---|
-| Tests nuevos F-088 | sv5 34 (28 pipeline + 6 contrato); sv4 33 (17 envío con R29 + 15 modal node + 1 de fuente) |
+| Tests nuevos F-088 | sv5 34 (28 pipeline + 6 contrato); sv4 32 (17 envío con R29 + 15 modal, node y fuente) |
 | Suite raíz | 2553 passed, 50 skipped, 1435,8 s |
 | Suite sv4 | 4296 passed, 1 skipped, 1272,9 s |
 | Suite sv5 | 2023 passed, 1 skipped, 30,6 s |
