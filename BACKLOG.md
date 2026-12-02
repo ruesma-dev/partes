@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **82 features**, 20 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 2 en Spec aprobada, 6 en To do, 11 en Backlog y 62 en Done.
+Resumen: **82 features**, 19 abiertas y 63 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 63 en Done.
 
 ## Review
 
@@ -23,7 +23,6 @@ _Ninguna feature bloqueada._
 
 | # | Feature | Spec aprobada | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | pendiente de tu aprobación | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
 | F-065 | sv1 lee el buzón cuando llega un correo (aviso de Microsoft Graph) y no con una réplica siempre activa | pendiente de tu aprobación | aprobada 2026-10-30 (DA1 = D, DA2–DA9 = A) | 16 | estandar | `feature/F-065-buzon-por-aviso-de-graph` |
 
 ## To do
@@ -57,6 +56,7 @@ _Ninguna feature bloqueada._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | desplegar sv4 (humano) y después M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7 | 7 | estandar |
 | F-085 | Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid | 2026-11-28 | 2026-11-28 |  | 1 | critico |
 | F-084 | Pestaña de partes con problemas (sustituidos, sin obra, sin fecha o sin leer) para verlos y conciliarlos a mano | 2026-11-27 | 2026-11-27 |  | 2 | critico |
 | F-082 | El portal siempre ofrece «Sin partida» al editar la partida (selector de la línea y menú de selección) | 2026-11-26 | 2026-11-26 |  | 2 | estandar |
@@ -204,14 +204,6 @@ estado **pendiente** · prioridad 6 · rigor `critico` · SDD sí · rama `featu
 
 Petición del humano del 2026-10-12: mover a UN solo trabajador de un parte a otro día sin mover al resto (parte escaneado con varias personas en el que una trabajó otro día, o la IA leyó mal la fecha solo de esa fila). Hoy la única vía es cambiar la fecha del parte entero (`PATCH /api/partes/{id}/fecha`). La spec de 2026-10-12 propone, solo en sv4, separar las líneas de ese trabajador a un documento nuevo con la otra fecha, dejar rastro de deshacer y pedir el recálculo de sv3. Se escribió pero nunca se fusionó ni se dio de alta en dev; recuperada el 2026-11-16 tras comprobar que no está hecha (solo existe el punto de entrada que dejó F-043 en app.js). A REVISAR al refrescar la spec: todo lo que entró después (F-045 a F-069: reparto entre obras, parte nuevo en espera, ids estables de extras, recálculo compartido de F-068) y el arreglo del deshacer de cabecera si se aprueba.
 
-### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
-
-estado **spec lista** · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
-
-**Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
-
-Observación 2 del reviewer de F-049 (progress/review_F-049.md), apuntada como feature por decisión del humano del 2026-10-23 («si a todo»). Si una celda de la matriz junta líneas de dos partes de la MISMA obra (F-050, varios partes) y solo cambia una, el otro parte no recibe el pedido compartido de recálculo: no es «tocado» (R23 de F-049) ni «afectado» (R38 excluye las líneas de la celda), pero la pasada completa de sv3 sí puede reescribir sus extra_auto; queda el residual R-g de F-043 en ese parte durante la pasada (~30 s). Propuesta: incluir en el pedido todo documento con líneas en la celda. Pendiente de spec.
-
 ### F-067 · sv3 y sv5: HENC excluido
 
 estado **pendiente** · prioridad 7 · rigor `critico` · SDD sí · rama `feature/F-067-sv3-sv5-henc-excluido`
@@ -283,6 +275,16 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
+
+estado **terminada** · cerrada el 2026-12-02 · spec aprobada el 2026-10-24 · OK del humano el 2026-12-02 · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
+
+**Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
+
+**Pendiente**: desplegar sv4 (humano) y después M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7
+
+Observación 2 del reviewer de F-049 (progress/review_F-049.md), apuntada como feature por decisión del humano del 2026-10-23 («si a todo»). Si una celda de la matriz junta líneas de dos partes de la MISMA obra (F-050, varios partes) y solo cambia una, el otro parte no recibe el pedido compartido de recálculo: no es «tocado» (R23 de F-049) ni «afectado» (R38 excluye las líneas de la celda), pero la pasada completa de sv3 sí puede reescribir sus extra_auto; queda el residual R-g de F-043 en ese parte durante la pasada (~30 s). Propuesta: incluir en el pedido todo documento con líneas en la celda. Pendiente de spec.
 
 ### F-085 · Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid
 

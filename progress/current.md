@@ -4,7 +4,40 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-057** (2026-12-02, OK del humano: «ok a todo»; integrada en `dev`, **sin desplegar**: falta sv4 y después M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+
+## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; **sin desplegar**: falta sv4 y después M2)
+
+- Revisión: `progress/review_F-057.md`, sin cambios requeridos. `ARNES_SIN_CACHE=1 bash harness/init.sh`
+  del reviewer: exit 0; sv4 4297 passed, 1 skipped; cobertura 100 % de 8 líneas cambiadas.
+- **M1 (T1, líder, solo lectura, 2026-11-30)**: 0 celdas con varios partes hoy en la base `partes`
+  (consulta de `design.md` §7). El arreglo vale para las que vengan; no hay caso real que repasar.
+- **Mutación (T9, informativa)**: 6 generados, 3 evaluados (uno por línea), 3 muertos, 0 supervivientes,
+  0 timeouts (`progress/mutacion_F-057.md`).
+- **Cierre (líder, 2026-12-02)**: el humano contestó «ok a todo» al mensaje que enseñaba la spec de
+  F-088 y recordaba que F-057 seguía esperando su OK; el líder lo toma como el OK a F-057 y se lo dice.
+- **Pendiente del humano**: T10 = M2 tras desplegar sv4 (`.\redeploy_partes.ps1 -Solo sv4`), en la obra
+  0404, con la consulta de solo lectura de `design.md` §7 («M2») y de `tasks.md` T10.
+- Observación O1 del reviewer (39 avisos de ruff en el test nuevo, mismo patrón que F-069): deuda, no puerta.
+
+## F-057 · implementer 2026-11-30 (copia `partes-wt-f057`, rama `feature/F-057-pedido-celda-todos-los-partes`)
+
+- Hechas T2–T8 y T11 (un commit por tarea, `F-057 Tn: …`); informe en `progress/impl_F-057.md`.
+- T1: `dev` (29e8a3f) sigue integrado en la rama, sin nada nuevo que integrar; queda abierta solo por
+  M1 (líder, solo lectura). T9 (mutación, pasada de campaña) y T10 (M2, humano tras desplegar sv4) abiertas.
+- Sin desviaciones de diseño. Tests de T4/T6 que ya pasaban antes del código: además de los tres
+  de caracterización que la spec declara (E10, R8, R10), los «sin pedido» por naturaleza (R4 papelera,
+  R5 cola caída, R6 por POST, R14 otra acción); los discriminantes de cada R están en el informe.
+- `azure-apps/partes.md` no cambia (l. 128 y 499 ya dicen «en los partes de la celda»).
+
+## F-057 · spec revisada 2026-11-30 (spec-author; copia `partes-wt-f057`, rama integrada con `dev` en 45a96db)
+
+- Veredicto: **VIGENTE, solo retoques** (`progress/spec_F-057.md`). El hueco sigue (reproducido con un
+  test desechable: `d-y2` de la misma celda queda sin pedido al guardar y al deshacer).
+- `documentos_de_los_dias` (F-052) evaluada y descartada: mete los partes con solo incidencias del día,
+  que F-049 deja fuera (`test_f049_e12a_r39`). DA1–DA5 siguen en (a); ninguna reabierta.
+- Retoques: líneas de hoy, formato (rigor, Frontera, tabla de Decisiones), choque F-060 ⇒ F-081,
+  ejemplo E10, T9 informativa. Sin preguntas bloqueantes para el humano.
 
 ## F-088 · implementer (2026-12-02; copia `partes-wt-f088`)
 
