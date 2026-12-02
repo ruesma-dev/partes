@@ -4249,7 +4249,16 @@ var FiltrosSesion = (function () {
       + "registrar</strong>: la nueva no se escribe. Las lineas con OTRO "
       + "codigo de ese dia no se tocan.</p>"
       + conflictos.map(function (c) {
-          var nuevoTxt = num(c.nueva_can) + " h · " + num(c.nueva_tot) + " €";
+          // F-088 (R22): sv5 manda `asdict(Conflicto)`, sin `nueva_can` ni
+          // `nueva_tot` (son @property): se suman de `nuevas[]`.
+          var nueva = ["can", "tot"].map(function (k) {
+            var v = c["nueva_" + k];
+            if (v !== null && v !== undefined) return Number(v) || 0;
+            return Math.round((c.nuevas || []).reduce(function (t, n) {
+              return t + (Number(n && n[k]) || 0);
+            }, 0) * 100) / 100;
+          });
+          var nuevoTxt = num(nueva[0]) + " h · " + num(nueva[1]) + " €";
           var detalle = "";
           if ((c.nuevas || []).length > 1) {
             detalle = " <span class='ap-mini'>(" + c.nuevas.map(function (n) {
@@ -4272,14 +4281,15 @@ var FiltrosSesion = (function () {
             ctx = "<div class='ap-ctx'>Otras lineas de ese dia que <strong>no "
               + "se tocan</strong>:<ul class='ap-list'>"
               + c.contexto.map(function (l) {
-                  return "<li>linea " + l.ide + " · " + (l.hora_codigo || "?")
-                    + " · " + num(l.can) + " h · " + num(l.tot) + " €</li>";
+                  return "<li>linea " + esc(l.ide) + " · "
+                    + esc(l.hora_codigo || "?") + " · " + esc(num(l.can))
+                    + " h · " + esc(num(l.tot)) + " €</li>";
                 }).join("") + "</ul></div>";
           }
           // F-088 (R22): lo que quedaria ese dia y codigo si se anade.
           var suma = (c.lineas || []).reduce(function (t, l) {
             return t + (Number(l.can) || 0);
-          }, Number(c.nueva_can) || 0);
+          }, nueva[0]);
           var sumaTxt = String(Math.round(suma * 100) / 100).replace(".", ",");
           var clave = claveConGrupo(grupo, c.clave);
           var elegida = (elegidas && elegidas[clave]) || "pisar";
@@ -4290,9 +4300,10 @@ var FiltrosSesion = (function () {
               + "</label>";
           }).join(" ");
           return "<div class='ap-conf'><p>"
-            + "<strong>" + (c.nombre || ("recurso " + c.recurso_ide)) + "</strong> · "
-            + fechaLegible(c.fecha_int) + " · parte " + (c.parte_cod || "?")
-            + " · <strong>" + (c.hora_codigo || "?") + "</strong>"
+            + "<strong>" + esc(c.nombre || ("recurso " + c.recurso_ide))
+            + "</strong> · " + fechaLegible(c.fecha_int) + " · parte "
+            + esc(c.parte_cod || "?") + " · <strong>"
+            + esc(c.hora_codigo || "?") + "</strong>"
             + "</p><div class='ap-conf-op'>" + opciones + "</div>"
             + "<ul class='ap-list'>" + lineas + "</ul>"
             + "<p class='ap-mini'>Si añades: quedarán <strong>" + sumaTxt
@@ -4369,8 +4380,9 @@ var FiltrosSesion = (function () {
         var nota = junto.length ? " (añadida junto a "
           + (junto.length > 1 ? "las lineas " : "la linea ")
           + junto.map(esc).join(", ") + ")" : "";
-        return "<li>" + (e.parte_cod || "") + " · " + (e.hora_codigo || "")
-          + " · " + num(e.can) + " h → linea " + (e.hmores_ide || "?") + nota
+        return "<li>" + esc(e.parte_cod || "") + " · "
+          + esc(e.hora_codigo || "") + " · " + esc(num(e.can))
+          + " h → linea " + esc(e.hmores_ide || "?") + nota
           + "</li>";
       }).join("") + "</ul>";
     }

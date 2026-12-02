@@ -33,8 +33,9 @@ CONFLICTO = {
     "lineas": [{"ide": 9001, "hora_codigo": "HL01", "can": 6, "tot": 90},
                {"ide": 9002, "hora_codigo": "HL01", "can": 1.5, "tot": 20}],
     "contexto": [], "nuevas": [{"registro_id": 501, "can": 8, "tot": 120}],
-    "nueva_can": 8, "nueva_tot": 120,
 }
+# Ciclo 1: sin `nueva_can`/`nueva_tot`, como `asdict(Conflicto)` de sv5
+# (son @property y no viajan; ver tests/test_f088_conflicto_real_js.py).
 OTRO = dict(CONFLICTO, clave="501|20261016|1", fecha_int=20261016,
             lineas=[{"ide": 9010, "hora_codigo": "HL01", "can": 8, "tot": 1}])
 
@@ -133,9 +134,43 @@ def test_f088_r22_el_texto_explica_las_tres_y_la_suma() -> None:
 
 @sin_node
 def test_f088_r22_la_suma_sin_lineas_ni_nueva() -> None:
-    c = dict(CONFLICTO, lineas=[{"ide": 1, "can": None}], nueva_can=None,
+    c = dict(CONFLICTO, lineas=[{"ide": 1, "can": None}],
+             nuevas=[{"registro_id": 1, "can": None, "tot": None}],
              hora_codigo=None)
-    assert "quedarán <strong>0 h</strong> de ? ese día" in _conf_html([c])
+    html = _conf_html([c])
+    assert "quedarán <strong>0 h</strong> de ? ese día" in html
+    assert "nueva: 0 h · 0 €" in html
+
+
+@sin_node
+def test_f088_r22_si_viene_nueva_can_manda_sobre_nuevas() -> None:
+    c = dict(CONFLICTO, nueva_can=2, nueva_tot=30)
+    html = _conf_html([c])
+    assert "quedarán <strong>9,5 h</strong>" in html
+    assert "nueva: 2 h · 30 €" in html
+
+
+@sin_node
+def test_f088_r22_suma_de_varias_nuevas_redondeada() -> None:
+    c = dict(CONFLICTO, lineas=[{"ide": 1, "can": 0, "tot": 0}], nuevas=[
+        {"can": 0.1, "tot": 0.1}, {"can": 0.2, "tot": 0.2}])
+    html = _conf_html([c])
+    assert "quedarán <strong>0,3 h</strong>" in html
+    assert "nueva: 0.3 h · 0.3 €" in html
+
+
+@sin_node
+def test_f088_obs1_cabecera_y_contexto_del_conflicto_se_escapan() -> None:
+    c = dict(CONFLICTO, nombre="<i>N</i>", parte_cod="<b>P</b>",
+             hora_codigo="<u>H</u>", contexto=[
+                 {"ide": "<s>7</s>", "hora_codigo": "<q>X</q>", "can": 1,
+                  "tot": 2}])
+    html = _conf_html([c])
+    for crudo in ("<i>", "<b>", "<u>", "<s>", "<q>"):
+        assert crudo not in html
+    assert "<strong>&lt;i&gt;N&lt;/i&gt;</strong>" in html
+    assert "parte &lt;b&gt;P&lt;/b&gt; · <strong>&lt;u&gt;H&lt;/u&gt;" in html
+    assert "<li>linea &lt;s&gt;7&lt;/s&gt; · &lt;q&gt;X&lt;/q&gt; · 1 h" in html
 
 
 # ============================== R23 ============================== #
@@ -280,6 +315,19 @@ def test_f088_r25_resultado_aplicar_lo_elegido_manda_lo_marcado() -> None:
 
 
 @sin_node
+def test_f088_r25_resultado_anadir_va_a_confirmar_por_ejecutar() -> None:
+    """Ciclo 1: «Añadir» en el modal de RESULTADO manda `dec.anadir` y la
+    obra va por `ejecutar` (`plan.sincronos`), sin pisar nada."""
+    todo_anadir = ("function (h) { return h.replace(/ checked/g, '')"
+                   ".replace(/(data-op='anadir')/g, '$1 checked'); }")
+    out = _resultado([CONFLICTO, OTRO], None, elegir=todo_anadir)
+    assert out["log"] == [["confirmar", {
+        "pisar": [],
+        "anadir": ["obr-10::501|20261015|1", "obr-10::501|20261016|1"],
+        "dejar": []}, ["obr-10"]]]
+
+
+@sin_node
 def test_f088_r25_resultado_sin_nada_que_pisar_ni_anadir_cierra() -> None:
     todo_dejar = ("function (h) { return h.replace(/ checked/g, '')"
                   ".replace(/(data-op='dejar')/g, '$1 checked'); }")
@@ -316,6 +364,16 @@ def test_f088_r27_resultado_cuenta_y_marca_las_anadidas() -> None:
     assert ("→ linea 78 (añadida junto a las lineas 9001, &lt;b&gt;2&lt;/b&gt;)"
             "</li>") in html
     assert "→ linea 79</li>" in html
+
+
+@sin_node
+def test_f088_obs1_resultado_escapa_parte_y_codigo() -> None:
+    r = {"escritas": [{"parte_cod": "<b>P</b>", "hora_codigo": "<u>H</u>",
+                       "can": 8, "hmores_ide": "<s>1</s>"}]}
+    html = _ejecutar_js(["esc", "num", "resultadoHtml"],
+                        "resultadoHtml(" + json.dumps(r) + ")")
+    assert ("<li>&lt;b&gt;P&lt;/b&gt; · &lt;u&gt;H&lt;/u&gt; · 8 h → linea "
+            "&lt;s&gt;1&lt;/s&gt;</li>") in html
 
 
 @sin_node
