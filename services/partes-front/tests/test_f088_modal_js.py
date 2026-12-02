@@ -246,7 +246,7 @@ FUNCIONES_RESULTADO = ["esc", "fechaLegible", "num", "claveConGrupo",
                        "conflictosHtml", "resultadoHtml", "seccionObra",
                        "resultadoGrupoHtml", "encoladoGrupoHtml",
                        "obraTexto", "planEnvio", "decisionesConflictos",
-                       "elegidasDe", "mostrarResultadoGrupos"]
+                       "mostrarResultadoGrupos"]
 
 
 def _resultado(conflictos, dec, elegir="function (h) { return h; }"):

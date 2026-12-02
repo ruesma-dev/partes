@@ -19,7 +19,6 @@ from application.services.pisado import (
     motivo_anadida,
 )
 from interface_adapters.resultado_json import resultado_a_dict
-from tests import f072_comun as c72
 from tests.test_f053_pipeline_pisado import (
     CERRADO,
     CLAVE,
@@ -41,6 +40,8 @@ from tests.test_f053_pipeline_pisado import (
     _parte,
     _pipeline,
 )
+
+from tests import f072_comun as c72
 
 CLAVE_CIV = f"{REC}|{FECHA}|30"
 MOTIVO_9001 = ("anadida: convive con la linea 9001 del parte PT26/00314; "

@@ -19,8 +19,10 @@ import json
 from application.services.reparto_obras import agregar_ejecucion, listado_grupo
 from infrastructure.database.parte_repository import ParteReviewRepository
 from tests.dobles import FabricaSesionSqlite, estados_sigrid, sembrar_registros
-from tests.test_f002_publisher import PAYLOAD
-from tests.test_f002_publisher import publisher  # noqa: F401  (fixture)
+from tests.test_f002_publisher import (
+    PAYLOAD,
+    publisher,  # noqa: F401  (fixture)
+)
 from tests.test_f022_aprobar_seleccion import (  # noqa: F401  (fixture)
     PERSONA_A,
     Sv5Falso,

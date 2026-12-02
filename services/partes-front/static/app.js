@@ -4313,13 +4313,6 @@ var FiltrosSesion = (function () {
     return dec;
   }
 
-  /* F-088 (R26): lo dejado en «No registrar» vuelve asi en el modal de
-     resultado; lo demas, con «Pisar». */
-  function elegidasDe(dec) {
-    var elegidas = {};
-    ((dec && dec.dejar) || []).forEach(function (k) { elegidas[k] = "dejar"; });
-    return elegidas;
-  }
 
   function resultadoHtml(r) {
     var partes = (r.partes || []).filter(function (p) { return p.creado; })
@@ -4503,6 +4496,9 @@ var FiltrosSesion = (function () {
   function mostrarResultadoGrupos(peticion, plan, respuestas, contexto,
                                   franq, dec) {
     var html = "", sondeos = [], pendientes = [], decididas = [];
+    // F-088 (R26): lo dejado en «No registrar» vuelve asi; lo demas, «Pisar».
+    var elegidas = {};
+    ((dec && dec.dejar) || []).forEach(function (k) { elegidas[k] = "dejar"; });
     [respuestas.sincrono, respuestas.cola].forEach(function (r) {
       if (!r) return;
       html += resultadoRepartosHtml(r.repartos);           // F-046
@@ -4540,7 +4536,7 @@ var FiltrosSesion = (function () {
     pendientes.forEach(function (g) {
       html += "<hr><p><strong>" + esc(obraTexto(g)) + "</strong></p>"
         + conflictosHtml(g.pendientes_confirmacion, g.clave,
-                         elegidasDe(dec));                 // F-088 (R26)
+                         elegidas);                        // F-088 (R26)
     });
     var sondeo = { terminado: !sondeos.length, soltar: function () {} };
     var acciones = [];
