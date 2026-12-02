@@ -2,7 +2,7 @@
 
 Escritas con D1–D7 en (a) (`design.md` §11). M0 la pasa el líder ANTES de T1 (solo lectura); si cambia D1, se enmiendan R6 y estas tareas.
 
-- [ ] T0: M0 de `design.md` §7 (lectura P, solo lectura) y resultado anotado en `progress/spec_F-088.md`  |  Verificación: MANUAL (líder) — la consulta exacta está en `design.md` §7
+- [x] T0: M0 de `design.md` §7 (lectura P, solo lectura) y resultado anotado en `progress/spec_F-088.md`  |  Verificación: MANUAL (líder) — la consulta exacta está en `design.md` §7
 - [ ] T1: Tests en ROJO de sv5 `tests/test_f088_pipeline_anadir.py` (R1–R12) y `tests/test_f088_contrato.py` (R13, R14)  |  Verificación: `pytest services/partes-transfer/tests/test_f088_pipeline_anadir.py services/partes-transfer/tests/test_f088_contrato.py` falla por lo que falta (traza RED en `progress/impl_F-088.md`)
 - [ ] T2: sv5 `pisado.py`: `MOTIVO_ANADIDA` y `motivo_anadida` (singular, plural, recorte a 255)  |  Verificación: `pytest services/partes-transfer/tests/test_f088_pipeline_anadir.py -k motivo`
 - [ ] T3: sv5 `registro_models.py` (`ResultadoRegistro.anadidas`) y `registro_pipeline.py` (`anadir_claves`, clave ambigua, `junto_a`/`motivo` tras la relectura, `_log_anadida`, docstring del paso 9)  |  Verificación: `pytest services/partes-transfer/tests/test_f088_pipeline_anadir.py services/partes-transfer/tests/test_f053_pipeline_pisado.py`
