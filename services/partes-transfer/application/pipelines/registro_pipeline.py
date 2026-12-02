@@ -112,6 +112,12 @@ Pasos (patron Pipeline; el preflight ejecuta 1-7 y la escritura 1-9):
      F-053: si una pisada cambio antes de ponerla a 0 (sigue con horas en
      un parte En registro), la nueva sale `pisada_no_anulada: ...`. Todo
      bajo el lock; una relectura que falla tumba la peticion (R14).
+     F-088: un conflicto confirmado para ANADIR (`anadir_claves`) escribe
+     la nueva con el INSERT de siempre, sin pisadas, y no toca las que
+     chocan: en Sigrid quedan las dos. La escrita confirmada al releer
+     lleva `junto_a` y `motivo` (`anadida: ...`) y un INFO `[registro]
+     anadida`; la clave va en `anadidas`. Una clave en las dos listas no
+     se escribe (WARNING `decision_ambigua`).
 """
 from __future__ import annotations
 
@@ -149,6 +155,7 @@ from application.services.parte_abierto import (
 from application.services.pisado import (
     choques,
     es_incidencia,
+    motivo_anadida,
     motivo_incidencia_en_sigrid,
     motivo_linea_enlazada,
     origen_linea,
@@ -864,25 +871,37 @@ class RegistroPipeline:
     # --------------------- FASE 2b: REGISTRAR --------------------- #
     def registrar(self, ctx: ContextoRegistro, *,
                   pisar_claves: set[str] | None = None,
-                  usuario: str | None = None) -> ResultadoRegistro:
+                  usuario: str | None = None,
+                  anadir_claves: set[str] | None = None) -> ResultadoRegistro:
         """Evalua el estado escrito y escribe, todo bajo el MISMO lock.
 
         Que la evaluacion entre dentro del lock es lo que garantiza R20:
         entre que se lee el parte, el correlativo, las synckeys y los
         conflictos y se termina de escribir, ninguna otra escritura
         —de cola o de HTTP— toca Sigrid.
+
+        F-088: `anadir_claves` son los conflictos que se escriben junto a
+        las lineas que chocan, sin tocarlas (solo por HTTP sincrono).
         """
         if ctx is None:
             raise ValueError(
                 "registrar necesita el ContextoRegistro de preparar(...)")
         with self._lock:
             return self._registrar_bajo_lock(
-                ctx, pisar_claves=pisar_claves, usuario=usuario)
+                ctx, pisar_claves=pisar_claves, usuario=usuario,
+                anadir_claves=anadir_claves)
 
     def _registrar_bajo_lock(self, ctx: ContextoRegistro, *,
                              pisar_claves: set[str] | None,
-                             usuario: str | None) -> ResultadoRegistro:
+                             usuario: str | None,
+                             anadir_claves: set[str] | None = None
+                             ) -> ResultadoRegistro:
         pisar = {str(k) for k in (pisar_claves or set())}
+        anadir = {str(k) for k in (anadir_claves or set())}
+        # F-088 (R4): una clave en las dos listas no se pisa ni se anade.
+        ambiguas = pisar & anadir
+        pisar -= ambiguas
+        anadir -= ambiguas
         pf = self._evaluar(ctx)
         destino = pf.obra_destino
 
@@ -901,11 +920,22 @@ class RegistroPipeline:
         )
 
         # Conflictos NO confirmados -> esas lineas no se tocan.
+        # F-088 (R1, R3): las anadidas se escriben sin tocar lo que choca;
+        # `anadida_de` guarda, por registro, con que lineas convive.
         bloqueadas: set[int] = set()
+        anadida_de: dict[int, tuple[list[LineaSigrid], str | None]] = {}
         for c in pf.conflictos:
             if c.clave in pisar:
                 res.pisadas.append(c.clave)
+            elif c.clave in anadir:
+                res.anadidas.append(c.clave)
+                for rid in c.registros:
+                    anadida_de[rid] = (c.lineas, c.parte_cod)
             else:
+                if c.clave in ambiguas:
+                    # R4: sin nombres ni DNIs.
+                    logger.warning("[registro] decision_ambigua clave=%s",
+                                   c.clave)
                 res.pendientes_confirmacion.append(c)
                 bloqueadas.update(c.registros)
 
@@ -1029,6 +1059,9 @@ class RegistroPipeline:
                 self._log_ciz_movido(ls, e, mapa)
             if e["registro_id"] in hermanos:
                 self._confirmar_hermano(e, mapa)
+            junto = anadida_de.get(e["registro_id"])
+            if junto is not None:
+                self._marcar_anadida(e, *junto, usuario=usuario)
         pisadas = sorted({i for ides in pisadas_de.values() for i in ides})
         vivas: dict[int, LineaSigrid] = {}
         if pisadas:
@@ -1080,6 +1113,26 @@ class RegistroPipeline:
         else:
             logger.warning("[registro] ciz_mismo_dia_no_escrito "
                            "registro_id=%s", e["registro_id"])
+
+    @staticmethod
+    def _marcar_anadida(e: dict, lineas: list[LineaSigrid],
+                        parte_cod: str | None, *,
+                        usuario: str | None) -> None:
+        """F-088 (R3, R8): la escrita confirmada que se anadio junto a las
+        que chocaban lleva `junto_a` (ides ordenados, sin repetir) y
+        `motivo`, y deja un INFO con el origen de cada una. Sin nombres,
+        DNIs ni `tex`."""
+        por_ide = {int(ls.ide): ls for ls in lineas}
+        junto = sorted(por_ide)
+        e["junto_a"] = junto
+        e["motivo"] = motivo_anadida(junto, parte_cod)
+        logger.info(
+            "[registro] anadida registro_id=%s hmores_ide=%s hmoide=%s "
+            "junto_a=%s origen=%s usuario=%s", e["registro_id"],
+            e.get("hmores_ide"), e["hmoide"],
+            ",".join(str(i) for i in junto),
+            ",".join(origen_linea(por_ide[i].synckey) for i in junto),
+            usuario)
 
     @staticmethod
     def _log_pisada_a_cero(ls: LineaSigrid, registros: list[int]) -> None:
@@ -1218,7 +1271,10 @@ class RegistroPipeline:
     # ------------------------------------------------------------- #
     def ejecutar(self, *, obra: ObraEntrada, lineas: list[LineaEntrada],
                  pisar_claves: set[str] | None = None,
-                 usuario: str | None = None) -> ResultadoRegistro:
-        """Las dos fases seguidas (firma y comportamiento de siempre)."""
+                 usuario: str | None = None,
+                 anadir_claves: set[str] | None = None) -> ResultadoRegistro:
+        """Las dos fases seguidas (firma y comportamiento de siempre; F-088
+        anade `anadir_claves`, opcional)."""
         ctx = self.preparar(obra=obra, lineas=lineas)
-        return self.registrar(ctx, pisar_claves=pisar_claves, usuario=usuario)
+        return self.registrar(ctx, pisar_claves=pisar_claves, usuario=usuario,
+                              anadir_claves=anadir_claves)

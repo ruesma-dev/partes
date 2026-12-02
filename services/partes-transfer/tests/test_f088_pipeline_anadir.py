@@ -380,7 +380,7 @@ def test_f088_r12_otra_linea_despues_choca_con_las_dos() -> None:
     r = _pipeline(cli).ejecutar(obra=_obra(), lineas=[_lin(502)])
     (c,) = r.pendientes_confirmacion
     assert c.clave == CLAVE
-    assert sorted(ls.ide for ls in c.lineas) == [9001, nueva]
+    assert sorted(ls.ide for ls in c.lineas) == sorted([9001, nueva])
     assert r.escritas == []
 
 
