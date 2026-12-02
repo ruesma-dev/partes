@@ -110,7 +110,7 @@ def test_f088_r2_anadir_no_relee_pisadas() -> None:
 
 # ======================= R3: junto_a, motivo, anadidas ===================== #
 
-def test_f088_r3_escrita_con_junto_a_motivo_y_clave_en_anadidas() -> None:
+def test_f088_r3_escrita_con_junto_a_y_clave_en_anadidas() -> None:
     cli = _abierto(_fila(9001))
     r = _anadir(cli)
     (e,) = r.escritas
