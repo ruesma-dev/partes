@@ -1,7 +1,7 @@
 <!-- progress/mutacion_F-088.md -->
 # F-088 · Campaña de mutación
 
-Generado por `python -m harness.mutacion --feature F-088 --workers 3` el 2026-12-02 23:36.
+Generado por `python -m harness.mutacion --feature F-088 --workers 3` el 2026-12-03 01:21.
 
 ## Alcance
 
@@ -27,22 +27,22 @@ Origen del diff: **rama** (`9467c81bb84f191dfe7fd0f50481275880cd75f2` .. `featur
 |---|---|
 | Mutantes generados | 27 |
 | Mutantes evaluados | 23 |
-| Muertos | 19 |
-| Supervivientes | 4 (todos medidos: sin mapa no se poda) |
+| Muertos | 22 |
+| Supervivientes | 1 (todos medidos: sin mapa no se poda) |
 | Timeouts | 0 |
 | Indeterminados | 0 |
 | Timeouts repasados en serie | 0: ningún mutante agotó el reloj |
 | Sin veredicto (base rota) | 0 |
-| Tiempo total | 7402.4 s |
-| SHA de HEAD medido | `c8395647827fe34b248f6d7c65e3fd9470396a73` |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_p_wfvtnk/wk_0/services/partes-front` | 1030.2 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_p_wfvtnk/wk_0/services/partes-transfer` | 70.5 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_p_wfvtnk/wk_1/services/partes-front` | 1032.4 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_p_wfvtnk/wk_1/services/partes-transfer` | 73.3 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_p_wfvtnk/wk_2/services/partes-front` | 1066.8 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_p_wfvtnk/wk_2/services/partes-transfer` | 72.9 |
-| Media por mutante evaluado (s) | 321.8 |
-| Timeout efectivo por mutante (s) | 2134 — derivado de la línea base × 2.0 |
+| Tiempo total | 4345.8 s |
+| SHA de HEAD medido | `f6a92ca24e1c52dc48f0bfeb5575feaf53fce818` |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_dtvx7tec/wk_0/services/partes-front` | 836.3 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_dtvx7tec/wk_0/services/partes-transfer` | 41.1 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_dtvx7tec/wk_1/services/partes-front` | 852.3 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_dtvx7tec/wk_1/services/partes-transfer` | 38.3 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_dtvx7tec/wk_2/services/partes-front` | 860.3 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-088_dtvx7tec/wk_2/services/partes-transfer` | 37.0 |
+| Media por mutante evaluado (s) | 188.9 |
+| Timeout efectivo por mutante (s) | 1721 — derivado de la línea base × 2.0 |
 | Suelo configurado (s) | 600 |
 | Workers | 3 |
 | Un mutante por línea | sí — 27 generados → 23 candidatos, uno por línea |
@@ -56,7 +56,7 @@ Origen del diff: **rama** (`9467c81bb84f191dfe7fd0f50481275880cd75f2` .. `featur
 | Subconjuntos descartados | n/d |
 | Podados (sin ejecutar) | n/d |
 | Tiempo ahorrado por la poda (s) — derivado: podados × línea base | n/d |
-| Media por mutante juzgado con la suite entera (s) | 554.9 (23 mutantes) |
+| Media por mutante juzgado con la suite entera (s) | 287.8 (23 mutantes) |
 
 ## Cómo se juzgó
 
@@ -67,43 +67,10 @@ Origen del diff: **rama** (`9467c81bb84f191dfe7fd0f50481275880cd75f2` .. `featur
 
 Cada superviviente es una línea que ningún test comprueba de verdad, o una mutación equivalente. Distinguirlo es trabajo del implementer: ningún análisis puede quedarse sin completar al cerrar la feature.
 
-### 1. `services/partes-front/interface_adapters/web/app.py:2678` [booleano]
+### 1. `services/partes-front/interface_adapters/web/app.py:2701` [negacion]
 
-- Original: `{"ok": False,`
-- Mutado:   `{"ok": True,`
-- Juicio: MEDIDO
-
-#### Análisis (PENDIENTE del implementer)
-
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
-
-### 2. `services/partes-front/interface_adapters/web/app.py:2682` [negacion]
-
-- Original: `if any(set(claves[g]) & set(anadir[g]) for g in claves):`
-- Mutado:   `if not any(set(claves[g]) & set(anadir[g]) for g in claves):`
-- Juicio: MEDIDO
-
-#### Análisis (PENDIENTE del implementer)
-
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
-
-### 3. `services/partes-front/interface_adapters/web/app.py:2684` [booleano]
-
-- Original: `{"ok": False,`
-- Mutado:   `{"ok": True,`
-- Juicio: MEDIDO
-
-#### Análisis (PENDIENTE del implementer)
-
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
-
-### 4. `services/partes-front/interface_adapters/web/app.py:3529` [booleano]
-
-- Original: `{"ok": False, "error": "añadir no viaja por la cola: usa "`
-- Mutado:   `{"ok": True, "error": "añadir no viaja por la cola: usa "`
+- Original: `if anadir:`
+- Mutado:   `if not anadir:`
 - Juicio: MEDIDO
 
 #### Análisis (PENDIENTE del implementer)
@@ -115,10 +82,7 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 
 | Fichero:línea | Operador | Veredicto | Código |
 |---|---|---|---|
-| `services/partes-front/interface_adapters/web/app.py:2678` | booleano | superviviente | 0 |
-| `services/partes-front/interface_adapters/web/app.py:2682` | negacion | superviviente | 0 |
-| `services/partes-front/interface_adapters/web/app.py:2684` | booleano | superviviente | 0 |
-| `services/partes-front/interface_adapters/web/app.py:3529` | booleano | superviviente | 0 |
+| `services/partes-front/interface_adapters/web/app.py:2701` | negacion | superviviente | 0 |
 
 ## Ficheros sin mutantes
 
