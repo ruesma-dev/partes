@@ -4,7 +4,7 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-057** (2026-12-02, OK del humano: «ok a todo»; integrada en `dev`, **sin desplegar**: falta sv4 y después M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: **F-088** (`human_review` desde el 2026-12-03, a la espera del OK del humano). Última cerrada: **F-057** (2026-12-02, OK del humano: «ok a todo»; integrada en `dev`, **sin desplegar**: falta sv4 y después M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
 ## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; **sin desplegar**: falta sv4 y después M2)
 
@@ -38,6 +38,24 @@ Feature activa: ninguna. Última cerrada: **F-057** (2026-12-02, OK del humano: 
   que F-049 deja fuera (`test_f049_e12a_r39`). DA1–DA5 siguen en (a); ninguna reabierta.
 - Retoques: líneas de hoy, formato (rigor, Frontera, tabla de Decisiones), choque F-060 ⇒ F-081,
   ejemplo E10, T9 informativa. Sin preguntas bloqueantes para el humano.
+
+## F-088 · human_review 2026-12-03 (líder; reviewer APPROVED en 0cb2bbd, pasada 2, y evidencias en 754411c; copia `partes-wt-f088`)
+
+- Revisión: pasada 1 CHANGES_REQUESTED (67d8349: la suma de R22 no contaba las horas nuevas con la
+  forma real de `asdict(Conflicto)`; faltaba test de «Añadir» en el modal de resultado); ciclo 1 del
+  implementer; pasada 2 APPROVED (a9cd837); pasada de evidencias APPROVED (754411c, 293cd38).
+- T11 (líder): dos campañas de mutación. La 1 (c839564): 23 evaluados, 19 muertos, 4 supervivientes
+  en `web/app.py` (2678, 2684, 3529 reales, cubiertos en el ciclo 1; 2682 falso). La 2 (f6a92ca,
+  mismo código que 0cb2bbd): 22 muertos y 1 superviviente, el 2701, que la campaña 1 dio por muerto
+  y a mano tumba 8 tests. Es un falso superviviente intermitente de la campaña paralela, con causa
+  sin averiguar; análisis en `progress/mutacion_F-088.md`. **La justificación la acepta el humano
+  en la PARADA 2** (rigor `critico`); T11 sigue abierta hasta entonces.
+- Pendiente del humano: aceptar o no el 2701; permiso para T12–T13 (M1–M3 en modo pruebas, obra
+  0404); push de `azure-apps` (608e799); despliegue sv5 primero y sv4 después.
+- Automejoras propuestas por el reviewer, sin aplicar: revalidar todo no muerto antes de contarlo y
+  guardar su evidencia (`harness/mutacion.py`, genérica: iría también a `arnes-base`); en C4, que los
+  fixtures que imitan la respuesta de otro servicio salgan de su modelo; en C4 bis, reproducir a mano
+  un superviviente que otra campaña dio por muerto.
 
 ## F-088 · implementer (2026-12-02; copia `partes-wt-f088`)
 

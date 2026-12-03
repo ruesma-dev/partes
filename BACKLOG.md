@@ -9,7 +9,7 @@ Resumen: **82 features**, 19 abiertas y 63 terminadas. Por columna: 1 en Review,
 
 | # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | reviewer | specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo») | 2 | critico | `feature/F-088-anadir-linea-en-conflicto` |
+| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | humano | specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo») | 2 | critico | `feature/F-088-anadir-linea-en-conflicto` |
 
 ## Blocked
 
@@ -158,7 +158,7 @@ Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678
 
 ### F-088 · Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea
 
-estado **en QA / revisión** · spec aprobada el 2026-12-02 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-088-anadir-linea-en-conflicto`
+estado **en revisión humana** · spec aprobada el 2026-12-02 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-088-anadir-linea-en-conflicto`
 
 **Spec**: specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo»)
 
