@@ -91,7 +91,7 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 > en la misma copia, tumba 7 tests de `test_f088_envio.py` (7 failed, 10 passed).
 > **Decisión: ni test nuevo ni mutante equivalente.** Es un falso superviviente de la herramienta
 > (cada campaña paralela dio por vivo un mutante distinto que la otra mató; el código de salida 0 no
-> lo explica el informe, que no guarda la salida de pytest). Lo acepta o no el humano en la PARADA 2.
+> lo explica el informe, que no guarda la salida de pytest). Aceptado por el humano en la PARADA 2 (2026-12-03: «ok a la feature»).
 
 ## No muertos: código de salida
 
