@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **82 features**, 19 abiertas y 63 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 7 en To do, 11 en Backlog y 63 en Done.
+Resumen: **82 features**, 18 abiertas y 64 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 64 en Done.
 
 ## Review
 
@@ -31,7 +31,6 @@ _Ninguna feature en implementación._
 | F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
-| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | sin spec | 2 | critico | `feature/F-088-anadir-linea-en-conflicto` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
 | F-071 | Fecha de un parte incoherente con las páginas vecinas del mismo PDF o incompleta | sin spec | 4 | estandar | `feature/F-071-fecha-coherente-paginas` |
 
@@ -55,6 +54,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | push de azure-apps 608e799 (humano); desplegar sv5 y después sv4 (humano); T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano | 2 | critico |
 | F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | desplegar sv4 (humano) y después M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7 | 7 | estandar |
 | F-085 | Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid | 2026-11-28 | 2026-11-28 |  | 1 | critico |
 | F-084 | Pestaña de partes con problemas (sustituidos, sin obra, sin fecha o sin leer) para verlos y conciliarlos a mano | 2026-11-27 | 2026-11-27 |  | 2 | critico |
@@ -154,14 +154,6 @@ estado **to do (comprometida)** · prioridad 2 · rigor `express` · SDD no · r
 **Spec**: sin spec
 
 Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.
-
-### F-088 · Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea
-
-estado **to do (comprometida)** · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-088-anadir-linea-en-conflicto`
-
-**Spec**: sin spec
-
-Pedida por el humano el 2026-12-02: «cuando se registra un parte en sigrid, ahora esta la posibilidad de pisar o cancelar si ya hay una linea para un item dado. hay que poner la psoibilidad de añadir la linea a mayores y que haya 2 lineas. por defecto se queda marcada la opcion de pisar». Cómo es hoy (F-053, leído en el código el 2026-12-02): sv5 llama conflicto a una línea de un parte ABIERTO de Sigrid con el mismo recurso, día y código de hora que la que se va a escribir, con horas y que no es de esa misma línea del portal (`pisado.choques`; en una obra agrupada, además la misma partida). El modal de aprobar la enseña con una casilla marcada por defecto: marcada, la línea de Sigrid se pone a 0 y se escribe la nueva (`pisar_claves`); sin marcar, la nueva no se escribe y queda en `conflicto`. Lo que se pide: una tercera opción por conflicto, «añadir», que escribe la línea nueva SIN tocar la de Sigrid, de modo que quedan las dos; «pisar» sigue siendo la opción por defecto. A DECIDIR EN LA SPEC: (1) si «añadir» vale también para lo que hoy se omite sin preguntar: horas que ya constan en un parte cerrado (`parte_cerrado`), línea enlazada a albarán, factura, dedicación o nómina (`linea_enlazada`, que no se puede poner a 0) e incidencia que ya consta (`incidencia_en_sigrid`, donde añadir la duplicaría); (2) cómo viaja la decisión de sv4 a sv5 (hoy `pisar_claves`) y qué pasa por el canal en cola, que hoy vacía las claves porque pisar es una decisión humana; (3) qué ve después «Sincronizar con Sigrid» (F-052) y qué pasa al reaprobar o al reajustar por reparto (F-046) una línea que convive con otra: que no vuelva a salir como conflicto en cada pasada; (4) el efecto en el cómputo del día (franquicia F-056, extras) cuando Sigrid suma las dos; (5) el rastro: quién eligió añadir y sobre qué línea. Servicios: sv4 (modal y envío) y sv5 (escritura). Cruza la frontera: `azure-apps/partes.md` describe el contrato de conflictos. Rigor crítico: cambia lo que se escribe en Sigrid.
 
 ### F-070 · sv3: un parte no sustituye a otro del mismo PDF
 
@@ -274,6 +266,16 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-088 · Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea
+
+estado **terminada** · cerrada el 2026-12-03 · spec aprobada el 2026-12-02 · OK del humano el 2026-12-03 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-088-anadir-linea-en-conflicto`
+
+**Spec**: specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo»)
+
+**Pendiente**: push de azure-apps 608e799 (humano); desplegar sv5 y después sv4 (humano); T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano
+
+Pedida por el humano el 2026-12-02: «cuando se registra un parte en sigrid, ahora esta la posibilidad de pisar o cancelar si ya hay una linea para un item dado. hay que poner la psoibilidad de añadir la linea a mayores y que haya 2 lineas. por defecto se queda marcada la opcion de pisar». Cómo es hoy (F-053, leído en el código el 2026-12-02): sv5 llama conflicto a una línea de un parte ABIERTO de Sigrid con el mismo recurso, día y código de hora que la que se va a escribir, con horas y que no es de esa misma línea del portal (`pisado.choques`; en una obra agrupada, además la misma partida). El modal de aprobar la enseña con una casilla marcada por defecto: marcada, la línea de Sigrid se pone a 0 y se escribe la nueva (`pisar_claves`); sin marcar, la nueva no se escribe y queda en `conflicto`. Lo que se pide: una tercera opción por conflicto, «añadir», que escribe la línea nueva SIN tocar la de Sigrid, de modo que quedan las dos; «pisar» sigue siendo la opción por defecto. A DECIDIR EN LA SPEC: (1) si «añadir» vale también para lo que hoy se omite sin preguntar: horas que ya constan en un parte cerrado (`parte_cerrado`), línea enlazada a albarán, factura, dedicación o nómina (`linea_enlazada`, que no se puede poner a 0) e incidencia que ya consta (`incidencia_en_sigrid`, donde añadir la duplicaría); (2) cómo viaja la decisión de sv4 a sv5 (hoy `pisar_claves`) y qué pasa por el canal en cola, que hoy vacía las claves porque pisar es una decisión humana; (3) qué ve después «Sincronizar con Sigrid» (F-052) y qué pasa al reaprobar o al reajustar por reparto (F-046) una línea que convive con otra: que no vuelva a salir como conflicto en cada pasada; (4) el efecto en el cómputo del día (franquicia F-056, extras) cuando Sigrid suma las dos; (5) el rastro: quién eligió añadir y sobre qué línea. Servicios: sv4 (modal y envío) y sv5 (escritura). Cruza la frontera: `azure-apps/partes.md` describe el contrato de conflictos. Rigor crítico: cambia lo que se escribe en Sigrid.
 
 ### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
 

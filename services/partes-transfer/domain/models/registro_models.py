@@ -385,6 +385,9 @@ class ResultadoRegistro:
     omitidas: list[dict] = field(default_factory=list)   # {registro_id, motivo}
     ya_registradas: list[int] = field(default_factory=list)
     pisadas: list[str] = field(default_factory=list)     # claves pisadas
+    # F-088 (R3): claves «anadidas» (la nueva se escribe junto a las que
+    # chocan, que no se tocan); sus escritas llevan `junto_a` y `motivo`.
+    anadidas: list[str] = field(default_factory=list)
     # F-053 (R12, DA7): pisadas que, releidas por `ide` tras escribir, ya
     # no tienen horas (puestas a 0; sustituye a `borradas`).
     anuladas: int = 0

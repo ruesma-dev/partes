@@ -22,7 +22,7 @@ import logging
 import os
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -195,6 +195,8 @@ class Preparado:
     grupos: list[GrupoObra]
     claves: dict[str, list[str]]
     datos: dict
+    # F-088 (R15): las claves de anadir de cada grupo, sin su prefijo.
+    anadir: dict[str, list[str]] = field(default_factory=dict)
 
 #: F-032 (R22, R25). Aviso del preflight de una obra con alguna linea sin
 #: calendario de Sesame (trabajador sin fila en `festivos_trabajador`, o la
@@ -2666,17 +2668,39 @@ def build_app(
                  "error": "con varias obras, cada clave que pisar tiene que "
                           f"llevar su obra (<obra>{SEPARADOR_CLAVE}<clave>)"},
                 status_code=422)
-        return Preparado(grupos=grupos, claves=claves, datos=datos)
+        # F-088 (R15, R16): las de anadir se reparten igual; una clave que
+        # se pide pisar y anadir a la vez no llega a sv5.
+        anadir = repartir_claves(
+            [str(k) for k in (body.get("anadir_claves") or [])],
+            [g.clave for g in grupos])
+        if anadir is None:
+            return JSONResponse(
+                {"ok": False,
+                 "error": "con varias obras, cada clave que añadir tiene que "
+                          f"llevar su obra (<obra>{SEPARADOR_CLAVE}<clave>)"},
+                status_code=422)
+        if any(set(claves[g]) & set(anadir[g]) for g in claves):
+            return JSONResponse(
+                {"ok": False,
+                 "error": "una clave no puede pisarse y añadirse a la vez"},
+                status_code=422)
+        return Preparado(grupos=grupos, claves=claves, datos=datos,
+                         anadir=anadir)
 
     def _payload_grupo(grupo: GrupoObra, claves: list[str],
-                       actor: str | None) -> dict:
+                       actor: str | None, anadir=()) -> dict:
         """El payload de sv5 de una obra: la forma de siempre (R33).
 
         `actor` viene por parametro y no se resuelve aqui: la identidad se
-        lee en UN solo sitio (F-017 R10).
+        lee en UN solo sitio (F-017 R10). F-088 (R15): `anadir_claves` solo
+        viaja si hay alguna, para que el payload sin «anadir» siga siendo
+        el de siempre.
         """
-        return {"obra": grupo.obra, "lineas": grupo.lineas,
-                "pisar_claves": claves, "usuario": actor}
+        payload = {"obra": grupo.obra, "lineas": grupo.lineas,
+                   "pisar_claves": claves, "usuario": actor}
+        if anadir:
+            payload["anadir_claves"] = list(anadir)
+        return payload
 
     def _rechazo_ambito(error: str, **extra) -> JSONResponse:
         return JSONResponse(dict({"ok": False, "error": error}, **extra),
@@ -3452,8 +3476,9 @@ def build_app(
         # el registro; el override de F-003 se retiro y se ignora.
         ejecutados = []
         for grupo in preparado.grupos:
-            resultado = _ejecutar_grupo(grupo, preparado.claves[grupo.clave],
-                                        actor)
+            resultado = _ejecutar_grupo(
+                grupo, preparado.claves[grupo.clave], actor,
+                anadir=preparado.anadir.get(grupo.clave, ()))   # F-088
             _trazar(resultado, grupo.registro_ids, actor=actor)
             ejecutados.append(dict(resultado, clave=grupo.clave,
                                    obra=grupo.obra,
@@ -3464,12 +3489,12 @@ def build_app(
             franquicias))
 
     def _ejecutar_grupo(grupo: GrupoObra, claves: list[str],
-                        actor: str | None) -> dict:
+                        actor: str | None, anadir=()) -> dict:
         """El registro sincrono de UNA obra. Una excepcion se queda en su
         obra (`ok` falso, sus lineas a `error`): las demas siguen."""
         try:
             return dict(transfer_client.ejecutar(
-                _payload_grupo(grupo, claves, actor)))
+                _payload_grupo(grupo, claves, actor, anadir)))
         except Exception as exc:
             logger.warning("[transfer] registro de la obra %s fallo",
                            grupo.clave, exc_info=True)
@@ -3496,6 +3521,13 @@ def build_app(
             return JSONResponse(
                 {"ok": False, "error": "pisar conflictos no viaja por la "
                                        "cola: usa /api/aprobar/ejecutar"},
+                status_code=422)
+        # F-088 (R17): anadir tampoco: escribe una segunda linea junto a la
+        # que choca y es una decision humana del modal.
+        if body.get("anadir_claves"):
+            return JSONResponse(
+                {"ok": False, "error": "añadir no viaja por la cola: usa "
+                                       "/api/aprobar/ejecutar"},
                 status_code=422)
         if publisher is None and transfer_client is None:
             return JSONResponse(
