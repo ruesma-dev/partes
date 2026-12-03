@@ -14,7 +14,7 @@ checkpoints C1–C5, está en `git show a9cd837:progress/review_F-088.md`.
 
 `git diff --stat 0cb2bbd..0e4d947`: solo `progress/mutacion_F-088.md` y `.json`, además de mis
 propios informes. **Ni producción ni tests cambian** desde el SHA aprobado: el recálculo que sigue
-vale para 0cb2bbd. `python -m harness.tamano --feature F-088`: OK (review 112/140, impl 220/220).
+vale para 0cb2bbd. `python -m harness.tamano --feature F-088`: OK (review 114/140, impl 220/220).
 Aunque no hacía falta, pasé `ARNES_SIN_CACHE=1 bash harness/init.sh` entero: **EXIT 0**, «ENTORNO
 LISTO». Suites: 2555, 74, 579, 2989, 4334 y 2024 passed, sin ningún failed. Cobertura 100 % (46/46,
 critico). `CAPA E2E` N/A.
