@@ -54,8 +54,8 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
-| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | push de azure-apps 608e799 (humano); desplegar sv5 y después sv4 (humano); T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano | 2 | critico |
-| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | desplegar sv4 (humano) y después M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7 | 7 | estandar |
+| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557, sanas y sin errores de arranque). T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano | 2 | critico |
+| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | Desplegada el 2026-12-03 (sv4 r20261203175557). Falta M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7 | 7 | estandar |
 | F-085 | Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid | 2026-11-28 | 2026-11-28 |  | 1 | critico |
 | F-084 | Pestaña de partes con problemas (sustituidos, sin obra, sin fecha o sin leer) para verlos y conciliarlos a mano | 2026-11-27 | 2026-11-27 |  | 2 | critico |
 | F-082 | El portal siempre ofrece «Sin partida» al editar la partida (selector de la línea y menú de selección) | 2026-11-26 | 2026-11-26 |  | 2 | estandar |
@@ -273,7 +273,7 @@ estado **terminada** · cerrada el 2026-12-03 · spec aprobada el 2026-12-02 · 
 
 **Spec**: specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo»)
 
-**Pendiente**: push de azure-apps 608e799 (humano); desplegar sv5 y después sv4 (humano); T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano
+**Pendiente**: Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557, sanas y sin errores de arranque). T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano
 
 Pedida por el humano el 2026-12-02: «cuando se registra un parte en sigrid, ahora esta la posibilidad de pisar o cancelar si ya hay una linea para un item dado. hay que poner la psoibilidad de añadir la linea a mayores y que haya 2 lineas. por defecto se queda marcada la opcion de pisar». Cómo es hoy (F-053, leído en el código el 2026-12-02): sv5 llama conflicto a una línea de un parte ABIERTO de Sigrid con el mismo recurso, día y código de hora que la que se va a escribir, con horas y que no es de esa misma línea del portal (`pisado.choques`; en una obra agrupada, además la misma partida). El modal de aprobar la enseña con una casilla marcada por defecto: marcada, la línea de Sigrid se pone a 0 y se escribe la nueva (`pisar_claves`); sin marcar, la nueva no se escribe y queda en `conflicto`. Lo que se pide: una tercera opción por conflicto, «añadir», que escribe la línea nueva SIN tocar la de Sigrid, de modo que quedan las dos; «pisar» sigue siendo la opción por defecto. A DECIDIR EN LA SPEC: (1) si «añadir» vale también para lo que hoy se omite sin preguntar: horas que ya constan en un parte cerrado (`parte_cerrado`), línea enlazada a albarán, factura, dedicación o nómina (`linea_enlazada`, que no se puede poner a 0) e incidencia que ya consta (`incidencia_en_sigrid`, donde añadir la duplicaría); (2) cómo viaja la decisión de sv4 a sv5 (hoy `pisar_claves`) y qué pasa por el canal en cola, que hoy vacía las claves porque pisar es una decisión humana; (3) qué ve después «Sincronizar con Sigrid» (F-052) y qué pasa al reaprobar o al reajustar por reparto (F-046) una línea que convive con otra: que no vuelva a salir como conflicto en cada pasada; (4) el efecto en el cómputo del día (franquicia F-056, extras) cuando Sigrid suma las dos; (5) el rastro: quién eligió añadir y sobre qué línea. Servicios: sv4 (modal y envío) y sv5 (escritura). Cruza la frontera: `azure-apps/partes.md` describe el contrato de conflictos. Rigor crítico: cambia lo que se escribe en Sigrid.
 
@@ -283,7 +283,7 @@ estado **terminada** · cerrada el 2026-12-02 · spec aprobada el 2026-10-24 · 
 
 **Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
 
-**Pendiente**: desplegar sv4 (humano) y después M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7
+**Pendiente**: Desplegada el 2026-12-03 (sv4 r20261203175557). Falta M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7
 
 Observación 2 del reviewer de F-049 (progress/review_F-049.md), apuntada como feature por decisión del humano del 2026-10-23 («si a todo»). Si una celda de la matriz junta líneas de dos partes de la MISMA obra (F-050, varios partes) y solo cambia una, el otro parte no recibe el pedido compartido de recálculo: no es «tocado» (R23 de F-049) ni «afectado» (R38 excluye las líneas de la celda), pero la pasada completa de sv3 sí puede reescribir sus extra_auto; queda el residual R-g de F-043 en ese parte durante la pasada (~30 s). Propuesta: incluir en el pedido todo documento con líneas en la celda. Pendiente de spec.
 

@@ -850,7 +850,7 @@
       "spec_aprobada": "2026-10-24",
       "ok_humano": "2026-12-02",
       "fecha_cierre": "2026-12-02",
-      "pendiente": "desplegar sv4 (humano) y después M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7"
+      "pendiente": "Desplegada el 2026-12-03 (sv4 r20261203175557). Falta M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7"
     },
     {
       "id": "F-058",
@@ -1372,7 +1372,7 @@
       "spec_aprobada": "2026-12-02",
       "ok_humano": "2026-12-03",
       "fecha_cierre": "2026-12-03",
-      "pendiente": "push de azure-apps 608e799 (humano); desplegar sv5 y después sv4 (humano); T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano"
+      "pendiente": "Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557, sanas y sin errores de arranque). T12-T13 (M1-M3 en modo pruebas, obra 0404, con limpieza) con permiso expreso del humano"
     }
   ]
 }
