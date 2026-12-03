@@ -4,9 +4,9 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: «ok a la feature»; integrada en `dev`, **sin desplegar**: sv5 y después sv4; M1–M3 sin hacer). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; integrada en `dev`, **sin desplegar**: falta sv4 y después M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 sin hacer). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; falta M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
-## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; **sin desplegar**: falta sv4 y después M2)
+## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; desplegada el 2026-12-03, sv4 `r20261203175557`; falta M2)
 
 - Revisión: `progress/review_F-057.md`, sin cambios requeridos. `ARNES_SIN_CACHE=1 bash harness/init.sh`
   del reviewer: exit 0; sv4 4297 passed, 1 skipped; cobertura 100 % de 8 líneas cambiadas.
@@ -39,7 +39,11 @@ Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: 
 - Retoques: líneas de hoy, formato (rigor, Frontera, tabla de Decisiones), choque F-060 ⇒ F-081,
   ejemplo E10, T9 informativa. Sin preguntas bloqueantes para el humano.
 
-## F-088 · done 2026-12-03 (OK del humano: «ok a la feature»; reviewer APPROVED en 0cb2bbd, pasada 2, y evidencias en 754411c; copia `partes-wt-f088`; **sin desplegar**)
+## F-088 · done 2026-12-03 (OK del humano: «ok a la feature»; reviewer APPROVED en 0cb2bbd, pasada 2, y evidencias en 754411c; copia `partes-wt-f088`; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`)
+
+- Despliegue (humano, 2026-12-03): `redeploy_partes.ps1 -Solo sv5,sv4`. Comprobado por el líder
+  el 2026-12-04: las dos revisiones activas, 100 % del tráfico, `Healthy`; en Log Analytics, cero
+  `Traceback`/`ERROR`/`CRITICAL`, `Uvicorn running` en las dos y `CABLEADO` en sv4.
 
 - Cierre (líder, 2026-12-03): el OK a la feature acepta también el superviviente 2701 como falso
   (T11 marcada). T12–T13 (M1–M3) siguen abiertas: necesitan permiso expreso del humano.
