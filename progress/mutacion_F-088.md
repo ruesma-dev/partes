@@ -73,10 +73,25 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `if not anadir:`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (implementer, 2026-12-03)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> **No es un hueco de tests.** `_payload_grupo` mete `anadir_claves` en el payload a sv5 solo si hay
+> alguna (R15, F-022 R33). Con `if not anadir:` las peticiones con «añadir» llegan a sv5 sin la lista
+> y las que no lo llevan cambian de forma; varios tests lo comprueban.
+> Reproducción a mano, en una copia aislada de HEAD f01b103 (`git archive HEAD` completo a una carpeta
+> del scratchpad; `sed -i '2701s/if anadir:/if not anadir:/'` en
+> `services/partes-front/interface_adapters/web/app.py`; desde `services/partes-front`,
+> `python -m pytest tests/test_f088_envio.py -q -p no:cacheprovider`): **5 failed, 12 passed**:
+> `test_f088_r15_una_obra_sin_prefijo_va_a_ella`, `test_f088_r15_varias_obras_cada_una_las_suyas`,
+> `test_f088_r15_sin_anadir_el_payload_es_el_de_siempre` (`{'anadir_clav…'} == {'lineas', …}`),
+> `test_f088_r15_la_traza_guarda_el_motivo_de_sv5` y `test_f088_r16_claves_distintas_si_viajan`
+> (`[] == ['501|20260302|1']`). Sin el mutante, el fichero da 17 passed en la copia de trabajo. La
+> campaña 1 (sobre c839564, f6a92ca) lo dio por **muerto**, y esa línea no ha cambiado desde entonces.
+> Caso espejo: el 2682 (`if any(` → `if not any(`) sobrevivió en la campaña 1 y murió en esta; a mano,
+> en la misma copia, tumba 7 tests de `test_f088_envio.py` (7 failed, 10 passed).
+> **Decisión: ni test nuevo ni mutante equivalente.** Es un falso superviviente de la herramienta
+> (cada campaña paralela dio por vivo un mutante distinto que la otra mató; el código de salida 0 no
+> lo explica el informe, que no guarda la salida de pytest). Lo acepta o no el humano en la PARADA 2.
 
 ## No muertos: código de salida
 
@@ -90,31 +105,50 @@ Cada uno tiene líneas en alcance y el generador no ha sacado de ellas ni un mut
 
 ### `services/partes-front/infrastructure/transfer/transfer_queue_publisher.py` — 3 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración (implementer, 2026-12-03)
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Las 3 líneas: una del docstring del módulo (línea 16), un comentario y la entrada
+> `"anadir_claves": [],` del sobre. Docstring y comentario no se mutan; la entrada es una lista vacía
+> literal sin operador que el generador sepa cambiar. El cambio lo cubre
+> `test_f088_r17_el_sobre_lleva_siempre_anadir_vacia` (`test_f088_envio.py`): el sobre lleva `[]`
+> aunque el payload traiga claves.
 
 ### `services/partes-transfer/domain/models/registro_models.py` — 3 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración (implementer, 2026-12-03)
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Las 3 líneas: dos de comentario y la declaración
+> `anadidas: list[str] = field(default_factory=list)` de `ResultadoRegistro`. Es una declaración de
+> campo, sin operador ni condición. La cubren `test_f088_r3_escrita_con_junto_a_y_clave_en_anadidas`
+> (`r.anadidas == [CLAVE]`) y `test_f088_r13_resultado_a_dict_lleva_anadidas` (vacía por defecto).
 
 ### `services/partes-transfer/interface_adapters/api/app.py` — 7 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración (implementer, 2026-12-03)
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Las 7 líneas: dos del docstring del módulo, dos de comentario, la declaración
+> `anadir_claves: list[str] = Field(default_factory=list)` de `PeticionIn` y el argumento
+> `anadir_claves=set(p.anadir_claves)` de la llamada a `pipeline.ejecutar` (más la línea `usuario=`,
+> que solo gana la coma). No hay operador ni condición que mutar. Las cubren
+> `test_f088_r13_peticion_sin_el_campo_lo_deja_vacio` (el defecto `[]`),
+> `test_f088_r13_ejecutar_con_anadir_claves_por_http` (llega al pipeline: `anadidas`, `junto_a` y la
+> línea de 5 h intacta) y `test_f088_r13_ejecutar_sin_el_campo_como_hoy` (`test_f088_contrato.py`).
 
 ### `services/partes-transfer/interface_adapters/queue/transfer_consumer.py` — 4 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración (implementer, 2026-12-03)
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Las 4 líneas son del docstring del módulo: F-088 no cambia código del consumidor, que ya ignoraba
+> todo lo que no lee del sobre. Nada que mutar. Aun así, el comportamiento que describe lo comprueba
+> `test_f088_r14_la_cola_no_anade` (`test_f088_contrato.py`): un sobre con `anadir_claves` no añade
+> ni escribe, y el conflicto queda en `pendientes_confirmacion`.
 
 ### `services/partes-transfer/interface_adapters/resultado_json.py` — 3 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración (implementer, 2026-12-03)
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Las 3 líneas: dos de comentario y la entrada `"anadidas": r.anadidas,` del diccionario. Es una
+> clave con su valor, sin operador que mutar. La cubren `test_f088_r13_resultado_a_dict_lleva_anadidas`,
+> `test_f088_r3_escrita_con_junto_a_y_clave_en_anadidas` (`d["anadidas"] == [CLAVE]`) y
+> `test_f088_r13_ejecutar_con_anadir_claves_por_http` (la respuesta HTTP la lleva).
 
