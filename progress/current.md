@@ -4,7 +4,7 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 sin hacer). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; falta M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; falta M2). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
 ## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; desplegada el 2026-12-03, sv4 `r20261203175557`; falta M2)
 
@@ -44,6 +44,13 @@ Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: 
 - Despliegue (humano, 2026-12-03): `redeploy_partes.ps1 -Solo sv5,sv4`. Comprobado por el líder
   el 2026-12-04: las dos revisiones activas, 100 % del tráfico, `Healthy`; en Log Analytics, cero
   `Traceback`/`ERROR`/`CRITICAL`, `Uvicorn running` en las dos y `CABLEADO` en sv4.
+- M1–M3 (T12–T13), 2026-12-04, con permiso del humano («push hecho haz las pruebas»): las pasó el
+  implementer en local y modo pruebas (obra 0404, `PRUEBA-IA`), `progress/manual_F-088.md`. M1 OK
+  salvo el último texto: reaprobar L2 da 422 «ya registrada(s)» en el portal (no llega a sv5), no
+  «ya estaban registradas»; no duplica. M2 OK. M3 OK: el líder comprobó después, solo lectura, que en
+  Sigrid no queda nada de 417410–417412 ni del parte 2888598 y que siguen las 7 `PRUEBA-IA` antiguas
+  (el `= 0` de §7 no se da por ellas); 26110–26112 `borrado_sigrid` y el documento en la papelera.
+  Abierto (humano): corregir o no el texto esperado de §7 M1.
 
 - Cierre (líder, 2026-12-03): el OK a la feature acepta también el superviviente 2701 como falso
   (T11 marcada). T12–T13 (M1–M3) siguen abiertas: necesitan permiso expreso del humano.

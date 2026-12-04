@@ -14,6 +14,6 @@ Escritas con D1–D7 en (a) (`design.md` §11). M0 la pasa el líder ANTES de T1
 - [x] T9: `docs/ARCHITECTURE.md` (doble canal y semántica 16) y el test de R29  |  Verificación: `pytest services/partes-front/tests/test_f088_envio.py -k r29`
 - [x] T10: `azure-apps/partes.md` (`design.md` §9) en commit aparte en `azure-apps`, con `git pull --rebase` antes; sin push  |  Verificación: `git -C C:\Users\pgris\PycharmProjects\azure-apps log -1 --stat` muestra solo `partes.md`
 - [x] T11: Cobertura de lo cambiado ≥ 90 % y campaña de mutación del nivel `critico` (cero supervivientes sin justificación aceptada por el humano)  |  Verificación: lo que mide `bash harness/init.sh` y `python -m harness.mutacion` (informe en `progress/`)
-- [ ] T12: M1 y M2 en local y modo pruebas (obra 0404, `PRUEBA-IA`)  |  Verificación: MANUAL (humano) — pasos y lecturas exactas en `design.md` §7
-- [ ] T13: M3, limpieza de la prueba  |  Verificación: MANUAL (humano) — `python prueba_escritura_sigrid.py limpiar --ejecutar` y Lectura S `SELECT COUNT(*) FROM hmores WHERE tex = 'PRUEBA-IA'` = 0 (`design.md` §7)
+- [x] T12: M1 y M2 en local y modo pruebas (obra 0404, `PRUEBA-IA`)  |  Verificación: MANUAL (humano) — pasos y lecturas exactas en `design.md` §7
+- [x] T13: M3, limpieza de la prueba  |  Verificación: MANUAL (humano) — `python prueba_escritura_sigrid.py limpiar --ejecutar` y Lectura S `SELECT COUNT(*) FROM hmores WHERE tex = 'PRUEBA-IA'` = 0 (`design.md` §7)
 - [x] T14: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` exit 0
