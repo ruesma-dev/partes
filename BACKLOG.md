@@ -55,7 +55,7 @@ _Ninguna feature en implementación._
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
 | F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557). M1-M3 hechas el 2026-12-04 en local y modo pruebas (progress/manual_F-088.md): OK; Sigrid limpia. Abierto: el texto esperado al reaprobar L2 en design §7 M1 («ya estaban registradas») no se da porque el portal no reenvía líneas registrado (422 «ya registrada(s)»); corregir §7 o no, lo decide el humano | 2 | critico |
-| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | Desplegada el 2026-12-03 (sv4 r20261203175557). Falta M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7 | 7 | estandar |
+| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | Nada. Desplegada el 2026-12-03 (sv4 r20261203175557); M2 en verde el 2026-12-04 (progress/manual_F-057.md) | 7 | estandar |
 | F-085 | Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid | 2026-11-28 | 2026-11-28 |  | 1 | critico |
 | F-084 | Pestaña de partes con problemas (sustituidos, sin obra, sin fecha o sin leer) para verlos y conciliarlos a mano | 2026-11-27 | 2026-11-27 |  | 2 | critico |
 | F-082 | El portal siempre ofrece «Sin partida» al editar la partida (selector de la línea y menú de selección) | 2026-11-26 | 2026-11-26 |  | 2 | estandar |
@@ -283,7 +283,7 @@ estado **terminada** · cerrada el 2026-12-02 · spec aprobada el 2026-10-24 · 
 
 **Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
 
-**Pendiente**: Desplegada el 2026-12-03 (sv4 r20261203175557). Falta M2 (T10) en la obra 0404, con la consulta de solo lectura de design.md §7
+**Pendiente**: Nada. Desplegada el 2026-12-03 (sv4 r20261203175557); M2 en verde el 2026-12-04 (progress/manual_F-057.md)
 
 Observación 2 del reviewer de F-049 (progress/review_F-049.md), apuntada como feature por decisión del humano del 2026-10-23 («si a todo»). Si una celda de la matriz junta líneas de dos partes de la MISMA obra (F-050, varios partes) y solo cambia una, el otro parte no recibe el pedido compartido de recálculo: no es «tocado» (R23 de F-049) ni «afectado» (R38 excluye las líneas de la celda), pero la pasada completa de sv3 sí puede reescribir sus extra_auto; queda el residual R-g de F-043 en ese parte durante la pasada (~30 s). Propuesta: incluir en el pedido todo documento con líneas en la celda. Pendiente de spec.
 
