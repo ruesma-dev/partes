@@ -119,14 +119,8 @@ def test_f086_r1_tipos_convertibles_d2() -> None:
     assert conversion_clase.TIPOS_CONVERTIBLES == ("a_incidencia",)
 
 
-def test_f086_r1_es_ci_solo_con_clase_hora() -> None:
-    """R1 (F-085 R1): `incoherencia` decide «es CI*» y «es CIZ» con las
-    funciones de `clase_hora.py`, sin prefijos propios."""
-    import inspect
-    fuente = inspect.getsource(conversion_clase.incoherencia)
-    assert "es_codigo_incidencia(" in fuente and "es_codigo_fin(" in fuente
-    for prohibido in ('"CI"', "'CI'", '"CIZ"', "'CIZ'", "startswith("):
-        assert prohibido not in fuente, prohibido
+#: El test de fuente de R1 («es CI*» solo con `clase_hora.py`) es el de
+#: F-085 ampliado: `test_f085_r1_incoherencia_decide_con_clase_hora`.
 
 
 # ========================= R2 · punto fijo ========================== #
