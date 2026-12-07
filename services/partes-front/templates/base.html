@@ -137,6 +137,12 @@
           <div class="field"><label>Ordinarias</label><input type="number" id="addline-ord" class="input" step="0.5" min="0" value="8"></div>
           <div class="field"><label>Extra</label><input type="number" id="addline-extra" class="input" step="0.5" value="0" title="Admite negativos (p. ej. viernes: 8 y -2)"></div>
         </div>
+        <div class="field">
+          <label>Incidencia <span class="muted">(excluyente con las horas)</span></label>
+          <select id="addline-incidencia" class="input" title="Si eliges incidencia, las horas se ponen a 0; si pones horas, la incidencia se bloquea">
+            {% include "_opciones_incidencia.html" %}
+          </select>
+        </div>
         <p id="addline-status" class="form-status" hidden></p>
       </div>
       <div class="addline-foot">

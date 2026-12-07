@@ -2338,6 +2338,32 @@ var FiltrosSesion = (function () {
     return "/partes";
   }
 
+  /* Incidencia y horas son EXCLUYENTES (F-003; F-086 R13 la comparten
+     «Nuevo parte» y «Añadir línea de parte»): elegir una incidencia pone
+     las horas a 0 y las bloquea; con horas distintas de 0, la incidencia
+     se bloquea. `alCambiar` se llama tras cada cambio. */
+  function wireIncidencia(inc, ord, ext, alCambiar) {
+    if (!inc || !ord || !ext) return;
+    function sync() {
+      if (inc.value) {
+        // Incidencia elegida: las horas se anulan y bloquean.
+        ord.value = 0; ext.value = 0;
+        ord.disabled = true; ext.disabled = true;
+      } else {
+        ord.disabled = false; ext.disabled = false;
+      }
+      // Horas con valor: la incidencia se bloquea.
+      var hayHoras = (parseFloat(ord.value) || 0) !== 0
+        || (parseFloat(ext.value) || 0) !== 0;
+      inc.disabled = !inc.value && hayHoras;
+      alCambiar();
+    }
+    inc.addEventListener("change", sync);
+    ord.addEventListener("input", sync);
+    ext.addEventListener("input", sync);
+    sync();
+  }
+
   function wireNuevoParte() {
     var grid = document.getElementById("cal-grid");
     if (!grid) return;
@@ -2445,29 +2471,10 @@ var FiltrosSesion = (function () {
       var ext = parseFloat(document.getElementById("horas-extra").value) || 0;
       return ord !== 0 || ext !== 0;
     }
-    function wireIncidencia() {
-      var inc = document.getElementById("incidencia");
-      if (!inc) return;
-      var ord = document.getElementById("horas-ord");
-      var ext = document.getElementById("horas-extra");
-      function sync() {
-        if (inc.value) {
-          // Incidencia elegida: las horas se anulan y bloquean.
-          ord.value = 0; ext.value = 0;
-          ord.disabled = true; ext.disabled = true;
-        } else {
-          ord.disabled = false; ext.disabled = false;
-        }
-        // Horas con valor: la incidencia se bloquea.
-        inc.disabled = !inc.value && _hayHoras();
-        updateBtn();
-      }
-      inc.addEventListener("change", sync);
-      ord.addEventListener("input", sync);
-      ext.addEventListener("input", sync);
-      sync();
-    }
-    wireIncidencia();
+    // F-086 (R13): la exclusion con las horas, compartida con el dialogo.
+    wireIncidencia(document.getElementById("incidencia"),
+                   document.getElementById("horas-ord"),
+                   document.getElementById("horas-extra"), updateBtn);
     function clickDay(isoStr) {
       var mode = (document.querySelector("input[name=cal-mode]:checked") || {}).value;
       if (mode === "rango") {
@@ -2757,6 +2764,9 @@ var FiltrosSesion = (function () {
       g("addline-fecha").value = d.fecha || todayISO();
       g("addline-ord").value = "8";
       g("addline-extra").value = "0";
+      // F-086 (R13): sin incidencia al abrir; `change` reaplica la regla.
+      g("addline-incidencia").value = "";
+      g("addline-incidencia").dispatchEvent(new Event("change"));
       partidaC.reload();
       var st = g("addline-status"); st.hidden = true; st.textContent = "";
       g("addline-submit").disabled = false;
@@ -2804,6 +2814,9 @@ var FiltrosSesion = (function () {
           g("addline-ord").value = r.jornada_sugerida;
         }
       }, deLaEmpresaDe(selAddEmpresa));
+    // F-086 (R13): incidencia y horas excluyentes, como en «Nuevo parte».
+    wireIncidencia(g("addline-incidencia"), g("addline-ord"),
+                   g("addline-extra"), function () {});
     _bindClick("[data-add-line]", function (btn) { open(btn); });
     g("addline-close").addEventListener("click", close);
     g("addline-cancel").addEventListener("click", close);
@@ -2836,6 +2849,14 @@ var FiltrosSesion = (function () {
         partida_res: g("addline-partida-res").value || null,
         partida_capitulo: g("addline-partida-capitulo").value || null
       };
+      // F-086 (R14): con incidencia, su letra y horas 0 (el servidor
+      // rechaza una incidencia con horas); sin ella, el cuerpo de siempre.
+      var incidencia = g("addline-incidencia").value;
+      if (incidencia) {
+        payload.incidencia_codigo = incidencia;
+        payload.horas_ordinaria = 0;
+        payload.horas_extra = 0;
+      }
       var btn = this; btn.disabled = true;
       st.hidden = false; st.className = "form-status"; st.textContent = "Añadiendo…";
       fetch("/api/partes/nuevo", {
