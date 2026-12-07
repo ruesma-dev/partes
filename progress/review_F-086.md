@@ -122,23 +122,19 @@ N/A por nivel. `harness/rigor.local.json` no cambia en el diff.
 
 ## Observaciones (no bloquean)
 
-- **O1 · M2**: R13 se cumple tal como está escrito, pero el diálogo abre con 8 h, y con horas la
-  incidencia queda **bloqueada**, igual que en «Nuevo parte» hoy. En M2 el humano tendrá que poner
-  antes 0 h para poder «elegir V». Si eso no es lo que esperaba, es un retoque de UX para otra
-  feature, no un defecto de esta.
-- **O2 · R21**: el texto de R21 nombra «reparto pendiente» e «incompatibles», y los tests de F-086
-  no los siembran. El servidor no cambia (`lineas_para_registro` y `reparto_obras.py` siguen
-  intactos en el diff) y sus propias suites siguen en verde.
-- **O3**: el doble de `caja` en `_ejecutar_corregir` (`test_f086_app_js.py:43-47`) busca un
-  `data-clase-actualizar` que el código final no usa. Es código muerto del test y no afecta a lo
-  que se comprueba.
-- **O4**: `_motivo_no_corregir` mira la espera de F-043 sin bloquear el parte, solo las líneas. Es
-  lo mismo que hacen las demás ediciones. Una carrera con un recálculo recién pedido solo puede
-  hacer que una línea se salte, nunca que se pise.
-- **O5**: design §2 citaba `tipo_hora_de_codigo` para `horas_en_incidencia`. La implementación usa
-  «no es CI* ni CIZ», que es equivalente porque todo código no vacío tiene clase (`clase_hora.py:82`).
-- **O6 · riesgo aceptado** (design §9.1): si se deshace una corrección automática, la siguiente
-  carga la vuelve a corregir. Conviene recordarlo en M1.
+- **O1 · M2**: R13 se cumple tal como está escrito, pero el diálogo abre con 8 h y con horas la
+  incidencia queda **bloqueada**, como en «Nuevo parte» hoy: en M2 hay que poner 0 h antes de
+  «elegir V». Si no es lo esperado, es un retoque de UX para otra feature, no un defecto de esta.
+- **O2 · R21**: los tests no siembran «reparto pendiente» ni «incompatibles». El servidor no cambia
+  (`lineas_para_registro` y `reparto_obras.py` intactos) y sus suites siguen en verde.
+- **O3**: el doble de `caja` (`test_f086_app_js.py:43-47`) busca un `data-clase-actualizar` que el
+  código final no usa: código muerto del test, inocuo.
+- **O4**: `_motivo_no_corregir` mira la espera de F-043 sin bloquear el parte, como las demás
+  ediciones: una carrera solo puede hacer que una línea se salte, nunca que se pise.
+- **O5**: `horas_en_incidencia` usa «no es CI* ni CIZ» en vez de `tipo_hora_de_codigo` (design §2):
+  es equivalente, porque todo código no vacío tiene clase (`clase_hora.py:82`).
+- **O6 · riesgo aceptado** (design §9.1): deshacer una corrección automática la deja incoherente y
+  la siguiente carga la vuelve a corregir. Conviene recordarlo en M1.
 
 ## Cambios requeridos
 
