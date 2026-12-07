@@ -865,8 +865,13 @@ def _fmt_h(x: float) -> str:
     return ("%g" % round(float(x), 2))
 
 
-def _cell_label(normal: float, extra: float, inc_codes: list[str]) -> str:
-    """Etiqueta de celda de la matriz: '8+2', '8', '+2', 'V', o combinada."""
+def _cell_label(normal: float, extra: float, inc_codes: list[str],
+                hay_lineas: bool = False) -> str:
+    """Etiqueta de celda de la matriz: '8+2', '8', '+2', 'V', o combinada.
+
+    F-086 (R15, D5): con lineas de horas que suman 0 y sin incidencia, '0'
+    (no ''): asi la casilla es `mx-pick` con su fecha y el filtro por dia y
+    el editor de F-049 la tratan como a las demas."""
     parts: list[str] = []
     if normal and extra:
         # Extra negativa: '8-1' (no '8+-1'); _fmt_h ya emite el signo.
@@ -880,6 +885,8 @@ def _cell_label(normal: float, extra: float, inc_codes: list[str]) -> str:
         uniq = sorted(set(c for c in inc_codes if c))
         if uniq:
             parts.append("/".join(uniq))
+    if not parts and hay_lineas:
+        return "0"
     return " ".join(parts)
 
 
@@ -1717,7 +1724,8 @@ class ParteReviewRepository:
                 nivel_celda = slot.get("incompat")
                 cells.append(ObraMatrixCell(
                     date_iso=dc.date_iso,
-                    label=_cell_label(n, e, inc),
+                    label=_cell_label(n, e, inc,
+                                      hay_lineas=bool(n_ids or e_ids)),
                     normal=n, extra=e, has_inc=bool(inc),
                     is_weekend=dc.is_weekend, is_holiday=bool(hn),
                     holiday_name=hn,
