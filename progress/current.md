@@ -114,6 +114,9 @@ Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-086 · in_review 2026-12-07 (líder): implementer terminado (T1–T11, T14; 0c315c2), `progress/impl_F-086.md`;
+init.sh en verde (sv4 4461 passed, cobertura 100 % de 115 líneas). Lanzado el reviewer principal.
+
 ## F-086 · in_progress 2026-12-07 (spec aprobada por el humano: «f86», D1–D9 como se recomendaba)
 
 - Spec puesta al día con `dev` 3e90fcf (F-057, F-088) por el spec-author: vigente, solo retoques.
