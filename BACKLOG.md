@@ -9,7 +9,7 @@ Resumen: **82 features**, 18 abiertas y 64 terminadas. Por columna: 1 en Review,
 
 | # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | reviewer | specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86») | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
+| F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | humano | specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86») | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
 
 ## Blocked
 
@@ -126,7 +126,7 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-086 · El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba
 
-estado **en QA / revisión** · spec aprobada el 2026-12-07 · prioridad 1 · rigor `estandar` · SDD sí · rama `feature/F-086-tipo-coherente-con-el-codigo`
+estado **en revisión humana** · spec aprobada el 2026-12-07 · prioridad 1 · rigor `estandar` · SDD sí · rama `feature/F-086-tipo-coherente-con-el-codigo`
 
 **Spec**: specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86»)
 
