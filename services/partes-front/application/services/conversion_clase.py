@@ -22,6 +22,10 @@ hace `set_registro_hora` con la clase de la línea:
 
 Puro, sin E/S: lo llaman el endpoint (para el 400 antes de tocar nada) y
 el repositorio (con el estado de la línea, dentro de su transacción).
+
+F-086: `incoherencia` dice si una línea YA guardada no casa con su código
+(cinco casos) y si se corrige sola (`TIPOS_CONVERTIBLES`, D2); la
+corrección es `decidir` con el mismo código.
 """
 from __future__ import annotations
 
@@ -108,3 +112,72 @@ def decidir(*, es_incidencia: bool, incidencia_codigo: str | None,
                           cambia=True)
     return ClaseNueva(es_incidencia=False, tipo_hora=tipo,
                       incidencia_codigo=incidencia_codigo)
+
+
+# ------------------------------------------------------------------ #
+# F-086 (R1, R2): una línea YA guardada que no casa con su código.
+# ------------------------------------------------------------------ #
+
+#: D2 (a): solo la línea de horas con un CI* con letra se corrige sola
+#: (sv5 la omite siempre); las demás incoherencias solo avisan.
+TIPOS_CONVERTIBLES: tuple[str, ...] = ("a_incidencia",)
+
+
+@dataclass(frozen=True)
+class Incoherencia:
+    """Por qué la clase de la línea no casa con su código (sin nombres ni
+    DNIs: el texto sale en la vista y en las respuestas)."""
+
+    tipo: str
+    convertible: bool
+    texto: str
+
+
+def _incoherencia(tipo: str, texto: str) -> Incoherencia:
+    return Incoherencia(tipo=tipo, convertible=tipo in TIPOS_CONVERTIBLES,
+                        texto=texto)
+
+
+def incoherencia(*, es_incidencia: bool, incidencia_codigo: str | None,
+                 tipo_hora: str | None, hora_codigo: str | None,
+                 tabla: TablaIncidencias | None) -> Incoherencia | None:
+    """F-086 (R1): los cinco casos en que la clase de la línea no casa con
+    su `hora_codigo`, o None si es coherente (sin código o cualquier otra
+    combinación). «Es CI*» y «es CIZ» los decide `clase_hora.py` (F-085
+    R1). Con un caso convertible, `decidir(codigo=hora_codigo)` deja la
+    línea coherente (R2: punto fijo). `tipo_hora` no decide nada (la
+    letra de una incidencia es `incidencia_codigo`, como en `decidir`):
+    va en la firma para que quien llama pase el estado entero."""
+    del tipo_hora
+    cod = normalizar_codigo(hora_codigo)
+    if not cod:
+        return None
+    if not es_incidencia:
+        if es_codigo_fin(cod):
+            return _incoherencia("fin", MOTIVO_CIZ_NO_SE_ELIGE)
+        if not es_codigo_incidencia(cod):
+            return None
+        letra = _letra(cod, tabla)
+        if letra is None:
+            return _incoherencia("sin_letra", motivo_sin_letra(cod))
+        return _incoherencia(
+            "a_incidencia",
+            f"Código de incidencia ({cod}) en una línea de horas: pasa a "
+            f"incidencia {letra}")
+    if es_codigo_fin(cod):
+        return None             # el fin de la racha lo pone el sistema
+    if es_codigo_incidencia(cod):
+        letra = _letra(cod, tabla)
+        # La misma comparación que `decidir` (paso 3): lo que aquí es
+        # `otra_letra`, allí es un cambio de letra.
+        actual = normalizar_codigo(incidencia_codigo)
+        if letra is None or letra == actual:
+            return None
+        return _incoherencia(
+            "otra_letra",
+            f"El código {cod} es de la incidencia {letra}, no de "
+            f"{actual or '—'}: elige el código")
+    # Un código no vacío que no es CI* ni CIZ tiene clase de F-066.
+    return _incoherencia(
+        "horas_en_incidencia",
+        f"Incidencia con un código de horas ({cod}): elige el código")

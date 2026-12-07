@@ -200,6 +200,7 @@
 <div class="alert warn borradas-sigrid-aviso">⚠ <strong>{{ borradas_sigrid }}</strong> linea(s) de esta vista ya no estan en Sigrid (se borraron alli). Corrigelas si hace falta y vuelve a registrarlas con «Reaprobar»; las aprobaciones masivas no las reenvian salvo que lo marques.</div>
 {% endif %}
 <div class="alert info sigrid-aviso" id="sigrid-aviso" hidden></div>
+<div class="alert info clase-aviso-vista" id="clase-aviso" hidden></div>
 {% if sincronizar_enabled %}<div class="panel sincronizar-panel" id="sincronizar-panel" hidden></div>{% endif %}
 {% if sesame_degradado %}
 <div class="alert warn sesame-degradado">⚠ El calendario puede no ser exacto: <strong>Sin calendario de Sesame</strong> para este trabajador: sus festivos y los avisos de jornada incompleta salen del calendario local.</div>
@@ -252,7 +253,7 @@
     </thead>
     <tbody>
       {% for r in detail.registros %}
-      <tr data-registro-id="{{ r.id }}" data-document-id="{{ r.document_id }}" data-obra-ide="{{ r.obra_ide if r.obra_ide is not none else '' }}" data-fecha="{{ r.fecha or '' }}" data-inc="{{ '1' if r.es_incidencia else '' }}" data-sigrid-estado="{{ (r.sigrid_estado or '')|trim|lower }}"{% if r.congelado %} class="row-congelada" data-congelado="1"{% endif %}{% if r.document_id in recalculando %} data-recalculando="1"{% if r.document_id in nuevos %} data-recalculo-motivo="nuevo"{% endif %}{% endif %}{% if r.id in (con_reparto or []) %} data-reparto="pendiente"{% endif %}>
+      {% set av = (avisos_clase or {}).get(r.id) %}<tr data-registro-id="{{ r.id }}" data-document-id="{{ r.document_id }}" data-obra-ide="{{ r.obra_ide if r.obra_ide is not none else '' }}" data-fecha="{{ r.fecha or '' }}" data-inc="{{ '1' if r.es_incidencia else '' }}" data-sigrid-estado="{{ (r.sigrid_estado or '')|trim|lower }}"{% if r.congelado %} class="row-congelada" data-congelado="1"{% endif %}{% if r.document_id in recalculando %} data-recalculando="1"{% if r.document_id in nuevos %} data-recalculo-motivo="nuevo"{% endif %}{% endif %}{% if r.id in (con_reparto or []) %} data-reparto="pendiente"{% endif %}{% if av and av.convertible and not r.congelado %} data-clase-corregir="1"{% endif %}>
         <td class="cell-fecha">
           <input type="checkbox" class="sel-linea" data-registro-id="{{ r.id }}" title="Seleccionar esta linea (Shift+clic: rango de las visibles)" aria-label="Seleccionar esta linea">
           <input type="date" class="fecha-edit cell-edit"
@@ -288,7 +289,7 @@
           {% else %}
             <span class="badge normal">Ordinaria</span>{% if r.fecha in dias_incompletos %} <span class="badge warn" title="Jornada ordinaria por debajo de la cantidad por defecto">⚠</span>{% endif %}
           {% endif %}
-          {% if r.incompat_nivel %} <span class="badge incompat incompat-{{ r.incompat_nivel }}" title="{{ r.incompat_motivo }}">{% if r.incompat_nivel == 'bloqueo' %}⛔ no se registra{% else %}⚠ revisar{% endif %}</span>{% endif %}
+          {% if r.incompat_nivel %} <span class="badge incompat incompat-{{ r.incompat_nivel }}" title="{{ r.incompat_motivo }}">{% if r.incompat_nivel == 'bloqueo' %}⛔ no se registra{% else %}⚠ revisar{% endif %}</span>{% endif %}{% if av %} <span class="badge warn clase-aviso" title="{{ av.texto }}">⚠ tipo ≠ código</span>{% endif %}
         </td>
         <td class="num cell-horas">
           <input type="number" step="0.5" min="0" class="horas-edit cell-edit cell-edit-num"
@@ -297,8 +298,8 @@
         </td>
         <td>
           <select class="combo combo-hora" data-registro-id="{{ r.id }}"
-                  data-current="{{ r.hora_ide if r.hora_ide is not none else '' }}"{% if r.congelado %} disabled{% endif %}>
-            <option value="">— sin asignar —</option>
+                  data-current="{% if not (av and not r.congelado) %}{{ r.hora_ide if r.hora_ide is not none else '' }}{% endif %}"{% if r.congelado %} disabled{% endif %}>
+            <option value="">{% if av and not r.congelado %}— elige de nuevo el código (ahora {{ r.hora_codigo }}) —{% else %}— sin asignar —{% endif %}</option>
           </select>
           <div class="cell-sub combo-hora-current">
             {% if r.hora_codigo %}{{ r.hora_codigo }} · {{ r.hora_descripcion or '' }}{% else %}—{% endif %}

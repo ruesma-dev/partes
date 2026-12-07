@@ -192,8 +192,11 @@ def test_f022_r6_js_filtros_y_seleccion_avisan_del_cambio() -> None:
 
 def test_f022_r8_js_la_cabecera_manda_ids_y_ambito() -> None:
     js = _js()
-    assert ("aprobar({ registro_ids: c.ids, ambito: ambitoDe(todo) }, c)"
+    # F-086 (R19): la petición se arma antes para añadirle, con selección y
+    # borradas, `incluir_borradas`; los ids y el `ambito` no cambian.
+    assert ("var peticion = { registro_ids: c.ids, ambito: ambitoDe(todo) };"
             in js)
+    assert "aprobar(peticion, c);" in js
     assert "obra_key: todo.dataset.obraKey" not in js     # ya no hay atajo
     confirmar = _funcion(js, "confirmar")
     assert "ambito: peticion.ambito" in confirmar

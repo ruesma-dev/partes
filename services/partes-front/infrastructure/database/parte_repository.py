@@ -52,6 +52,7 @@ from application.services import text_match as tm
 from application.services.clase_hora import es_codigo_fin
 from application.services.conversion_clase import ClaseNueva
 from application.services.conversion_clase import decidir as decidir_clase
+from application.services.conversion_clase import incoherencia
 from application.services.jornada_admin import columnas_patron
 from application.services.obras_agrupadas import (
     MARCAS_ENTRADA,
@@ -105,6 +106,7 @@ from application.services.seguimiento_recalculo import (
     ESTADO_NO_EXISTE,
     ESTADO_PENDIENTE,
     MOTIVO_NUEVO,
+    MOTIVO_RECALCULANDO,
     RecalculandoError,
     estado_seguimiento,
     motivo_espera,
@@ -763,6 +765,19 @@ class ResultadoHora:
 ACCION_REGISTRO_CLASE = "registro_clase"
 
 
+@dataclass(frozen=True)
+class ResultadoCorreccion:
+    """F-086 (R5-R9): lo que deja `corregir_clase`. `pares` son los
+    (recurso, fecha_int) de las convertidas, para el recalculo, y
+    `documentos` sus partes (el respaldo de `set_registro_hora` cuando una
+    linea no tiene recurso o fecha)."""
+
+    convertidas: list[int]
+    saltadas: dict[int, str]
+    pares: list[tuple[int, int]]
+    documentos: list[str] = field(default_factory=list)
+
+
 # ------------------------------------------------------------------ #
 # DESHACER: snapshots de filas (estado ANTERIOR) y su restauracion.
 # Un snapshot de registro captura TODOS los campos que cualquier accion
@@ -850,8 +865,13 @@ def _fmt_h(x: float) -> str:
     return ("%g" % round(float(x), 2))
 
 
-def _cell_label(normal: float, extra: float, inc_codes: list[str]) -> str:
-    """Etiqueta de celda de la matriz: '8+2', '8', '+2', 'V', o combinada."""
+def _cell_label(normal: float, extra: float, inc_codes: list[str],
+                hay_lineas: bool = False) -> str:
+    """Etiqueta de celda de la matriz: '8+2', '8', '+2', 'V', o combinada.
+
+    F-086 (R15, D5): con lineas de horas que suman 0 y sin incidencia, '0'
+    (no ''): asi la casilla es `mx-pick` con su fecha y el filtro por dia y
+    el editor de F-049 la tratan como a las demas."""
     parts: list[str] = []
     if normal and extra:
         # Extra negativa: '8-1' (no '8+-1'); _fmt_h ya emite el signo.
@@ -865,6 +885,8 @@ def _cell_label(normal: float, extra: float, inc_codes: list[str]) -> str:
         uniq = sorted(set(c for c in inc_codes if c))
         if uniq:
             parts.append("/".join(uniq))
+    if not parts and hay_lineas:
+        return "0"
     return " ".join(parts)
 
 
@@ -1702,7 +1724,8 @@ class ParteReviewRepository:
                 nivel_celda = slot.get("incompat")
                 cells.append(ObraMatrixCell(
                     date_iso=dc.date_iso,
-                    label=_cell_label(n, e, inc),
+                    label=_cell_label(n, e, inc,
+                                      hay_lineas=bool(n_ids or e_ids)),
                     normal=n, extra=e, has_inc=bool(inc),
                     is_weekend=dc.is_weekend, is_holiday=bool(hn),
                     holiday_name=hn,
@@ -3435,6 +3458,94 @@ class ParteReviewRepository:
                 document_id=reg.document_id)
             session.commit()
         return resultado
+
+    def corregir_clase(
+        self, registro_ids, *, incidencias: TablaIncidencias | None,
+    ) -> ResultadoCorreccion:
+        """F-086 (R5-R8): convierte, en UNA transaccion y con las filas
+        bloqueadas, las lineas que se corrigen solas por su codigo
+        (`incoherencia` convertible) a lo que da `decidir` con ese mismo
+        codigo (`_aplicar_clase`, como F-085); los `hora_*` no cambian.
+
+        Por fila, en orden de id, se salta con su motivo: la inexistente,
+        la de la papelera (o de un parte en la papelera), la congelada
+        (F-004), la de un parte en espera (F-043), la coherente y la que
+        solo avisa. Con alguna convertida, UNA entrada `registro_clase`
+        con las marcas de F-085 R10; sin ninguna, nada."""
+        ids = sorted({int(i) for i in registro_ids})
+        convertidas: list[int] = []
+        saltadas: dict[int, str] = {}
+        pares: set[tuple[int, int]] = set()
+        documentos: set[str] = set()
+        snaps: list[dict] = []
+        with self._session_factory.create_session() as session:
+            regs = session.execute(
+                select(ParteRegistroOrm)
+                .where(ParteRegistroOrm.id.in_(ids))
+                .order_by(ParteRegistroOrm.id)
+                .with_for_update()).scalars().all()
+            por_id = {r.id: r for r in regs}
+            for rid in ids:
+                reg = por_id.get(rid)
+                motivo = self._motivo_no_corregir(reg, incidencias)
+                if motivo is not None:
+                    saltadas[rid] = motivo
+                    continue
+                clase = decidir_clase(
+                    es_incidencia=bool(reg.es_incidencia),
+                    incidencia_codigo=reg.incidencia_codigo,
+                    tipo_hora=reg.tipo_hora, codigo=reg.hora_codigo,
+                    tabla=incidencias)
+                snap = _reg_snapshot(reg)
+                for f in _REG_UNDO_MARCAS:
+                    snap[f] = getattr(reg, f)
+                _aplicar_clase(reg, clase)
+                snaps.append(snap)
+                convertidas.append(rid)
+                documentos.add(reg.document_id)
+                recurso = _recurso_de(reg)
+                if recurso and reg.fecha_int:
+                    pares.add((int(recurso), int(reg.fecha_int)))
+            if snaps:
+                self._record_undo(
+                    session, action=ACCION_REGISTRO_CLASE,
+                    description=("Corregir el tipo por el código "
+                                 f"(automático) · {len(snaps)} línea(s)"),
+                    registros=snaps)
+                session.commit()
+        return ResultadoCorreccion(convertidas=convertidas,
+                                   saltadas=saltadas, pares=sorted(pares),
+                                   documentos=sorted(documentos))
+
+    @staticmethod
+    def _motivo_no_corregir(reg: ParteRegistroOrm | None,
+                            incidencias: TablaIncidencias | None
+                            ) -> str | None:
+        """F-086 (R7): por que `corregir_clase` no toca esta linea, o None
+        si se corrige."""
+        if reg is None:
+            return "no existe"
+        doc = reg.document
+        if reg.deleted_at_utc is not None or doc is None \
+                or not doc.is_active:
+            return "en la papelera"
+        congelado = _motivo_congelado_reg(reg)
+        if congelado is not None:
+            return congelado
+        try:
+            _exigir_sin_recalculo(doc)
+        except RecalculandoError:
+            return MOTIVO_RECALCULANDO
+        inc = incoherencia(
+            es_incidencia=bool(reg.es_incidencia),
+            incidencia_codigo=reg.incidencia_codigo,
+            tipo_hora=reg.tipo_hora, hora_codigo=reg.hora_codigo,
+            tabla=incidencias)
+        if inc is None:
+            return "ya es coherente"
+        if not inc.convertible:
+            return inc.texto
+        return None
 
     def aplicar_partida_recasada(
         self, *, registro_id: int, partida: dict | None,

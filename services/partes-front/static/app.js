@@ -2338,6 +2338,32 @@ var FiltrosSesion = (function () {
     return "/partes";
   }
 
+  /* Incidencia y horas son EXCLUYENTES (F-003; F-086 R13 la comparten
+     «Nuevo parte» y «Añadir línea de parte»): elegir una incidencia pone
+     las horas a 0 y las bloquea; con horas distintas de 0, la incidencia
+     se bloquea. `alCambiar` se llama tras cada cambio. */
+  function wireIncidencia(inc, ord, ext, alCambiar) {
+    if (!inc || !ord || !ext) return;
+    function sync() {
+      if (inc.value) {
+        // Incidencia elegida: las horas se anulan y bloquean.
+        ord.value = 0; ext.value = 0;
+        ord.disabled = true; ext.disabled = true;
+      } else {
+        ord.disabled = false; ext.disabled = false;
+      }
+      // Horas con valor: la incidencia se bloquea.
+      var hayHoras = (parseFloat(ord.value) || 0) !== 0
+        || (parseFloat(ext.value) || 0) !== 0;
+      inc.disabled = !inc.value && hayHoras;
+      alCambiar();
+    }
+    inc.addEventListener("change", sync);
+    ord.addEventListener("input", sync);
+    ext.addEventListener("input", sync);
+    sync();
+  }
+
   function wireNuevoParte() {
     var grid = document.getElementById("cal-grid");
     if (!grid) return;
@@ -2445,29 +2471,10 @@ var FiltrosSesion = (function () {
       var ext = parseFloat(document.getElementById("horas-extra").value) || 0;
       return ord !== 0 || ext !== 0;
     }
-    function wireIncidencia() {
-      var inc = document.getElementById("incidencia");
-      if (!inc) return;
-      var ord = document.getElementById("horas-ord");
-      var ext = document.getElementById("horas-extra");
-      function sync() {
-        if (inc.value) {
-          // Incidencia elegida: las horas se anulan y bloquean.
-          ord.value = 0; ext.value = 0;
-          ord.disabled = true; ext.disabled = true;
-        } else {
-          ord.disabled = false; ext.disabled = false;
-        }
-        // Horas con valor: la incidencia se bloquea.
-        inc.disabled = !inc.value && _hayHoras();
-        updateBtn();
-      }
-      inc.addEventListener("change", sync);
-      ord.addEventListener("input", sync);
-      ext.addEventListener("input", sync);
-      sync();
-    }
-    wireIncidencia();
+    // F-086 (R13): la exclusion con las horas, compartida con el dialogo.
+    wireIncidencia(document.getElementById("incidencia"),
+                   document.getElementById("horas-ord"),
+                   document.getElementById("horas-extra"), updateBtn);
     function clickDay(isoStr) {
       var mode = (document.querySelector("input[name=cal-mode]:checked") || {}).value;
       if (mode === "rango") {
@@ -2757,6 +2764,9 @@ var FiltrosSesion = (function () {
       g("addline-fecha").value = d.fecha || todayISO();
       g("addline-ord").value = "8";
       g("addline-extra").value = "0";
+      // F-086 (R13): sin incidencia al abrir; `change` reaplica la regla.
+      g("addline-incidencia").value = "";
+      g("addline-incidencia").dispatchEvent(new Event("change"));
       partidaC.reload();
       var st = g("addline-status"); st.hidden = true; st.textContent = "";
       g("addline-submit").disabled = false;
@@ -2804,6 +2814,9 @@ var FiltrosSesion = (function () {
           g("addline-ord").value = r.jornada_sugerida;
         }
       }, deLaEmpresaDe(selAddEmpresa));
+    // F-086 (R13): incidencia y horas excluyentes, como en «Nuevo parte».
+    wireIncidencia(g("addline-incidencia"), g("addline-ord"),
+                   g("addline-extra"), function () {});
     _bindClick("[data-add-line]", function (btn) { open(btn); });
     g("addline-close").addEventListener("click", close);
     g("addline-cancel").addEventListener("click", close);
@@ -2836,6 +2849,14 @@ var FiltrosSesion = (function () {
         partida_res: g("addline-partida-res").value || null,
         partida_capitulo: g("addline-partida-capitulo").value || null
       };
+      // F-086 (R14): con incidencia, su letra y horas 0 (el servidor
+      // rechaza una incidencia con horas); sin ella, el cuerpo de siempre.
+      var incidencia = g("addline-incidencia").value;
+      if (incidencia) {
+        payload.incidencia_codigo = incidencia;
+        payload.horas_ordinaria = 0;
+        payload.horas_extra = 0;
+      }
       var btn = this; btn.disabled = true;
       st.hidden = false; st.className = "form-status"; st.textContent = "Añadiendo…";
       fetch("/api/partes/nuevo", {
@@ -3438,6 +3459,40 @@ var FiltrosSesion = (function () {
     });
   }
 
+  /* F-086 (R10, D1-a): al cargar la vista, las lineas que se corrigen
+     solas por su codigo (marcadas por el servidor) se mandan en UNA
+     peticion; el servidor vuelve a decidir cada una. Con convertidas, un
+     aviso con «Actualizar» (sin recargar sola: F-024 DA9); sin ellas o con
+     error, nada. Las congeladas y las de un parte en espera no se mandan. */
+  function corregirClaseVista() {
+    var ids = Array.prototype.slice.call(
+      document.querySelectorAll('tr[data-clase-corregir="1"]')
+    ).filter(function (tr) {
+      return !tr.hasAttribute("data-congelado")
+        && !tr.closest('[data-recalculando="1"]');
+    }).map(function (tr) {
+      return parseInt(tr.getAttribute("data-registro-id"), 10);
+    });
+    if (!ids.length) return;
+    fetch("/api/registros/corregir-clase", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ registro_ids: ids }),
+    }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (d) {
+      var n = (d && d.convertidas && d.convertidas.length) || 0;
+      var caja = document.getElementById("clase-aviso");
+      if (!n || !caja) return;
+      // «Actualizar» es el de F-024 (`data-sigrid-actualizar`): su clic lo
+      // recoge el bloque de aprobar, que se cablea en todas las vistas.
+      caja.innerHTML = "⚠ " + n + " línea(s) pasaron a incidencia por su "
+        + "código. <button type=\"button\" class=\"btn small ok\" "
+        + "data-sigrid-actualizar>Actualizar</button>";
+      caja.hidden = false;
+    }).catch(function () {});
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     if (FiltrosSesion.redirigir()) return;      // F-064 (R19): lista con busqueda guardada
     // Toggle del visor de PDF.
@@ -3491,6 +3546,7 @@ var FiltrosSesion = (function () {
     FiltrosSesion.restaurar(dias);
     restaurarVista();
     esperasDeLaPagina();
+    corregirClaseVista();               // F-086 (R10)
 
     var combos = Array.prototype.slice.call(
       document.querySelectorAll(".combo-hora")
@@ -4872,6 +4928,11 @@ var FiltrosSesion = (function () {
       c.modo = "todo";
       c.ids = filas.map(function (tr) { return tr.dataset.registroId; });
     }
+    // F-086 (R19, D4): con seleccion explicita, sus `borrado_sigrid`
+    // visibles entran (como «Reaprobar»); en visibles y todo, como hoy.
+    c.borradas = c.modo !== "seleccion" ? 0 : c.ids.filter(function (id) {
+      return enTabla[id].dataset.sigridEstado === "borrado_sigrid";
+    }).length;
     c.ids = c.ids.map(function (id) { return parseInt(id, 10); });
     return c;
   }
@@ -5445,6 +5506,15 @@ var FiltrosSesion = (function () {
           + "</strong> linea(s) enviadas a dedicación no se incluyen (para "
           + "reenviarlas, «Retirar de dedicación»).</p>";
       }
+      if (contexto && contexto.borradas && peticion.incluir_borradas) {
+        // F-086 (R20): las borradas seleccionadas van incluidas; «No
+        // incluirlas» repite el preflight sin ellas.
+        html += "<div class='ap-ctx ap-borradas-incluidas'><p>"
+          + contexto.borradas + " línea(s) borradas en Sigrid van "
+          + "incluidas porque las seleccionaste: se volverán a escribir en "
+          + "Sigrid.</p><label><input type='checkbox' "
+          + "id='ap-excluir-borradas'> No incluirlas</label></div>";
+      }
       if (excl.borrado_sigrid && !peticion.incluir_borradas) {
         html += "<div class='ap-ctx ap-borradas'><p><strong>"
           + excl.borrado_sigrid + "</strong> linea(s) estan borradas en "
@@ -5493,6 +5563,15 @@ var FiltrosSesion = (function () {
       if (incluir) {
         incluir.addEventListener("change", function () {
           if (incluir.checked) conBorradas();   // repite el preflight
+        });
+      }
+      var excluir = cajaPf.querySelector("#ap-excluir-borradas");
+      if (excluir) {                                       // F-086 (R20)
+        excluir.addEventListener("change", function () {
+          if (excluir.checked) {
+            aprobar(Object.assign({}, peticion, { incluir_borradas: false }),
+                    contexto);
+          }
         });
       }
     }).catch(function (e) {
@@ -5929,7 +6008,10 @@ var FiltrosSesion = (function () {
         // tabla, siempre con el `ambito` de la vista (tambien al repetir).
         var c = conjuntoAprobacion();
         if (!c.ids.length) return;
-        aprobar({ registro_ids: c.ids, ambito: ambitoDe(todo) }, c);
+        var peticion = { registro_ids: c.ids, ambito: ambitoDe(todo) };
+        // F-086 (R19): las borradas en Sigrid seleccionadas, incluidas.
+        if (c.borradas) peticion.incluir_borradas = true;
+        aprobar(peticion, c);
       }
     });
     document.addEventListener("change", function (ev) {

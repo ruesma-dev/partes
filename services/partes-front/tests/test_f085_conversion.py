@@ -112,6 +112,16 @@ FICHEROS_F085 = [
 ]
 
 
+def test_f085_r1_incoherencia_decide_con_clase_hora() -> None:
+    """F-086 (R1) amplía R1: `conversion_clase.incoherencia` también decide
+    «es CI*» y «es CIZ» solo con las funciones de `clase_hora.py`."""
+    import inspect
+    fuente = inspect.getsource(conversion_clase.incoherencia)
+    assert "es_codigo_incidencia(" in fuente and "es_codigo_fin(" in fuente
+    for prohibido in ('"CI"', "'CI'", '"CIZ"', "'CIZ'", "startswith("):
+        assert prohibido not in fuente, prohibido
+
+
 @pytest.mark.parametrize("ruta", FICHEROS_F085)
 def test_f085_r1_nadie_mas_decide_es_ci(ruta) -> None:
     fuente = (SV4 / ruta).read_text(encoding="utf-8")

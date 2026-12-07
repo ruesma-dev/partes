@@ -75,14 +75,7 @@
     <div class="field">
       <label>Incidencia <span class="muted">(excluyente con las horas)</span></label>
       <select id="incidencia" class="input" title="Si eliges incidencia, las horas se ponen a 0; si pones horas, la incidencia se bloquea">
-        <option value="">— Sin incidencia —</option>
-        <option value="V">V · Vacaciones</option>
-        <option value="B">B · Baja enfermedad común</option>
-        <option value="AT">AT · Accidente / Enf. profesional</option>
-        <option value="FJ">FJ · Falta justificada / Permiso</option>
-        <option value="F">F · Falta injustificada</option>
-        <option value="H">H · Huelga</option>
-        <option value="M">M · Maternidad / Paternidad</option>
+        {% include "_opciones_incidencia.html" %}
       </select>
     </div>
 

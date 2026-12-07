@@ -228,6 +228,10 @@ F084_PROBLEMAS = ("wireProblemasBadge", "_isoADma", "wireRecuperar")
 #: conflicto (pisar, añadir o no registrar). Se descuenta como `F052_PANEL`.
 F088_CONFLICTOS = ("decisionesConflictos",)
 
+#: Función que añade F-086 (T6, design §6): la corrección del tipo por el
+#: código al cargar la vista (R10). Se descuenta como `F052_PANEL`.
+F086_FUNCIONES = ("corregirClaseVista",)
+
 @pytest.mark.parametrize("nombre", sorted(HUELLAS))
 def test_f047_r23_lo_de_f043_no_cambia(nombre) -> None:
     texto = _funcion(_js(), nombre)
@@ -251,8 +255,10 @@ def test_f047_r23_ninguna_funcion_nueva_y_una_sola_variable() -> None:
         F084_PROBLEMAS)
     assert sorted(n for n in nombres if n in F088_CONFLICTOS) == sorted(
         F088_CONFLICTOS)
+    assert sorted(n for n in nombres if n in F086_FUNCIONES) == sorted(
+        F086_FUNCIONES)
     assert len(nombres) - len(F052_PANEL) - len(F068_CONCILIAR) - len(
-        F084_PROBLEMAS) - len(F088_CONFLICTOS) == 301
+        F084_PROBLEMAS) - len(F088_CONFLICTOS) - len(F086_FUNCIONES) == 301
     variables = [l for l in js.split("\n") if l.startswith("  var recalculo")]
     assert variables == [
         "  var recalculoVigilados = {};        // document_id -> fecha (ISO)",

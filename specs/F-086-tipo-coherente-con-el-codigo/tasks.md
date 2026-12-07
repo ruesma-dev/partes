@@ -1,0 +1,18 @@
+# F-086 · Tareas
+
+Antes de T1: M0 (líder, producción, solo lectura; `design.md` §8). **M0 hecha (líder, 2026-12-07)**: (1) 0, (2) 0, (3) 0, (4) 23 `borrado_sigrid`. Un commit por tarea (`F-086 Tn: …`).
+
+- [x] T1: Tests en rojo de la parte A (`services/partes-front/tests/test_f086_coherencia.py`: R1, R2, R3, R4, R5–R9, R11; `tests/test_f086_app_js.py`: R10) con la traza de la fase RED en `progress/impl_F-086.md`  |  Verificación: `pytest services/partes-front/tests/test_f086_coherencia.py services/partes-front/tests/test_f086_app_js.py` en rojo por lo que falta, no por errores de import
+- [x] T2: `conversion_clase.incoherencia`, `Incoherencia` y `TIPOS_CONVERTIBLES` (según D2), y el test de fuente de F-085 R1 ampliado  |  Verificación: `pytest services/partes-front/tests/test_f086_coherencia.py -k "r1 or r2"` y `-k r1` de `test_f085_conversion.py` en verde
+- [x] T3: `parte_repository.corregir_clase` (una transacción, `with_for_update`, saltadas, una entrada `registro_clase`)  |  Verificación: `pytest services/partes-front/tests/test_f086_coherencia.py -k "r5 or r7 or r8"` en verde
+- [x] T4: `POST /api/registros/corregir-clase` (400, 422, recálculo compartido, INFO) y `_avisos_clase` en las vistas de obra, trabajador y parte  |  Verificación: `pytest services/partes-front/tests/test_f086_coherencia.py -k "r6 or r9 or r11"` en verde
+- [x] T5: Plantillas: aviso «⚠ tipo ≠ código», `data-clase-corregir`, desplegable sin opción elegida (D3) y `#clase-aviso` en las tres vistas  |  Verificación: `pytest services/partes-front/tests/test_f086_coherencia.py -k "r3 or r4"` en verde
+- [x] T6: `corregirClaseVista` en `app.js` y `F086_FUNCIONES` en `test_f047_portal_parte_nuevo.py`  |  Verificación: `pytest services/partes-front/tests/test_f086_app_js.py services/partes-front/tests/test_f047_portal_parte_nuevo.py` en verde
+- [x] T7: Tests en rojo de las partes B, C y D (`test_f086_app_js.py`: R13, R14, R17, R19, R20, R22; `test_f086_casilla_cero.py`: R15, R16, R18; `test_f086_anadir_linea.py`: R12, R14; `test_f086_aprobar_seleccion.py`: R21) con su traza RED  |  Verificación: los cuatro ficheros en rojo por lo que falta
+- [x] T8: Parte B: `_opciones_incidencia.html`, `#addline-incidencia` en `base.html`, `wireIncidencia(inc, ord, ext, alCambiar)` compartida y envío de `incidencia_codigo` en `wireAddLine`  |  Verificación: `pytest services/partes-front/tests -k "f086 and (r12 or r13 or r14)"` y `test_f050_alta_manual.py`, `test_f035_vistas.py` en verde
+- [x] T9: Parte C: `_cell_label(..., hay_lineas)` y su uso en la matriz  |  Verificación: `pytest services/partes-front/tests/test_f086_casilla_cero.py services/partes-front/tests/test_f050_vistas.py services/partes-front/tests/test_f049_editor_js.py` en verde
+- [x] T10: Parte D: `c.borradas` en `conjuntoAprobacion`, `incluir_borradas` en la selección y el bloque «van incluidas» con «No incluirlas» en `aprobar`  |  Verificación: `pytest services/partes-front/tests -k "f086 and (r19 or r20 or r21 or r22)"`, `test_f022_aprobar_seleccion.py`, `test_f024_borrado_sigrid.py` y `test_f088_modal_js.py` en verde
+- [x] T11: `docs/ARCHITECTURE.md` semánticas 3 y 10 y su test de fuente (R23)  |  Verificación: `pytest services/partes-front/tests -k "f086 and r23"` en verde
+- [x] T12: Campaña de mutación informativa (líder, rigor `estandar`)  |  Verificación: `python -m harness.mutacion --feature F-086`, informe en `progress/`
+- [ ] T13: M1–M4 de `design.md` §8 (local, modo pruebas; el `UPDATE` de M1 con OK expreso del humano)  |  Verificación: MANUAL (humano), comando exacto y resultado real en `progress/manual_F-086.md`
+- [x] T14: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` termina con exit 0

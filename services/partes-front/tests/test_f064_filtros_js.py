@@ -951,8 +951,10 @@ def test_f064_r21_filtros_sesion_no_toca_la_seleccion() -> None:
 # ======================== fuente · R22, R23 =========================== #
 
 #: Huella del texto de cada funcion en `dev` (2b2c735, antes de F-064).
+#: F-086 (R19, design §5) añade `c.borradas` a `conjuntoAprobacion`: su
+#: huella se volvió a medir en la rama de F-086 (antes, aa794b6271a3eb10).
 HUELLAS = {
-    "conjuntoAprobacion": "aa794b6271a3eb10",
+    "conjuntoAprobacion": "6e7722a2a549fd7d",
     "restaurarVista": "8c08766cae4315b1",
     "vistaRestaurable": "025c76ad623a79ad",
     "actualizarVista": "9593826b31aca6fa",

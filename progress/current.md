@@ -4,7 +4,17 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: «ok»; sin desplegar: sv4 y después M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+
+## F-086 · implementer 2026-12-07 (copia `partes-wt-f086`, rama `feature/F-086-tipo-coherente-con-el-codigo`)
+
+- Hechas T1–T11 (un commit por tarea, `F-086 Tn: …`); informe en `progress/impl_F-086.md`.
+  T12 (mutación, pasada de campaña) y T13 (M1–M4, humano/líder) abiertas; T14, `init.sh` en verde.
+- Desviaciones, justificadas en el informe: `ResultadoCorreccion` gana `documentos` (respaldo del
+  recálculo para una línea sin recurso o fecha, como el `PATCH` de F-085); dos guardianes de fuente
+  ajenos fijaban el texto que R19 cambia y se ajustan (F-022 R8: la petición de `#aprobar-todo`;
+  F-064 R22/R23: la huella de `conjuntoAprobacion`, que §6 de `design.md` no listaba).
+- `azure-apps/partes.md` no se toca (design §9: no cruza la frontera).
 
 ## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04)
 
@@ -103,6 +113,40 @@ Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: 
 - Decisiones abiertas para el humano: D1–D7 (`design.md` §11), todas recomendadas en (a). La de
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
+
+## F-086 · done 2026-12-07 (OK del humano: «ok»; reviewer APPROVED pasada 1; copia `partes-wt-f086`; **sin desplegar**)
+
+- Pendiente del humano: desplegar sv4 (`.edeploy_partes.ps1 -Solo sv4`) y permiso para M1–M4
+  (`design.md` §8; M1 hace un `UPDATE` en la base, M4 escribe en Sigrid en modo pruebas). O1 del reviewer:
+  en M2 poner 0 h antes de elegir la incidencia.
+
+## F-086 · human_review 2026-12-07 (líder): reviewer APPROVED en pasada 1 (`progress/review_F-086.md`, sin
+cambios requeridos, O1–O6). Mutación T12 (informativa): 20 evaluados, 17 muertos, 3 supervivientes: 9 real
+(línea convertible sin recurso) cerrado con un test en 57ea2df, 15 equivalente, 13 inocuo
+(`progress/mutacion_F-086.md`). Capa e2e N/A. Falta: OK del humano; después despliegue de sv4 y M1–M4.
+
+## F-086 · in_review 2026-12-07 (líder): implementer terminado (T1–T11, T14; 0c315c2), `progress/impl_F-086.md`;
+init.sh en verde (sv4 4461 passed, cobertura 100 % de 115 líneas). Lanzado el reviewer principal.
+
+## F-086 · in_progress 2026-12-07 (spec aprobada por el humano: «f86», D1–D9 como se recomendaba)
+
+- Spec puesta al día con `dev` 3e90fcf (F-057, F-088) por el spec-author: vigente, solo retoques.
+- M0 (líder, solo lectura, 2026-12-07) sobre activas: (1) CI* en línea de horas 0; (2) incidencia con
+  código de horas 0; (3) CI* de otra letra 0; (4) `borrado_sigrid` 23. Hoy no hay ninguna incoherente:
+  la parte A vale para las que vengan.
+- Pregunta al humano sin contestar: en qué estado estaba la línea que «Aprobar seleccionadas» no reaprobó.
+- Lanzado el implementer (copia `partes-wt-f086`).
+
+## F-086 · spec escrita (spec-author, 2026-11-30; copia `partes-wt-f086`, sin aprobar)
+
+- Spec en `specs/F-086-tipo-coherente-con-el-codigo/`; resumen, hallazgos y preguntas en
+  `progress/spec_F-086.md`. Solo sv4; rigor `estandar` (D8); no cruza la frontera.
+- Decisiones abiertas para el humano: D1–D9 de `design.md` §10 (sobre todo D1 corrección sola al
+  cargar la vista, D2 qué casos se corrigen solos, D4 qué reaprueba «Aprobar seleccionadas» y D7
+  partir). M0 (líder, solo lectura) va antes de T1.
+- **Puesta al día 2026-12-07** (merge de `dev` 3e90fcf, sin conflictos): VIGENTE con retoques de
+  números de línea y de relación con F-057/F-088; ninguna decisión cambia. Detalle al principio de
+  `progress/spec_F-086.md`.
 
 ## F-085 · done 2026-11-28 (OK del humano: «ok»; reviewer principal APPROVED en 05e25f6, evidencias APPROVED en aef7024; copia `partes-wt-f085`; **sin desplegar**: antes M1 y M2 en modo pruebas)
 

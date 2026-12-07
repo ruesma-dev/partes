@@ -26,6 +26,7 @@
   </div>
 </div>
 
+<div class="alert info clase-aviso-vista" id="clase-aviso" hidden></div>
 {% if parte.congelado_doc %}
 <div class="alert warn parte-congelado">🔒 {{ parte.congelado_doc }}</div>
 {% endif %}
@@ -152,7 +153,7 @@
         </thead>
         <tbody>
           {% for r in emp.registros %}
-          <tr data-registro-id="{{ r.id }}" data-obra-ide="{{ parte.obra_ide if parte.obra_ide is not none else '' }}"{% if r.congelado %} class="row-congelada" data-congelado="1"{% endif %}>
+          {% set av = (avisos_clase or {}).get(r.id) %}<tr data-registro-id="{{ r.id }}" data-obra-ide="{{ parte.obra_ide if parte.obra_ide is not none else '' }}"{% if r.congelado %} class="row-congelada" data-congelado="1"{% endif %}{% if av and av.convertible and not r.congelado %} data-clase-corregir="1"{% endif %}>
             <td>
               {% if r.es_incidencia %}
                 <span class="badge warn" title="{{ r.incidencia_texto or '' }}">{{ r.incidencia_codigo }} · {{ r.incidencia_codigo|incidencia }}</span>
@@ -160,7 +161,7 @@
                 <span class="badge extra">Extra</span>
               {% else %}
                 <span class="badge normal">Ordinaria</span>
-              {% endif %}
+              {% endif %}{% if av %} <span class="badge warn clase-aviso" title="{{ av.texto }}">⚠ tipo ≠ código</span>{% endif %}
               {% if r.congelado %}<span class="congelado-motivo" title="{{ r.congelado_motivo }}">🔒</span>{% else %}<button type="button" class="line-del" title="Mover esta línea a la papelera">✕</button>{% endif %}
             </td>
             <td class="num cell-horas">
@@ -170,8 +171,8 @@
             </td>
             <td>
               <select class="combo combo-hora" data-registro-id="{{ r.id }}"
-                      data-current="{{ r.hora_ide if r.hora_ide is not none else '' }}"{% if r.congelado %} disabled{% endif %}>
-                <option value="">— sin asignar —</option>
+                      data-current="{% if not (av and not r.congelado) %}{{ r.hora_ide if r.hora_ide is not none else '' }}{% endif %}"{% if r.congelado %} disabled{% endif %}>
+                <option value="">{% if av and not r.congelado %}— elige de nuevo el código (ahora {{ r.hora_codigo }}) —{% else %}— sin asignar —{% endif %}</option>
               </select>
               <div class="cell-sub combo-hora-current">
                 {% if r.hora_codigo %}{{ r.hora_codigo }} · {{ r.hora_descripcion or '' }}{% else %}—{% endif %}
