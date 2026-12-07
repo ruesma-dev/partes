@@ -136,6 +136,4 @@ N/A por nivel. `harness/rigor.local.json` no cambia en el diff.
 - **O6 · riesgo aceptado** (design §9.1): deshacer una corrección automática la deja incoherente y
   la siguiente carga la vuelve a corregir. Conviene recordarlo en M1.
 
-## Cambios requeridos
-
-Ninguno.
+## Cambios requeridos: ninguno.
