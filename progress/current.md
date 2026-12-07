@@ -111,6 +111,9 @@ Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: 
 - Decisiones abiertas para el humano: D1–D9 de `design.md` §10 (sobre todo D1 corrección sola al
   cargar la vista, D2 qué casos se corrigen solos, D4 qué reaprueba «Aprobar seleccionadas» y D7
   partir). M0 (líder, solo lectura) va antes de T1.
+- **Puesta al día 2026-12-07** (merge de `dev` 3e90fcf, sin conflictos): VIGENTE con retoques de
+  números de línea y de relación con F-057/F-088; ninguna decisión cambia. Detalle al principio de
+  `progress/spec_F-086.md`.
 
 ## F-085 · done 2026-11-28 (OK del humano: «ok»; reviewer principal APPROVED en 05e25f6, evidencias APPROVED en aef7024; copia `partes-wt-f085`; **sin desplegar**: antes M1 y M2 en modo pruebas)
 

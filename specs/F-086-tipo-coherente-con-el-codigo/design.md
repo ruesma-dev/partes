@@ -7,7 +7,7 @@ de confirmación), ni contrato público, seguridad, dinero o puerta. La parte A 
 `partes` (propia, no compartida) por la misma ruta que F-085, como cualquier edición del portal.
 Si el humano elige D4 (b) o D1 (c), D8 propone reconsiderarlo.
 
-## 1. Contexto y causa (contrastado con `dev` 3cc6546)
+## 1. Contexto y causa (contrastado con `dev` 3cc6546; números puestos al día con `dev` 3e90fcf, 2026-12-07)
 
 - **Punto 1**. La 25012 (0678, recurso 2777451, 18/11) tenía `hora_codigo` CIA puesto antes de F-085,
   `tipo_hora normal`, `es_incidencia false`. El `<select class="combo-hora">` se pinta con
@@ -19,11 +19,11 @@ Si el humano elige D4 (b) o D1 (c), D8 propone reconsiderarlo.
   (`obra_detail.html` ≈239) y sv5 la omite con `MOTIVO_CODIGO_INCIDENCIA` (F-085 R19). Hoy no hay
   más líneas así (M0 (1) de F-085: 0 filas el 2026-11-30); el arreglo es para que no vuelva a pasar.
 - **Punto 2**. `#addline-modal` (`base.html` ≈83–147) solo tiene Ordinarias y Extra; `wireAddLine`
-  (`app.js` ≈2679) no manda `incidencia_codigo`. `/api/partes/nuevo` (`app.py` ≈4267) ya lo admite
+  (`app.js` ≈2679) no manda `incidencia_codigo`. `/api/partes/nuevo` (`app.py` ≈4304) ya lo admite
   (`_INCIDENCIAS_CI`, exclusión con horas y el 400 «Pon horas… o elige una incidencia»).
   «Nuevo parte» lo tiene (`nuevo_parte.html` ≈75, lista fija de 7 letras) con la exclusión en
   `wireIncidencia`, anidada en `wireNuevoParte` (≈2448) y atada a sus ids.
-- **Punto 3**. `_cell_label` (`parte_repository.py` ≈852) da «» si ordinarias y extra suman 0 y no
+- **Punto 3**. `_cell_label` (`parte_repository.py` ≈853) da «» si ordinarias y extra suman 0 y no
   hay incidencia. La plantilla (`obra_detail.html` ≈140–145) pone `mx-pick`, `data-fecha` y
   `data-trabajador` solo `{% if c.label %}`; `data-regs` y `data-parte-pdf` sí salen. El clic en una
   `mx-pick` lo coge el filtro por día con `stopPropagation` (`_setupDaySelection`, ≈1379, `stopProp`
@@ -31,13 +31,13 @@ Si el humano elige D4 (b) o D1 (c), D8 propone reconsiderarlo.
   casilla antes del segundo clic: el `dblclick` (≈3989) no llega. Aunque llegara, sin `data-fecha` el
   editor mandaría fecha vacía (F-049 R11: 422). Vista de trabajador: su calendario (`cal-day`) no
   tiene editor ni PDF por día; no pasa.
-- **Punto 4**. `lineas_para_registro` (`parte_repository.py` ≈2327) excluye siempre `registrado` y
+- **Punto 4**. `lineas_para_registro` (`parte_repository.py` ≈2335) excluye siempre `registrado` y
   `borrado_sigrid` salvo `incluir_borradas` (F-024 R22, DA7); `omitido`, `error`, `conflicto` y
   `encolado` ya viajan en lote y el listado los llama «reaprobación» (`reparto_obras.py` ≈164). El
   botón «Reaprobar» solo sale en `borrado_sigrid` (`obra_detail.html` ≈306) y manda
   `incluir_borradas`; «↻» (omitido, error) y «Revisar» (conflicto) aprueban la línea sin más. En lote
-  (`#aprobar-todo`, y «Aprobar seleccionadas» que lo pulsa, `app.js` ≈3374, ≈5859) la borrada queda
-  fuera salvo la casilla del modal (`aprobar` ≈5381).
+  (`#aprobar-todo`, y «Aprobar seleccionadas» que lo pulsa, `app.js` ≈3375, ≈5924) la borrada queda
+  fuera salvo la casilla del modal (`aprobar` ≈5448).
 
 ## 2. Parte A · el tipo sigue al código (sv4)
 
@@ -52,7 +52,7 @@ Si el humano elige D4 (b) o D1 (c), D8 propone reconsiderarlo.
   código de horas (<cod>): elige el código». Sin datos personales.
 - `infrastructure/database/parte_repository.py`:
   - Sin acción de deshacer nueva: es `registro_clase` (reusa la rama de `undo_last`, que ya junta
-    `pares_clase` de varias líneas, y la de `undo_apply` de `app.py` ≈1784).
+    `pares_clase` de varias líneas, y la de `undo_apply` de `app.py` ≈1788).
   - `corregir_clase(self, registro_ids, *, incidencias) -> ResultadoCorreccion` (`convertidas: list[int]`,
     `saltadas: dict[int, str]`, `pares: list[tuple[int, int]]`): una sesión, `select(...).where(id.in_)
     .with_for_update()` (SQLite lo ignora); por fila, en orden de id: borrada ⇒ «en la papelera»;
@@ -69,7 +69,7 @@ Si el humano elige D4 (b) o D1 (c), D8 propone reconsiderarlo.
     MOTIVO_CODIGO_INCIDENCIA, _actor(request))`; INFO `[clase] correccion automatica ids=%s
     documentos=%s recalculo=%s` (R9). Sin `ambito`: convertir solo arregla, y R7 descarta lo demás.
   - `_avisos_clase(registros) -> dict[int, Incoherencia]` con `tabla_incidencias`; las tres vistas
-    (`trabajador_detail` ≈1240, `obra_detail` ≈1397, `parte_detail` ≈1834) lo pasan como
+    (`trabajador_detail` ≈1242, `obra_detail` ≈1399, `parte_detail` ≈1838) lo pasan como
     `avisos_clase` (R3). Solo lee: el `GET` no escribe (R11).
 - `templates/obra_detail.html`, `trabajador_detail.html`, `parte_detail.html`: en Tipo, tras la
   insignia, `<span class="badge warn clase-aviso" title="{{ texto }}">⚠ tipo ≠ código</span>`; en el
@@ -104,7 +104,7 @@ escrituras) y `tests/test_f086_app_js.py` (node, patrón de `test_f085_conversio
 ## 4. Parte C · la casilla de 0 h (sv4)
 
 - `parte_repository.py`: `_cell_label(normal, extra, inc_codes, hay_lineas=False)`: sin horas, sin
-  incidencia y con `hay_lineas` ⇒ «0» (D5); el resto igual (R16). La matriz (≈1704) pasa
+  incidencia y con `hay_lineas` ⇒ «0» (D5); el resto igual (R16). La matriz (≈1705) pasa
   `hay_lineas=bool(n_ids or e_ids)`. Así `{% if c.label %}` de la plantilla ya pone `mx-pick`,
   `data-fecha` y `data-trabajador` (R15, R17) y el filtro por día y el editor la tratan como a las
   demás. `obra_detail.html` y `app.js` no cambian para esto.
@@ -113,14 +113,15 @@ escrituras) y `tests/test_f086_app_js.py` (node, patrón de `test_f085_conversio
 
 ## 5. Parte D · «Aprobar seleccionadas» reaprueba (sv4)
 
-- `static/app.js`: `conjuntoAprobacion` (≈4788) añade `c.borradas` = seleccionadas visibles con
+- `static/app.js`: `conjuntoAprobacion` (≈4855) añade `c.borradas` = seleccionadas visibles con
   `data-sigrid-estado="borrado_sigrid"` (solo en modo selección; si no, 0). El clic de `#aprobar-todo`
-  (≈5859) manda `incluir_borradas: true` si `c.borradas` (R19). En `aprobar` (≈5335), con
+  (≈5924) manda `incluir_borradas: true` si `c.borradas` (R19). En `aprobar` (≈5402), con
   `contexto.borradas` y `peticion.incluir_borradas`, un bloque `ap-borradas-incluidas` con el texto
   de R20 y la casilla «No incluirlas», que repite `aprobar` con `incluir_borradas: false` (como
-  `conBorradas` en sentido contrario); el título no cambia. La aprobación por línea (≈5839) no cambia
+  `conBorradas` en sentido contrario); el título no cambia. La aprobación por línea (≈5904) no cambia
   (R22). Si el preflight sin ellas no deja nada, el modal «No se puede registrar» de hoy ofrece
-  incluirlas.
+  incluirlas. `aprobar` ya lleva lo de F-088 (`decisionesConflictos`, «Registrar con lo elegido»):
+  el bloque nuevo se añade sin tocarlo, y `confirmar` ya pasa `peticion.incluir_borradas` (≈4434).
 - Servidor sin cambios (R21): `reparto_obras._estado` ya da «reaprobación» con «antes:
   borrado_sigrid». Tests: node para R19, R20 y R22; integración del preflight para R21 en
   `tests/test_f086_aprobar_seleccion.py`.
@@ -135,7 +136,7 @@ escrituras) y `tests/test_f086_app_js.py` (node, patrón de `test_f085_conversio
 - Toda la lógica nueva vive en sv4 y reusa la de F-085: ninguna copia ni gemelo nuevo (lista
   cerrada de `CLAUDE.md` sin cambios).
 - `tests/test_f047_portal_parte_nuevo.py`: tupla `F086_FUNCIONES = ("corregirClaseVista",)` (y las
-  que el implementer justifique), descontada como `F084_PROBLEMAS`; las `HUELLAS` no cambian (ninguna
+  que el implementer justifique), descontada como `F084_PROBLEMAS` y `F088_CONFLICTOS`; las `HUELLAS` no cambian (ninguna
   de las funciones tocadas está en ellas).
 
 ## 7. Relación con otras features
@@ -148,6 +149,10 @@ escrituras) y `tests/test_f086_app_js.py` (node, patrón de `test_f085_conversio
   desde la página, no una escritura en el `GET`.
 - **F-049**: R4 matizada (una línea a 0 h es «línea de horas»: abre el editor, E6 de su tabla).
 - **F-043**: la espera manda (R7). **F-022**: el `ambito` de la aprobación no cambia.
+- **F-057**: guardar desde la casilla «0» pide el recálculo también para los demás partes de la
+  celda (`de_la_celda`), como cualquier casilla; nada que cambiar. **F-088**: una borrada que
+  entra por D4 y choca en Sigrid se decide con sus tres opciones (Pisar, Añadir, No registrar);
+  sus tests de `aprobar` (`test_f088_modal_js.py`) siguen en verde (T10).
 
 ## 8. Verificaciones manuales (`MANUAL (humano)`)
 

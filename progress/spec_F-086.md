@@ -1,5 +1,47 @@
 # F-086 · Resumen de la spec (spec-author, 2026-11-30)
 
+## Puesta al día 2026-12-07
+
+**Veredicto: VIGENTE, con retoques** (solo números de línea y dos referencias a F-057/F-088;
+ninguna parte, requisito ni decisión cambia). `dev` 3e90fcf integrado en la rama por merge, sin
+conflictos (66 commits; en código, solo F-057 y F-088 tocan sv4).
+
+- **F-057** (pedido de recálculo para todos los partes de la celda): toca `edicion_celda.py`
+  (`partes_restantes`), `guardar_celda`/deshacer de la celda en `parte_repository.py` y sus dos
+  llamadas en `app.py`. No toca `app.js`, ni plantillas, ni `_cell_label`. Parte C intacta: la
+  casilla «0» llega al mismo editor y, al guardar, su recálculo incluye además los demás partes de
+  la celda (añadido a §7 de `design.md`).
+- **F-088** («Añadir» en conflicto): en sv4 cambia el modal de conflictos (`conflictosHtml`,
+  `decisionesConflictos`, `confirmar`, `mostrarResultadoGrupos`) y, dentro de `aprobar`, el título
+  y el botón con conflictos («Registrar con lo elegido»). No toca `conjuntoAprobacion`, el clic de
+  `#aprobar-todo`, la casilla de borradas de F-024 ni `conBorradas`; `confirmar` sigue mandando
+  `peticion.incluir_borradas`, así que «No incluirlas» (R20) viaja igual. Parte D intacta. Lo único
+  nuevo: `test_f088_modal_js.py` vigila el cuerpo de `aprobar`, que la parte D amplía; pasa a la
+  verificación de T10. Una borrada que entre por D4 y choque en Sigrid se decide con las tres
+  opciones de F-088 (anotado en §7). `reparto_obras._estado` solo cambió el texto del conflicto.
+- **Partes A y B**: ningún fichero suyo cambió (`conversion_clase.py`, plantillas, `base.html`,
+  `nuevo_parte.html`, `app.js` antes de ≈4233). sv5 mantiene `MOTIVO_CODIGO_INCIDENCIA` (D9).
+- **Números de línea** (todos con «≈», actualizados en `design.md`): `app.py` +2 a +37
+  (vistas ≈1242/≈1399/≈1838, `undo_apply` ≈1788, `/api/partes/nuevo` ≈4304, `_INCIDENCIAS_CI`
+  ≈4294); `parte_repository.py` `_cell_label` ≈853, matriz ≈1705, `lineas_para_registro` ≈2335;
+  `app.js` +67 desde F-088: `conjuntoAprobacion` ≈4855, `aprobar` ≈5402 (casilla ≈5448), por
+  línea ≈5904, `#aprobar-todo` ≈5924, «Aprobar seleccionadas» ≈3375. Los de `app.js` por debajo
+  de ≈4233 (≈466, ≈506, ≈1379, ≈1944, ≈2448, ≈2679, ≈3485, ≈3989) no cambian.
+- **Tests nombrados**: todos existen. `test_f047_r23` ganó `F088_CONFLICTOS` (descuento como
+  `F084_PROBLEMAS`; la base sigue en 301): `F086_FUNCIONES` se descuenta igual (§6). `HUELLAS` no
+  cambió y no contiene ninguna función que F-086 toque.
+- **Decisiones D1–D9**: ninguna cambia ni se reabre.
+- **Hallazgos del código**: los 8 siguen ciertos (comprobados en 3e90fcf); en el 5,
+  `_INCIDENCIAS_CI` está ahora en `app.py` ≈4294.
+- **Tocado**: `design.md` (números, §5 nota sobre F-088 en `aprobar`, §6 `F088_CONFLICTOS`, §7
+  F-057/F-088; 220 líneas), `tasks.md` (T10 añade `test_f088_modal_js.py`), este fichero y
+  `progress/current.md`. `requirements.md` sin cambios.
+- **Preguntas para el humano**: las mismas de abajo (D1–D9 y las tres al líder). Nada nuevo; M0
+  sigue pendiente antes de T1 y conviene pasarla hoy (sus cuentas pueden haber cambiado desde el
+  2026-11-30).
+
+---
+
 Copia `partes-wt-f086`, rama `feature/F-086-tipo-coherente-con-el-codigo`, base `dev` 3cc6546.
 Spec: `specs/F-086-tipo-coherente-con-el-codigo/` (requirements 121 líneas, design 215, tasks 14 tareas).
 
@@ -65,7 +107,7 @@ editor de celda en la vista de trabajador.
    (`_setupDaySelection`, `stopProp` true). El cursor de mano y el contorno de `mx-cell-pdf`
    prometen algo que solo pasa en las casillas en blanco. Leído en el código, no probado en el
    navegador; fuera de alcance.
-5. `_INCIDENCIAS_CI` (`app.py` ≈4257) repite `config/incidencias.yaml` y la lista de
+5. `_INCIDENCIAS_CI` (`app.py` ≈4294 a 2026-12-07) repite `config/incidencias.yaml` y la lista de
    `nuevo_parte.html` tiene otros nombres («Baja enfermedad común» frente a «Baja por enfermedad o
    accidente no laboral»). D6 (b) lo unificaría; no se toca.
 6. Una línea `normal` con un código `HE*` (o `extra` con `HL*`) tampoco casa con su código, y sv5
