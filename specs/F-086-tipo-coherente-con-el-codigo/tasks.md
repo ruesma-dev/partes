@@ -1,6 +1,6 @@
 # F-086 · Tareas
 
-Antes de T1: M0 (líder, producción, solo lectura; `design.md` §8). Un commit por tarea (`F-086 Tn: …`).
+Antes de T1: M0 (líder, producción, solo lectura; `design.md` §8). **M0 hecha (líder, 2026-12-07)**: (1) 0, (2) 0, (3) 0, (4) 23 `borrado_sigrid`. Un commit por tarea (`F-086 Tn: …`).
 
 - [ ] T1: Tests en rojo de la parte A (`services/partes-front/tests/test_f086_coherencia.py`: R1, R2, R3, R4, R5–R9, R11; `tests/test_f086_app_js.py`: R10) con la traza de la fase RED en `progress/impl_F-086.md`  |  Verificación: `pytest services/partes-front/tests/test_f086_coherencia.py services/partes-front/tests/test_f086_app_js.py` en rojo por lo que falta, no por errores de import
 - [ ] T2: `conversion_clase.incoherencia`, `Incoherencia` y `TIPOS_CONVERTIBLES` (según D2), y el test de fuente de F-085 R1 ampliado  |  Verificación: `pytest services/partes-front/tests/test_f086_coherencia.py -k "r1 or r2"` y `-k r1` de `test_f085_conversion.py` en verde

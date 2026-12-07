@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **82 features**, 18 abiertas y 64 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 64 en Done.
+Resumen: **82 features**, 18 abiertas y 64 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 5 en To do, 11 en Backlog y 64 en Done.
 
 ## Review
 
@@ -15,7 +15,9 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-_Ninguna feature en implementación._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | implementer | specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86») | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
 
 ## Spec aprobada
 
@@ -27,7 +29,6 @@ _Ninguna feature en implementación._
 
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
-| F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | sin spec | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
 | F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
@@ -125,9 +126,9 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-086 · El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba
 
-estado **to do (comprometida)** · prioridad 1 · rigor `estandar` · SDD sí · rama `feature/F-086-tipo-coherente-con-el-codigo`
+estado **en curso** · spec aprobada el 2026-12-07 · prioridad 1 · rigor `estandar` · SDD sí · rama `feature/F-086-tipo-coherente-con-el-codigo`
 
-**Spec**: sin spec
+**Spec**: specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86»)
 
 Pedida por el humano el 2026-11-30 al reparar el caso de origen de F-085 (obra 0678, recurso 2777451, línea 25012 del 18/11): «el tipo debende del codigo, en este caso no deberia haber tenido que cambiar, al actualziar pagia o entrar y salir que comprube. al añair linea que pueda añadir incidencias, y lo del doble click. si selecciono varias para aprobar y le doy a al boton y una de ellas tiene reaprobar, que el aprobar tambien lance el reaprobar». Qué pasó, medido ese día: la línea 25012 tenía hora_codigo CIA puesto a mano antes de F-085, pero tipo_hora «normal» y es_incidencia false (línea heredada, F-085 D7). (1) Elegir CIA en su desplegable no envió nada, porque ya tenía CIA: ningún PATCH /api/registros/25012/hora en los logs de sv4; la conversión de F-085 solo corre al CAMBIAR de código. Al aprobarla, sv5 la omitió con «codigo de incidencia en una linea de horas: vuelve a elegir el codigo en el portal» (guarda R19 de F-085), mensaje que manda a hacer justo lo que no funciona. Se resolvió eligiendo HLOF y después CIA (undo_log 429 y 431) y reaprobando: Sigrid quedó con CIA 0 h el 18 (hmores 416640, partes:25012) y CIZ el 25 (416563). Hoy no queda ninguna otra línea activa en ese estado (consulta M0 (1) de F-085: 0 filas tras la reparación). (2) El diálogo «Añadir línea de parte» (base.html, #addline-modal) no tiene selector de incidencia, aunque el servidor responde «Pon horas (ordinarias o extra) o elige una incidencia» y /api/partes/nuevo ya admite incidencia_codigo; la página «Nuevo parte» (nuevo_parte.html) sí lo tiene. (3) En la matriz de la obra, la casilla de un día cuya línea tiene 0 h y no es incidencia sale en blanco y el clic abre el PDF del parte en vez del editor de la celda. (4) «Aprobar seleccionadas» no reaprueba las líneas de la selección que están en un estado que ofrece «Reaprobar» (borrado_sigrid, omitido…): hay que pulsar «Reaprobar» fila a fila. A DECIDIR EN LA SPEC: para (1), cómo y cuándo se corrige una línea cuyo tipo no casa con su código (al cargar la página, al guardar cualquier cambio de la línea, al aprobar, con un botón, o que el servidor convierta aunque el código elegido sea el mismo), qué pasa si está congelada, y cómo queda en el deshacer; para (4), qué estados entran en el «Aprobar» en lote y cómo se muestra en la confirmación. Servicio: sv4 (portal); sv5 no debería cambiar. Rigor propuesto estandar.
 

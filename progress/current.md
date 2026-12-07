@@ -104,6 +104,15 @@ Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-086 · in_progress 2026-12-07 (spec aprobada por el humano: «f86», D1–D9 como se recomendaba)
+
+- Spec puesta al día con `dev` 3e90fcf (F-057, F-088) por el spec-author: vigente, solo retoques.
+- M0 (líder, solo lectura, 2026-12-07) sobre activas: (1) CI* en línea de horas 0; (2) incidencia con
+  código de horas 0; (3) CI* de otra letra 0; (4) `borrado_sigrid` 23. Hoy no hay ninguna incoherente:
+  la parte A vale para las que vengan.
+- Pregunta al humano sin contestar: en qué estado estaba la línea que «Aprobar seleccionadas» no reaprobó.
+- Lanzado el implementer (copia `partes-wt-f086`).
+
 ## F-086 · spec escrita (spec-author, 2026-11-30; copia `partes-wt-f086`, sin aprobar)
 
 - Spec en `specs/F-086-tipo-coherente-con-el-codigo/`; resumen, hallazgos y preguntas en
