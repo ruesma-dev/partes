@@ -4932,6 +4932,11 @@ var FiltrosSesion = (function () {
       c.modo = "todo";
       c.ids = filas.map(function (tr) { return tr.dataset.registroId; });
     }
+    // F-086 (R19, D4): con seleccion explicita, sus `borrado_sigrid`
+    // visibles entran (como «Reaprobar»); en visibles y todo, como hoy.
+    c.borradas = c.modo !== "seleccion" ? 0 : c.ids.filter(function (id) {
+      return enTabla[id].dataset.sigridEstado === "borrado_sigrid";
+    }).length;
     c.ids = c.ids.map(function (id) { return parseInt(id, 10); });
     return c;
   }
@@ -5505,6 +5510,15 @@ var FiltrosSesion = (function () {
           + "</strong> linea(s) enviadas a dedicación no se incluyen (para "
           + "reenviarlas, «Retirar de dedicación»).</p>";
       }
+      if (contexto && contexto.borradas && peticion.incluir_borradas) {
+        // F-086 (R20): las borradas seleccionadas van incluidas; «No
+        // incluirlas» repite el preflight sin ellas.
+        html += "<div class='ap-ctx ap-borradas-incluidas'><p>"
+          + contexto.borradas + " línea(s) borradas en Sigrid van "
+          + "incluidas porque las seleccionaste: se volverán a escribir en "
+          + "Sigrid.</p><label><input type='checkbox' "
+          + "id='ap-excluir-borradas'> No incluirlas</label></div>";
+      }
       if (excl.borrado_sigrid && !peticion.incluir_borradas) {
         html += "<div class='ap-ctx ap-borradas'><p><strong>"
           + excl.borrado_sigrid + "</strong> linea(s) estan borradas en "
@@ -5553,6 +5567,15 @@ var FiltrosSesion = (function () {
       if (incluir) {
         incluir.addEventListener("change", function () {
           if (incluir.checked) conBorradas();   // repite el preflight
+        });
+      }
+      var excluir = cajaPf.querySelector("#ap-excluir-borradas");
+      if (excluir) {                                       // F-086 (R20)
+        excluir.addEventListener("change", function () {
+          if (excluir.checked) {
+            aprobar(Object.assign({}, peticion, { incluir_borradas: false }),
+                    contexto);
+          }
         });
       }
     }).catch(function (e) {
@@ -5989,7 +6012,10 @@ var FiltrosSesion = (function () {
         // tabla, siempre con el `ambito` de la vista (tambien al repetir).
         var c = conjuntoAprobacion();
         if (!c.ids.length) return;
-        aprobar({ registro_ids: c.ids, ambito: ambitoDe(todo) }, c);
+        var peticion = { registro_ids: c.ids, ambito: ambitoDe(todo) };
+        // F-086 (R19): las borradas en Sigrid seleccionadas, incluidas.
+        if (c.borradas) peticion.incluir_borradas = true;
+        aprobar(peticion, c);
       }
     });
     document.addEventListener("change", function (ev) {
