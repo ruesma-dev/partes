@@ -768,11 +768,14 @@ ACCION_REGISTRO_CLASE = "registro_clase"
 @dataclass(frozen=True)
 class ResultadoCorreccion:
     """F-086 (R5-R9): lo que deja `corregir_clase`. `pares` son los
-    (recurso, fecha_int) de las convertidas, para el recalculo."""
+    (recurso, fecha_int) de las convertidas, para el recalculo, y
+    `documentos` sus partes (el respaldo de `set_registro_hora` cuando una
+    linea no tiene recurso o fecha)."""
 
     convertidas: list[int]
     saltadas: dict[int, str]
     pares: list[tuple[int, int]]
+    documentos: list[str] = field(default_factory=list)
 
 
 # ------------------------------------------------------------------ #
@@ -3465,6 +3468,7 @@ class ParteReviewRepository:
         convertidas: list[int] = []
         saltadas: dict[int, str] = {}
         pares: set[tuple[int, int]] = set()
+        documentos: set[str] = set()
         snaps: list[dict] = []
         with self._session_factory.create_session() as session:
             regs = session.execute(
@@ -3490,6 +3494,7 @@ class ParteReviewRepository:
                 _aplicar_clase(reg, clase)
                 snaps.append(snap)
                 convertidas.append(rid)
+                documentos.add(reg.document_id)
                 recurso = _recurso_de(reg)
                 if recurso and reg.fecha_int:
                     pares.add((int(recurso), int(reg.fecha_int)))
@@ -3501,7 +3506,8 @@ class ParteReviewRepository:
                     registros=snaps)
                 session.commit()
         return ResultadoCorreccion(convertidas=convertidas,
-                                   saltadas=saltadas, pares=sorted(pares))
+                                   saltadas=saltadas, pares=sorted(pares),
+                                   documentos=sorted(documentos))
 
     @staticmethod
     def _motivo_no_corregir(reg: ParteRegistroOrm | None,

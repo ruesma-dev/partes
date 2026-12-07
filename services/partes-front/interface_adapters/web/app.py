@@ -83,7 +83,11 @@ from application.services.clase_hora import (
     es_hora_extra,
     tipo_hora_de_codigo,
 )
-from application.services.conversion_clase import error_de_codigo
+from application.services.conversion_clase import (
+    Incoherencia,
+    error_de_codigo,
+    incoherencia,
+)
 from application.services.calendar_builder import (
     MODE_NOMINA,
     build_calendar,
@@ -302,6 +306,9 @@ MAX_IDS_COMPROBAR = 5000
 
 #: F-043 (R17): documentos por consulta de `GET /api/recalculo`.
 MAX_IDS_RECALCULO = 50
+
+#: F-086 (R6): lineas por llamada a `POST /api/registros/corregir-clase`.
+LIMITE_CORREGIR_CLASE = 500
 
 #: Origenes admitidos en el log de la comprobacion (R21). Cualquier otro
 #: valor del navegador se registra como `boton`: el log no repite texto
@@ -738,6 +745,21 @@ def build_app(
                     "%s (%s); los partes esperaran hasta vencer.",
                     marcado, type(exc).__name__)
         return estado, marcado
+
+    def _avisos_clase(registros) -> dict[int, Incoherencia]:
+        """F-086 (R3): `incoherencia` de cada linea de la vista que no casa
+        con su codigo, por id. Solo lee: el `GET` no corrige nada (R11);
+        lo convertible lo manda la pagina por POST (R10)."""
+        avisos: dict[int, Incoherencia] = {}
+        for r in registros:
+            inc = incoherencia(
+                es_incidencia=bool(r.es_incidencia),
+                incidencia_codigo=r.incidencia_codigo,
+                tipo_hora=r.tipo_hora, hora_codigo=r.hora_codigo,
+                tabla=tabla_incidencias)
+            if inc is not None:
+                avisos[r.id] = inc
+        return avisos
 
     def _recalculo_de_trabajador(documentos: list[str], motivo: str,
                                  actor: str | None, *, etiqueta: str,
@@ -1257,6 +1279,8 @@ def build_app(
             # F-047 (R13): de ellos, los partes nuevos.
             "recalculando": recalculando,
             "nuevos": _partes_nuevos(recalculando),
+            # F-086 (R3): lineas cuyo tipo no casa con su codigo.
+            "avisos_clase": _avisos_clase(detail.registros),
         }
         # F-046 (R37): lineas (y dias) con reparto pendiente de decidir.
         context["con_reparto"] = repository.registros_con_reparto(
@@ -1420,6 +1444,8 @@ def build_app(
             # F-046 (R37): lineas con reparto pendiente de decidir.
             "con_reparto": repository.registros_con_reparto(
                 r.id for r in detail.registros),
+            # F-086 (R3): lineas cuyo tipo no casa con su codigo.
+            "avisos_clase": _avisos_clase(detail.registros),
         }
         return templates.TemplateResponse(
             request=request, name="obra_detail.html", context=context
@@ -1846,6 +1872,9 @@ def build_app(
             # si ademas es nuevo.
             "recalculando": recalculando,
             "nuevos": _partes_nuevos(recalculando),
+            # F-086 (R3): lineas cuyo tipo no casa con su codigo.
+            "avisos_clase": _avisos_clase(
+                r for emp in detail.empleados for r in emp.registros),
         }
         return templates.TemplateResponse(
             request=request, name="parte_detail.html", context=context
@@ -4097,6 +4126,46 @@ def build_app(
             "clase_cambiada": res.clase_cambiada,
             "recalculo": recalculo,
         }
+
+    @app.post("/api/registros/corregir-clase", include_in_schema=False)
+    def corregir_clase(request: Request,
+                       payload: Any = Body(default=None)) -> JSONResponse:
+        """F-086 (R5-R9): la pagina lo manda al cargar una vista con lineas
+        que se corrigen solas por su codigo (D1-a). Convierte en UNA
+        transaccion las que siguen siendo convertibles (el servidor vuelve
+        a decidir, no se fia de la marca) y pide UN recalculo compartido de
+        sus (recurso, dia). Sin `ambito`: convertir solo arregla. 400 si el
+        cuerpo no es una lista de enteros no vacia, 422 por encima de
+        `LIMITE_CORREGIR_CLASE`; en ninguno se toca nada."""
+        ids = (payload.get("registro_ids")
+               if isinstance(payload, dict) else None)
+        if (not isinstance(ids, list) or not ids
+                or any(type(i) is not int for i in ids)):
+            return JSONResponse(
+                {"ok": False, "error": "registro_ids tiene que ser una "
+                                       "lista de enteros no vacia"},
+                status_code=400)
+        if len(ids) > LIMITE_CORREGIR_CLASE:
+            return JSONResponse(
+                {"ok": False, "error": f"Como mucho {LIMITE_CORREGIR_CLASE} "
+                                       "lineas por llamada"},
+                status_code=422)
+        res = repository.corregir_clase(ids, incidencias=tabla_incidencias)
+        recalculo = None
+        if res.convertidas:
+            # Los tocados delante (el mensaje va con el primero, F-049) y
+            # luego los demas partes de esos (recurso, dia) (R9).
+            docs = list(dict.fromkeys(
+                res.documentos + repository.documentos_de_los_dias(res.pares)))
+            recalculo, _pedido = _pedir_recalculo_compartido(
+                docs, MOTIVO_CODIGO_INCIDENCIA, _actor(request))
+            logger.info("[clase] correccion automatica ids=%s documentos=%s "
+                        "recalculo=%s", res.convertidas, docs, recalculo)
+        return JSONResponse({
+            "ok": True, "convertidas": res.convertidas,
+            "saltadas": {str(k): v for k, v in res.saltadas.items()},
+            "recalculo": recalculo,
+        })
 
     @app.patch("/api/registros/{registro_id}/partida")
     def api_set_registro_partida(
