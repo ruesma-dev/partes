@@ -1324,7 +1324,7 @@
       "priority": 1,
       "rigor": "estandar",
       "sdd": true,
-      "status": "human_review",
+      "status": "done",
       "spec": "specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86»)",
       "branch": "feature/F-086-tipo-coherente-con-el-codigo",
       "description": "Pedida por el humano el 2026-11-30 al reparar el caso de origen de F-085 (obra 0678, recurso 2777451, línea 25012 del 18/11): «el tipo debende del codigo, en este caso no deberia haber tenido que cambiar, al actualziar pagia o entrar y salir que comprube. al añair linea que pueda añadir incidencias, y lo del doble click. si selecciono varias para aprobar y le doy a al boton y una de ellas tiene reaprobar, que el aprobar tambien lance el reaprobar». Qué pasó, medido ese día: la línea 25012 tenía hora_codigo CIA puesto a mano antes de F-085, pero tipo_hora «normal» y es_incidencia false (línea heredada, F-085 D7). (1) Elegir CIA en su desplegable no envió nada, porque ya tenía CIA: ningún PATCH /api/registros/25012/hora en los logs de sv4; la conversión de F-085 solo corre al CAMBIAR de código. Al aprobarla, sv5 la omitió con «codigo de incidencia en una linea de horas: vuelve a elegir el codigo en el portal» (guarda R19 de F-085), mensaje que manda a hacer justo lo que no funciona. Se resolvió eligiendo HLOF y después CIA (undo_log 429 y 431) y reaprobando: Sigrid quedó con CIA 0 h el 18 (hmores 416640, partes:25012) y CIZ el 25 (416563). Hoy no queda ninguna otra línea activa en ese estado (consulta M0 (1) de F-085: 0 filas tras la reparación). (2) El diálogo «Añadir línea de parte» (base.html, #addline-modal) no tiene selector de incidencia, aunque el servidor responde «Pon horas (ordinarias o extra) o elige una incidencia» y /api/partes/nuevo ya admite incidencia_codigo; la página «Nuevo parte» (nuevo_parte.html) sí lo tiene. (3) En la matriz de la obra, la casilla de un día cuya línea tiene 0 h y no es incidencia sale en blanco y el clic abre el PDF del parte en vez del editor de la celda. (4) «Aprobar seleccionadas» no reaprueba las líneas de la selección que están en un estado que ofrece «Reaprobar» (borrado_sigrid, omitido…): hay que pulsar «Reaprobar» fila a fila. A DECIDIR EN LA SPEC: para (1), cómo y cuándo se corrige una línea cuyo tipo no casa con su código (al cargar la página, al guardar cualquier cambio de la línea, al aprobar, con un botón, o que el servidor convierta aunque el código elegido sea el mismo), qué pasa si está congelada, y cómo queda en el deshacer; para (4), qué estados entran en el «Aprobar» en lote y cómo se muestra en la confirmación. Servicio: sv4 (portal); sv5 no debería cambiar. Rigor propuesto estandar.",
@@ -1335,7 +1335,10 @@
         "«Aprobar seleccionadas» también reaprueba las líneas de la selección que ofrecen «Reaprobar»",
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ],
-      "spec_aprobada": "2026-12-07"
+      "spec_aprobada": "2026-12-07",
+      "ok_humano": "2026-12-07",
+      "fecha_cierre": "2026-12-07",
+      "pendiente": "Desplegar sv4 (.\redeploy_partes.ps1 -Solo sv4) y después M1-M4 de design.md §8 en la obra 0404 (M1 con OK expreso para el UPDATE; M4 escribe en Sigrid en modo pruebas)"
     },
     {
       "id": "F-087",

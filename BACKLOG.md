@@ -3,13 +3,11 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **82 features**, 18 abiertas y 64 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 11 en Backlog y 64 en Done.
+Resumen: **82 features**, 17 abiertas y 65 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 11 en Backlog y 65 en Done.
 
 ## Review
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | humano | specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86») | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
+_Nada esperando revisión._
 
 ## Blocked
 
@@ -55,6 +53,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | 2026-12-07 | 2026-12-07 | Desplegar sv4 (.edeploy_partes.ps1 -Solo sv4) y después M1-M4 de design.md §8 en la obra 0404 (M1 con OK expreso para el UPDATE; M4 escribe en Sigrid en modo pruebas) | 1 | estandar |
 | F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557). M1-M3 hechas el 2026-12-04 en local y modo pruebas (progress/manual_F-088.md): OK; Sigrid limpia. Abierto: el texto esperado al reaprobar L2 en design §7 M1 («ya estaban registradas») no se da porque el portal no reenvía líneas registrado (422 «ya registrada(s)»); corregir §7 o no, lo decide el humano | 2 | critico |
 | F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | Nada. Desplegada el 2026-12-03 (sv4 r20261203175557); M2 en verde el 2026-12-04 (progress/manual_F-057.md) | 7 | estandar |
 | F-085 | Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid | 2026-11-28 | 2026-11-28 |  | 1 | critico |
@@ -123,14 +122,6 @@ _Ninguna feature en implementación._
 Express cerradas por mes: 2026-11: 1
 
 ## Detalle
-
-### F-086 · El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba
-
-estado **en revisión humana** · spec aprobada el 2026-12-07 · prioridad 1 · rigor `estandar` · SDD sí · rama `feature/F-086-tipo-coherente-con-el-codigo`
-
-**Spec**: specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86»)
-
-Pedida por el humano el 2026-11-30 al reparar el caso de origen de F-085 (obra 0678, recurso 2777451, línea 25012 del 18/11): «el tipo debende del codigo, en este caso no deberia haber tenido que cambiar, al actualziar pagia o entrar y salir que comprube. al añair linea que pueda añadir incidencias, y lo del doble click. si selecciono varias para aprobar y le doy a al boton y una de ellas tiene reaprobar, que el aprobar tambien lance el reaprobar». Qué pasó, medido ese día: la línea 25012 tenía hora_codigo CIA puesto a mano antes de F-085, pero tipo_hora «normal» y es_incidencia false (línea heredada, F-085 D7). (1) Elegir CIA en su desplegable no envió nada, porque ya tenía CIA: ningún PATCH /api/registros/25012/hora en los logs de sv4; la conversión de F-085 solo corre al CAMBIAR de código. Al aprobarla, sv5 la omitió con «codigo de incidencia en una linea de horas: vuelve a elegir el codigo en el portal» (guarda R19 de F-085), mensaje que manda a hacer justo lo que no funciona. Se resolvió eligiendo HLOF y después CIA (undo_log 429 y 431) y reaprobando: Sigrid quedó con CIA 0 h el 18 (hmores 416640, partes:25012) y CIZ el 25 (416563). Hoy no queda ninguna otra línea activa en ese estado (consulta M0 (1) de F-085: 0 filas tras la reparación). (2) El diálogo «Añadir línea de parte» (base.html, #addline-modal) no tiene selector de incidencia, aunque el servidor responde «Pon horas (ordinarias o extra) o elige una incidencia» y /api/partes/nuevo ya admite incidencia_codigo; la página «Nuevo parte» (nuevo_parte.html) sí lo tiene. (3) En la matriz de la obra, la casilla de un día cuya línea tiene 0 h y no es incidencia sale en blanco y el clic abre el PDF del parte en vez del editor de la celda. (4) «Aprobar seleccionadas» no reaprueba las líneas de la selección que están en un estado que ofrece «Reaprobar» (borrado_sigrid, omitido…): hay que pulsar «Reaprobar» fila a fila. A DECIDIR EN LA SPEC: para (1), cómo y cuándo se corrige una línea cuyo tipo no casa con su código (al cargar la página, al guardar cualquier cambio de la línea, al aprobar, con un botón, o que el servidor convierta aunque el código elegido sea el mismo), qué pasa si está congelada, y cómo queda en el deshacer; para (4), qué estados entran en el «Aprobar» en lote y cómo se muestra en la confirmación. Servicio: sv4 (portal); sv5 no debería cambiar. Rigor propuesto estandar.
 
 ### F-080 · sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida
 
@@ -267,6 +258,16 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-086 · El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba
+
+estado **terminada** · cerrada el 2026-12-07 · spec aprobada el 2026-12-07 · OK del humano el 2026-12-07 · prioridad 1 · rigor `estandar` · SDD sí · rama `feature/F-086-tipo-coherente-con-el-codigo`
+
+**Spec**: specs/F-086-tipo-coherente-con-el-codigo/ (2026-11-30, puesta al día con dev 3e90fcf el 2026-12-07; decidido por el humano: D1–D9 como se recomendaba: «f86»)
+
+**Pendiente**: Desplegar sv4 (.edeploy_partes.ps1 -Solo sv4) y después M1-M4 de design.md §8 en la obra 0404 (M1 con OK expreso para el UPDATE; M4 escribe en Sigrid en modo pruebas)
+
+Pedida por el humano el 2026-11-30 al reparar el caso de origen de F-085 (obra 0678, recurso 2777451, línea 25012 del 18/11): «el tipo debende del codigo, en este caso no deberia haber tenido que cambiar, al actualziar pagia o entrar y salir que comprube. al añair linea que pueda añadir incidencias, y lo del doble click. si selecciono varias para aprobar y le doy a al boton y una de ellas tiene reaprobar, que el aprobar tambien lance el reaprobar». Qué pasó, medido ese día: la línea 25012 tenía hora_codigo CIA puesto a mano antes de F-085, pero tipo_hora «normal» y es_incidencia false (línea heredada, F-085 D7). (1) Elegir CIA en su desplegable no envió nada, porque ya tenía CIA: ningún PATCH /api/registros/25012/hora en los logs de sv4; la conversión de F-085 solo corre al CAMBIAR de código. Al aprobarla, sv5 la omitió con «codigo de incidencia en una linea de horas: vuelve a elegir el codigo en el portal» (guarda R19 de F-085), mensaje que manda a hacer justo lo que no funciona. Se resolvió eligiendo HLOF y después CIA (undo_log 429 y 431) y reaprobando: Sigrid quedó con CIA 0 h el 18 (hmores 416640, partes:25012) y CIZ el 25 (416563). Hoy no queda ninguna otra línea activa en ese estado (consulta M0 (1) de F-085: 0 filas tras la reparación). (2) El diálogo «Añadir línea de parte» (base.html, #addline-modal) no tiene selector de incidencia, aunque el servidor responde «Pon horas (ordinarias o extra) o elige una incidencia» y /api/partes/nuevo ya admite incidencia_codigo; la página «Nuevo parte» (nuevo_parte.html) sí lo tiene. (3) En la matriz de la obra, la casilla de un día cuya línea tiene 0 h y no es incidencia sale en blanco y el clic abre el PDF del parte en vez del editor de la celda. (4) «Aprobar seleccionadas» no reaprueba las líneas de la selección que están en un estado que ofrece «Reaprobar» (borrado_sigrid, omitido…): hay que pulsar «Reaprobar» fila a fila. A DECIDIR EN LA SPEC: para (1), cómo y cuándo se corrige una línea cuyo tipo no casa con su código (al cargar la página, al guardar cualquier cambio de la línea, al aprobar, con un botón, o que el servidor convierta aunque el código elegido sea el mismo), qué pasa si está congelada, y cómo queda en el deshacer; para (4), qué estados entran en el «Aprobar» en lote y cómo se muestra en la confirmación. Servicio: sv4 (portal); sv5 no debería cambiar. Rigor propuesto estandar.
 
 ### F-088 · Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea
 
