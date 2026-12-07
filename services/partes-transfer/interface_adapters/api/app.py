@@ -2,7 +2,8 @@
 """API HTTP de partes-transfer (sv5).
 
   POST /api/registro/preflight  -> analiza y devuelve que se haria
-  POST /api/registro/ejecutar   -> escribe en Sigrid (con pisar_claves)
+  POST /api/registro/ejecutar   -> escribe en Sigrid (con pisar_claves y,
+                                   F-088, anadir_claves)
   POST /api/registro/comprobar  -> F-024: siguen en Sigrid? (solo lectura)
   POST /api/reajuste/comprobar  -> F-046: se pueden reajustar? (solo lectura)
   POST /api/reajuste/ejecutar   -> F-046: UPDATE/INSERT en Sigrid (bajo el lock)
@@ -86,6 +87,9 @@ class PeticionIn(BaseModel):
     obra: ObraIn
     lineas: list[LineaIn] = Field(default_factory=list)
     pisar_claves: list[str] = Field(default_factory=list)
+    # F-088 (R13): conflictos que se escriben junto a lo que choca, sin
+    # tocarlo. Sin el campo, como antes; `preflight` lo ignora.
+    anadir_claves: list[str] = Field(default_factory=list)
     usuario: Optional[str] = None
 
 
@@ -375,7 +379,8 @@ def build_app(settings, pipeline: RegistroPipeline | None = None,
         try:
             r = pipeline.ejecutar(obra=obra, lineas=lineas,
                                  pisar_claves=set(p.pisar_claves),
-                                 usuario=p.usuario)
+                                 usuario=p.usuario,
+                                 anadir_claves=set(p.anadir_claves))
         except Exception as exc:  # noqa: BLE001
             logger.exception("[api] ejecutar fallo")
             return JSONResponse({"ok": False, "error": str(exc)},

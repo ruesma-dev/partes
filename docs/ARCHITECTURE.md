@@ -57,7 +57,10 @@ conviven dos caminos, y cuál se usa depende de lo que la acción necesita:
 - **HTTP interno síncrono** para lo que exige respuesta inmediata: el
   preflight del modal, la confirmación de pisar conflictos (edita líneas
   ajenas de Sigrid: desde F-053 las pone a 0, nunca las borra; por eso
-  nunca viaja por una cola con reentregas) y, desde F-024, la
+  nunca viaja por una cola con reentregas), la de **añadir** (F-088:
+  `anadir_claves` escribe la nueva junto a la que choca, sin tocarla; solo
+  viaja por `/api/aprobar/ejecutar`, `encolar` la rechaza con 422 y el sobre
+  de `q-transfer` la lleva siempre vacía) y, desde F-024, la
   **comprobación de solo lectura** `POST /api/registro/comprobar` (¿siguen
   en Sigrid las líneas `registrado`?), que sv4 pide al abrir una obra o una
   persona y con el botón «Comprobar en Sigrid».
@@ -272,7 +275,9 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    (recurso, día) entre obras, así que guardar puede cambiar ese día en
    otras obras (nunca otros días, que solo dependen del calendario): sv4 lo
    avisa al abrir (`GET /api/matriz/celda/otras`) y tras guardar, y escribe
-   UN **pedido compartido** (uuid4) en los partes tocados y en los de esas
+   UN **pedido compartido** (uuid4) en todos los partes con líneas en la
+   celda (F-057: los tocados y los demás de la celda, congelados incluidos;
+   también al deshacer, con la celda de ese momento) y en los de esas
    otras obras, en una sentencia, antes de publicar UN mensaje (motivos
    `edicion_celda` / `deshacer_edicion_celda`, `document_id` = el primer
    parte tocado). sv3 marca terminado **todo** documento que lleve ese
@@ -481,7 +486,8 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
     piden su propia pasada. Lo pinta el servidor (`data-recalculando`), así
     que vale en cualquier pestaña, y vence a los 10 min. Desde F-049 también
     esperan los partes de otras obras del mismo día de una celda guardada
-    (pedido compartido, semántica 3). Desde F-047, un parte **nuevo** en
+    (pedido compartido, semántica 3), y desde F-057 los demás partes de la
+    misma celda, aunque no se haya cambiado ninguna de sus líneas. Desde F-047, un parte **nuevo** en
     espera (semántica 3) tampoco se aprueba: `approve_document` lo rechaza
     con ese motivo y `lineas_para_registro` deja fuera sus líneas
     (`excluidas["recalculando"]`), porque sv3 no reparte lo aprobado. El de
@@ -690,6 +696,21 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
     queda a 0 con su synckey: reaprobarla es `ya_registrado` y la
     comprobación de F-024 la da `presente` con «horas: portal X, Sigrid 0».
     `porcentajes` sigue borrando al pisar: aviso en `azure-apps/partes.md`.
+    **Añadir en vez de pisar (F-088)**: cada conflicto del modal tiene tres
+    opciones (Pisar, por defecto; Añadir; No registrar). `ejecutar` recibe
+    `anadir_claves` (mismo formato que `pisar_claves`, con el prefijo de
+    obra en sv4): bajo el lock, si la clave sigue siendo conflicto, sv5
+    escribe la nueva con el `INSERT` de siempre, sin pisadas, y no toca las
+    que chocan: en Sigrid quedan las dos y el día suma las dos. La escrita
+    confirmada al releer trae `junto_a` (ides) y `motivo` («anadida:
+    convive con la linea N del parte P; no se piso»), que sv4 guarda en
+    `sigrid_motivo` de la línea `registrado`; la clave va en `anadidas` y
+    sv5 deja un INFO `[registro] anadida` con `usuario`. Una clave en las
+    dos listas no se escribe (WARNING `decision_ambigua`; sv4 ya responde
+    422). Las omisiones de siempre (`parte_cerrado`, `incidencia_en_sigrid`,
+    `linea_enlazada`) mandan sobre «añadir». Reaprobar una añadida es
+    `ya_registrado`; otra línea del mismo recurso, día y código choca con
+    las dos. «Añadir» solo viaja por HTTP síncrono, como pisar.
     **Parte compartido con `porcentajes` (v5)**: su `dedicacion-transfer`
     (F-037) también da de alta y escribe en los partes de obra de Sigrid.
     Toda alta de sv5 pasa por `_crear_parte` con el **alta protegida**,

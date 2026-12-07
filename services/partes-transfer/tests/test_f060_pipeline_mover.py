@@ -101,7 +101,8 @@ class _PipelineEspia:
     def __init__(self) -> None:
         self.lineas: list[LineaEntrada] = []
 
-    def ejecutar(self, *, obra, lineas, pisar_claves=None, usuario=None):
+    def ejecutar(self, *, obra, lineas, pisar_claves=None, usuario=None,
+                 anadir_claves=None):  # F-088: el contrato gana el campo
         from domain.models.registro_models import ResultadoRegistro
         self.lineas.extend(lineas)
         return ResultadoRegistro(ok=True, obra_destino=obra,

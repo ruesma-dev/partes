@@ -19,6 +19,8 @@ y escribe la nueva. De ahi:
   - F-056 (R31): la linea de ajuste de una franquicia
     (`partes:franquicia:<id>`) no choca con nada: ni se ofrece para pisar
     ni deja `parte_cerrado` a la extra real del dia.
+  - `motivo_anadida` (F-088, R3): la nueva se escribio junto a las que
+    chocaban, que no se tocan («anadir»).
 
 Motivos sin tildes como el resto de sv5, sin nombres ni DNIs y de 255
 caracteres como mucho (`sigrid_motivo` de sv4). No lee ni escribe; solo
@@ -40,6 +42,10 @@ MOTIVO_INCIDENCIA_EN_SIGRID = "incidencia_en_sigrid"
 
 #: Prefijo del motivo de un choque con una linea enlazada (R7).
 MOTIVO_LINEA_ENLAZADA = "linea_enlazada"
+
+#: F-088 (R3): prefijo del motivo de una linea anadida junto a las que
+#: chocaban (no es una omision: la linea queda `registrado`).
+MOTIVO_ANADIDA = "anadida"
 
 #: Largo maximo de un motivo (`parte_registro.sigrid_motivo` de sv4); el
 #: mismo que `parte_abierto.LIMITE_MOTIVO` (lo fija un test).
@@ -104,6 +110,15 @@ def motivo_incidencia_en_sigrid(ides: Sequence[int],
     return (f"{MOTIVO_INCIDENCIA_EN_SIGRID}: la incidencia ya consta en "
             f"Sigrid ese dia ({lineas} del parte {parte_cod or '?'}); no se "
             f"duplica")[:LIMITE_MOTIVO]
+
+
+def motivo_anadida(ides: Sequence[int], parte_cod: str | None) -> str:
+    """F-088 (R3): la linea nueva se escribio junto a las que chocaban, que
+    no se tocaron. Va en `sigrid_motivo` de una linea `registrado`."""
+    lineas, plural = nombrar_lineas(ides)
+    verbo = "conviven con las" if plural else "convive con la"
+    return (f"{MOTIVO_ANADIDA}: {verbo} {lineas} del parte "
+            f"{parte_cod or '?'}; no se piso")[:LIMITE_MOTIVO]
 
 
 def motivo_linea_enlazada(ides: Sequence[int], parte_cod: str | None) -> str:

@@ -845,6 +845,11 @@ tr.row-selected > td:first-child { box-shadow: inset 3px 0 0 var(--brand, #9f284
   padding: 6px 10px; border-radius: 4px; }
 .ap-modal .ap-conf { border: 1px solid #eadfc8; border-radius: 6px;
   padding: 8px 10px; margin: 8px 0; background: #fffdf7; }
+/* F-088 (R21): las tres opciones de un conflicto en una fila, que salta de
+   linea en movil. */
+.ap-modal div.ap-conf-op { display: flex; flex-wrap: wrap; gap: 4px 16px;
+  margin: 4px 0 6px; }
+.ap-modal div.ap-conf-op label { white-space: nowrap; cursor: pointer; }
 .ap-modal .ap-actions { display: flex; gap: 8px; justify-content: flex-end;
   margin-top: 14px; position: sticky; bottom: 0; background: #fff;
   padding: 12px 0 16px; border-top: 1px solid #eee; }

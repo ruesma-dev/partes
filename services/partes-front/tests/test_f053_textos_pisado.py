@@ -78,10 +78,11 @@ def _afirma_borrar(texto: str) -> list[str]:
 @pytest.mark.skipif(NODE is None, reason="node no instalado")
 def test_f053_r19_modal_dice_que_se_pone_a_cero() -> None:
     html = _ejecutar("conflictosHtml", [CONFLICTO], "")
-    assert ("Marca las que quieras <strong>pisar</strong>: la linea actual "
-            "<strong>se pone a 0 en Sigrid</strong> (no se borra) y se "
-            "escribe la nueva. Las lineas con OTRO codigo de ese dia no se "
-            "tocan.") in html
+    # F-088 (R22): el texto explica las tres opciones; la de pisar sigue
+    # diciendo que se pone a 0 y no se borra.
+    assert ("<strong>Pisar</strong>: la linea actual <strong>se pone a 0 en "
+            "Sigrid</strong> (no se borra) y se escribe la nueva.") in html
+    assert "Las lineas con OTRO codigo de ese dia no se tocan." in html
     assert _afirma_borrar(html) == []
 
 

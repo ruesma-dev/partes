@@ -4,7 +4,105 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+
+## F-057 · done 2026-12-02 (OK del humano: «ok a todo»; reviewer APPROVED en a3a6295, pasada 1 sobre 8f16f42; copia `partes-wt-f057`; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04)
+
+- M2 (T10), líder, 2026-12-04, con permiso del humano («puedes hacer tu m2»), en el portal
+  desplegado y la obra 0404: dos partes en la misma celda (alta manual de dos días y cambio de
+  fecha del segundo); cambiar solo la línea de uno deja las filas del otro en espera, con el mismo
+  pedido y el mismo terminado en los dos; «Deshacer» igual (`de_la_celda` con el otro). Partes a la
+  papelera; nada en Sigrid. `progress/manual_F-057.md`.
+
+- Revisión: `progress/review_F-057.md`, sin cambios requeridos. `ARNES_SIN_CACHE=1 bash harness/init.sh`
+  del reviewer: exit 0; sv4 4297 passed, 1 skipped; cobertura 100 % de 8 líneas cambiadas.
+- **M1 (T1, líder, solo lectura, 2026-11-30)**: 0 celdas con varios partes hoy en la base `partes`
+  (consulta de `design.md` §7). El arreglo vale para las que vengan; no hay caso real que repasar.
+- **Mutación (T9, informativa)**: 6 generados, 3 evaluados (uno por línea), 3 muertos, 0 supervivientes,
+  0 timeouts (`progress/mutacion_F-057.md`).
+- **Cierre (líder, 2026-12-02)**: el humano contestó «ok a todo» al mensaje que enseñaba la spec de
+  F-088 y recordaba que F-057 seguía esperando su OK; el líder lo toma como el OK a F-057 y se lo dice.
+- **Pendiente del humano**: T10 = M2 tras desplegar sv4 (`.\redeploy_partes.ps1 -Solo sv4`), en la obra
+  0404, con la consulta de solo lectura de `design.md` §7 («M2») y de `tasks.md` T10.
+- Observación O1 del reviewer (39 avisos de ruff en el test nuevo, mismo patrón que F-069): deuda, no puerta.
+
+## F-057 · implementer 2026-11-30 (copia `partes-wt-f057`, rama `feature/F-057-pedido-celda-todos-los-partes`)
+
+- Hechas T2–T8 y T11 (un commit por tarea, `F-057 Tn: …`); informe en `progress/impl_F-057.md`.
+- T1: `dev` (29e8a3f) sigue integrado en la rama, sin nada nuevo que integrar; queda abierta solo por
+  M1 (líder, solo lectura). T9 (mutación, pasada de campaña) y T10 (M2, humano tras desplegar sv4) abiertas.
+- Sin desviaciones de diseño. Tests de T4/T6 que ya pasaban antes del código: además de los tres
+  de caracterización que la spec declara (E10, R8, R10), los «sin pedido» por naturaleza (R4 papelera,
+  R5 cola caída, R6 por POST, R14 otra acción); los discriminantes de cada R están en el informe.
+- `azure-apps/partes.md` no cambia (l. 128 y 499 ya dicen «en los partes de la celda»).
+
+## F-057 · spec revisada 2026-11-30 (spec-author; copia `partes-wt-f057`, rama integrada con `dev` en 45a96db)
+
+- Veredicto: **VIGENTE, solo retoques** (`progress/spec_F-057.md`). El hueco sigue (reproducido con un
+  test desechable: `d-y2` de la misma celda queda sin pedido al guardar y al deshacer).
+- `documentos_de_los_dias` (F-052) evaluada y descartada: mete los partes con solo incidencias del día,
+  que F-049 deja fuera (`test_f049_e12a_r39`). DA1–DA5 siguen en (a); ninguna reabierta.
+- Retoques: líneas de hoy, formato (rigor, Frontera, tabla de Decisiones), choque F-060 ⇒ F-081,
+  ejemplo E10, T9 informativa. Sin preguntas bloqueantes para el humano.
+
+## F-088 · done 2026-12-03 (OK del humano: «ok a la feature»; reviewer APPROVED en 0cb2bbd, pasada 2, y evidencias en 754411c; copia `partes-wt-f088`; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`)
+
+- Despliegue (humano, 2026-12-03): `redeploy_partes.ps1 -Solo sv5,sv4`. Comprobado por el líder
+  el 2026-12-04: las dos revisiones activas, 100 % del tráfico, `Healthy`; en Log Analytics, cero
+  `Traceback`/`ERROR`/`CRITICAL`, `Uvicorn running` en las dos y `CABLEADO` en sv4.
+- M1–M3 (T12–T13), 2026-12-04, con permiso del humano («push hecho haz las pruebas»): las pasó el
+  implementer en local y modo pruebas (obra 0404, `PRUEBA-IA`), `progress/manual_F-088.md`. M1 OK
+  salvo el último texto: reaprobar L2 da 422 «ya registrada(s)» en el portal (no llega a sv5), no
+  «ya estaban registradas»; no duplica. M2 OK. M3 OK: el líder comprobó después, solo lectura, que en
+  Sigrid no queda nada de 417410–417412 ni del parte 2888598 y que siguen las 7 `PRUEBA-IA` antiguas
+  (el `= 0` de §7 no se da por ellas); 26110–26112 `borrado_sigrid` y el documento en la papelera.
+  Abierto (humano): corregir o no el texto esperado de §7 M1.
+
+- Cierre (líder, 2026-12-03): el OK a la feature acepta también el superviviente 2701 como falso
+  (T11 marcada). T12–T13 (M1–M3) siguen abiertas: necesitan permiso expreso del humano.
+- Automejoras: el humano pidió «dejar la petición a arnes base». Anotadas como reincidencias en
+  `arnes-base`: `ENCARGO_pendiente_falsos_supervivientes_con_cache_previa.md` y
+  `ENCARGO_pendiente_dobles_de_respuesta_con_la_forma_serializada.md`. No se aplican en `partes`.
+
+- Revisión: pasada 1 CHANGES_REQUESTED (67d8349: la suma de R22 no contaba las horas nuevas con la
+  forma real de `asdict(Conflicto)`; faltaba test de «Añadir» en el modal de resultado); ciclo 1 del
+  implementer; pasada 2 APPROVED (a9cd837); pasada de evidencias APPROVED (754411c, 293cd38).
+- T11 (líder): dos campañas de mutación. La 1 (c839564): 23 evaluados, 19 muertos, 4 supervivientes
+  en `web/app.py` (2678, 2684, 3529 reales, cubiertos en el ciclo 1; 2682 falso). La 2 (f6a92ca,
+  mismo código que 0cb2bbd): 22 muertos y 1 superviviente, el 2701, que la campaña 1 dio por muerto
+  y a mano tumba 8 tests. Es un falso superviviente intermitente de la campaña paralela, con causa
+  sin averiguar; análisis en `progress/mutacion_F-088.md`. Aceptada por el humano en el cierre.
+- Pendiente del humano: permiso para T12–T13 (M1–M3 en modo pruebas, obra
+  0404); push de `azure-apps` (608e799); despliegue sv5 primero y sv4 después.
+- Automejoras propuestas por el reviewer, sin aplicar: revalidar todo no muerto antes de contarlo y
+  guardar su evidencia (`harness/mutacion.py`, genérica: iría también a `arnes-base`); en C4, que los
+  fixtures que imitan la respuesta de otro servicio salgan de su modelo; en C4 bis, reproducir a mano
+  un superviviente que otra campaña dio por muerto.
+
+## F-088 · implementer (2026-12-02; copia `partes-wt-f088`)
+
+- Hechas T1–T10 y T14 (un commit por tarea). Abiertas: T11 (mutación, líder), T12–T13 (M1–M3 en
+  modo pruebas, con permiso expreso del humano). Informe: `progress/impl_F-088.md`.
+- azure-apps `partes.md`: commit aparte 608e799, **sin push** (antes del push: `pull` y después `push`).
+- Desviaciones (justificadas en el informe): radios con `value` = clave (R21) y `data-op`;
+  `anadir_claves` solo en el payload a sv5 si hay alguna (F-022 R33); texto propio del 422 de añadir.
+- Tests existentes enmendados además de los tres de la spec: `test_f002_publisher` r12 (texto de R20),
+  el plano exacto de `test_f022_r22_agregar_ejecucion_todos_bien` (`anadidas`) y el espía de
+  `test_f060_pipeline_mover` (`anadir_claves`).
+- Ciclo 1 (2026-12-03, commits C1-1…C1-5): R22 suma `nuevas[]` (asdict de sv5 sin `nueva_can`),
+  test de «Añadir» en el modal de resultado, `esc` (obs. 1), design §5/§7 y R4 enmendados,
+  `ok is False` en los tres 422 de añadir. `init.sh` exit 0. Estado sigue `in_review`.
+
+## F-088 · spec escrita (spec-author, 2026-12-02; copia `partes-wt-f088`, sin aprobar)
+
+- `specs/F-088-anadir-linea-en-conflicto/` (requirements 143/150, design 226/250, tasks T0–T14).
+  Resumen, hallazgos y preguntas: `progress/spec_F-088.md`.
+- Propuesta: tercera opción «Añadir» por conflicto (sv5 escribe la nueva sin tocar la de Sigrid;
+  viaja como `anadir_claves`, solo HTTP síncrono); «Pisar» por defecto; «Pisar» y «No registrar»
+  sin cambios. sv4 y sv5; ningún gemelo; cruza la frontera (`azure-apps/partes.md`, contrato sv4 → sv5).
+- Decisiones abiertas para el humano: D1–D7 (`design.md` §11), todas recomendadas en (a). La de
+  más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
+  M0 (`design.md` §7, solo lectura en `partes`).
 
 ## F-086 · spec escrita (spec-author, 2026-11-30; copia `partes-wt-f086`, sin aprobar)
 

@@ -13,7 +13,7 @@ fallo deja como mucho un blob huerfano que nadie lee.
 
 `pisar_claves` se vacia siempre: pisar pone a 0 lineas de Sigrid (F-053:
 alli no se borra), es una decision humana del modal y viaja por HTTP
-sincrono (R5/R10).
+sincrono (R5/R10). F-088: `anadir_claves` tambien, por lo mismo.
 """
 from __future__ import annotations
 
@@ -46,6 +46,8 @@ class TransferQueuePublisher:
             "obra": payload.get("obra") or {},
             "lineas": lineas,
             "pisar_claves": [],
+            # F-088 (R17): «anadir» tampoco viaja por la cola.
+            "anadir_claves": [],
         }
         self._blob.subir(
             self._contenedor, nombre,

@@ -157,7 +157,8 @@ def test_f002_r12_marca_el_resultado_por_linea(repo):
     assert estados[ids[1]][1] == "sin codigo de hora"
     assert estados[ids[2]][0] == "registrado"
     assert estados[ids[3]][0] == "conflicto"
-    assert "confirmar" in (estados[ids[3]][1] or "").lower()
+    # F-088 (R20): el motivo pide decidir entre pisar, anadir o no registrar.
+    assert "decidir si se pisan" in (estados[ids[3]][1] or "").lower()
 
 
 def test_f002_r12_ya_registrada_saca_la_linea_de_encolado(repo):

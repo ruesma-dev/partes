@@ -15,6 +15,9 @@ ni red, qué se escribe:
   - `crear_ordinaria` / `crear_extra` desde la `plantilla` (R19, DA6);
   - `documentos`: los partes que se tocan, para el recálculo (R23).
 
+F-057: `partes_restantes` da los demás partes de la celda (no tocados),
+que esperan al mismo pedido de recálculo.
+
 Y cuándo la petición no vale: 422 si está mal formada o fuera de rango
 (R11, R13, R35) y 409 si la celda cambió desde que se abrió (R12). La
 congelación (R14), la espera del recálculo (R15) y el reparto `aplicando`
@@ -25,7 +28,7 @@ Núcleo puro: no importa nada del portal ni de la base.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 #: Tipos de línea de la celda (los del `t` de `data-regs`).
@@ -132,6 +135,14 @@ def plantilla(celda: Sequence[LineaCelda]) -> LineaCelda | None:
 
 def _sin_repetir(valores) -> tuple:
     return tuple(dict.fromkeys(valores))
+
+
+def partes_restantes(documentos: Iterable[str | None],
+                     incluidos: Iterable[str]) -> tuple[str, ...]:
+    """F-057 (R15): los partes de `documentos` que no están en `incluidos`,
+    sin repetir, sin vacíos y en orden de aparición."""
+    ya = set(incluidos)
+    return _sin_repetir(d for d in documentos if d and d not in ya)
 
 
 def planificar_celda(

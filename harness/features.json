@@ -841,12 +841,16 @@
         "Pendiente de spec: los criterios los fija el spec-author y los aprueba el humano",
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ],
-      "status": "spec_ready",
+      "status": "done",
       "sdd": true,
       "rigor": "estandar",
       "priority": 7,
       "branch": "feature/F-057-pedido-celda-todos-los-partes",
-      "spec": "aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`"
+      "spec": "aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`",
+      "spec_aprobada": "2026-10-24",
+      "ok_humano": "2026-12-02",
+      "fecha_cierre": "2026-12-02",
+      "pendiente": "Nada. Desplegada el 2026-12-03 (sv4 r20261203175557); M2 en verde el 2026-12-04 (progress/manual_F-057.md)"
     },
     {
       "id": "F-058",
@@ -1331,6 +1335,44 @@
         "«Aprobar seleccionadas» también reaprueba las líneas de la selección que ofrecen «Reaprobar»",
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ]
+    },
+    {
+      "id": "F-087",
+      "title": "«Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea",
+      "priority": 2,
+      "rigor": "express",
+      "sdd": false,
+      "status": "todo",
+      "spec": "sin spec",
+      "branch": "feature/F-087-sincronizar-nombre-del-recurso",
+      "description": "Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.",
+      "acceptance": [
+        "Cada fila de «Sincronizar con Sigrid» que tiene línea en el portal muestra el nombre del trabajador de esa línea",
+        "Una fila auxiliar que solo está en Sigrid (el CIZ hermano de una incidencia) muestra el nombre del trabajador de la línea del portal a la que pertenece",
+        "Una fila de Sigrid sin ninguna línea del portal no deja la columna vacía: muestra el nombre del recurso si el portal lo conoce o, si no, su identificador",
+        "No cambia qué se compara ni cómo se clasifica cada fila (iguales, pendientes, no viajan, solo en Sigrid)"
+      ]
+    },
+    {
+      "id": "F-088",
+      "title": "Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea",
+      "priority": 2,
+      "rigor": "critico",
+      "sdd": true,
+      "status": "done",
+      "spec": "specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo»)",
+      "branch": "feature/F-088-anadir-linea-en-conflicto",
+      "description": "Pedida por el humano el 2026-12-02: «cuando se registra un parte en sigrid, ahora esta la posibilidad de pisar o cancelar si ya hay una linea para un item dado. hay que poner la psoibilidad de añadir la linea a mayores y que haya 2 lineas. por defecto se queda marcada la opcion de pisar». Cómo es hoy (F-053, leído en el código el 2026-12-02): sv5 llama conflicto a una línea de un parte ABIERTO de Sigrid con el mismo recurso, día y código de hora que la que se va a escribir, con horas y que no es de esa misma línea del portal (`pisado.choques`; en una obra agrupada, además la misma partida). El modal de aprobar la enseña con una casilla marcada por defecto: marcada, la línea de Sigrid se pone a 0 y se escribe la nueva (`pisar_claves`); sin marcar, la nueva no se escribe y queda en `conflicto`. Lo que se pide: una tercera opción por conflicto, «añadir», que escribe la línea nueva SIN tocar la de Sigrid, de modo que quedan las dos; «pisar» sigue siendo la opción por defecto. A DECIDIR EN LA SPEC: (1) si «añadir» vale también para lo que hoy se omite sin preguntar: horas que ya constan en un parte cerrado (`parte_cerrado`), línea enlazada a albarán, factura, dedicación o nómina (`linea_enlazada`, que no se puede poner a 0) e incidencia que ya consta (`incidencia_en_sigrid`, donde añadir la duplicaría); (2) cómo viaja la decisión de sv4 a sv5 (hoy `pisar_claves`) y qué pasa por el canal en cola, que hoy vacía las claves porque pisar es una decisión humana; (3) qué ve después «Sincronizar con Sigrid» (F-052) y qué pasa al reaprobar o al reajustar por reparto (F-046) una línea que convive con otra: que no vuelva a salir como conflicto en cada pasada; (4) el efecto en el cómputo del día (franquicia F-056, extras) cuando Sigrid suma las dos; (5) el rastro: quién eligió añadir y sobre qué línea. Servicios: sv4 (modal y envío) y sv5 (escritura). Cruza la frontera: `azure-apps/partes.md` describe el contrato de conflictos. Rigor crítico: cambia lo que se escribe en Sigrid.",
+      "acceptance": [
+        "En el modal de aprobar, cada conflicto ofrece pisar, no registrar o añadir; «pisar» sale elegida por defecto",
+        "Con «añadir», la línea nueva se escribe en Sigrid y la que ya había queda intacta, con sus horas",
+        "Con «pisar» y con «no registrar» todo sigue como hoy",
+        "bash harness/init.sh en verde y APPROVED del reviewer"
+      ],
+      "spec_aprobada": "2026-12-02",
+      "ok_humano": "2026-12-03",
+      "fecha_cierre": "2026-12-03",
+      "pendiente": "Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557). M1-M3 hechas el 2026-12-04 en local y modo pruebas (progress/manual_F-088.md): OK; Sigrid limpia. Abierto: el texto esperado al reaprobar L2 en design §7 M1 («ya estaban registradas») no se da porque el portal no reenvía líneas registrado (422 «ya registrada(s)»); corregir §7 o no, lo decide el humano"
     }
   ]
 }

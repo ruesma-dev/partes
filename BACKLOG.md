@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **80 features**, 18 abiertas y 62 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 2 en Spec aprobada, 5 en To do, 11 en Backlog y 62 en Done.
+Resumen: **82 features**, 18 abiertas y 64 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 64 en Done.
 
 ## Review
 
@@ -21,7 +21,6 @@ _Ninguna feature en implementación._
 
 | # | Feature | Spec aprobada | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | pendiente de tu aprobación | aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057` | 7 | estandar | `feature/F-057-pedido-celda-todos-los-partes` |
 | F-065 | sv1 lee el buzón cuando llega un correo (aviso de Microsoft Graph) y no con una réplica siempre activa | pendiente de tu aprobación | aprobada 2026-10-30 (DA1 = D, DA2–DA9 = A) | 16 | estandar | `feature/F-065-buzon-por-aviso-de-graph` |
 
 ## To do
@@ -31,6 +30,7 @@ _Ninguna feature en implementación._
 | F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | sin spec | 1 | estandar | `feature/F-086-tipo-coherente-con-el-codigo` |
 | F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
+| F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
 | F-071 | Fecha de un parte incoherente con las páginas vecinas del mismo PDF o incompleta | sin spec | 4 | estandar | `feature/F-071-fecha-coherente-paginas` |
 
@@ -54,6 +54,8 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557). M1-M3 hechas el 2026-12-04 en local y modo pruebas (progress/manual_F-088.md): OK; Sigrid limpia. Abierto: el texto esperado al reaprobar L2 en design §7 M1 («ya estaban registradas») no se da porque el portal no reenvía líneas registrado (422 «ya registrada(s)»); corregir §7 o no, lo decide el humano | 2 | critico |
+| F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | Nada. Desplegada el 2026-12-03 (sv4 r20261203175557); M2 en verde el 2026-12-04 (progress/manual_F-057.md) | 7 | estandar |
 | F-085 | Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid | 2026-11-28 | 2026-11-28 |  | 1 | critico |
 | F-084 | Pestaña de partes con problemas (sustituidos, sin obra, sin fecha o sin leer) para verlos y conciliarlos a mano | 2026-11-27 | 2026-11-27 |  | 2 | critico |
 | F-082 | El portal siempre ofrece «Sin partida» al editar la partida (selector de la línea y menú de selección) | 2026-11-26 | 2026-11-26 |  | 2 | estandar |
@@ -145,6 +147,14 @@ estado **to do (comprometida)** · prioridad 2 · rigor `critico` · SDD sí · 
 
 Pedida por el humano el 2026-11-23: «quiero poder editar lineas de sigrid, pero no borrar. al borrar seria dejarla a cero». Hoy una línea registrada está congelada (F-004, candado: «editarla aquí no la cambiaría allí»; la corrige Administración en Sigrid). Piezas que ya existen: sv5 ya actualiza líneas registradas en el reajuste (F-046) y ya pone a 0 en vez de borrar (F-053, stmt_anular_linea con WHERE optimista y guarda de parte abierto de F-034); F-052 lee y compara Sigrid. A REVISAR EN LA SPEC: qué campos se editan (horas, código de hora, partida, fecha, recurso, obra) y cuáles no; «borrar» = UPDATE a 0 horas conservando synckey; guardas (parte mensual hmo cerrado, línea enlazada, línea cambiada en Sigrid desde que se registró: concurrencia optimista); quién puede y rastro (undo_log, usuario); qué pasa con el reparto/extras del día (F-045/F-046) y con la franquicia; congelación gemela sv3/sv4 (lista cerrada); azure-apps/partes.md. Rigor crítico: escribe en Sigrid.
 
+### F-087 · «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea
+
+estado **to do (comprometida)** · prioridad 2 · rigor `express` · SDD no · rama `feature/F-087-sincronizar-nombre-del-recurso`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.
+
 ### F-070 · sv3: un parte no sustituye a otro del mismo PDF
 
 estado **to do (comprometida)** · prioridad 3 · rigor `critico` · SDD sí · rama `feature/F-070-reemplazo-no-mismo-pdf`
@@ -184,14 +194,6 @@ estado **pendiente** · prioridad 6 · rigor `critico` · SDD sí · rama `featu
 **Spec**: borrador del 2026-10-12 en la rama `feature/F-044-mover-linea-a-otra-fecha` (sin fusionar, DA1–DA10 sin presentar): hay que refrescarla
 
 Petición del humano del 2026-10-12: mover a UN solo trabajador de un parte a otro día sin mover al resto (parte escaneado con varias personas en el que una trabajó otro día, o la IA leyó mal la fecha solo de esa fila). Hoy la única vía es cambiar la fecha del parte entero (`PATCH /api/partes/{id}/fecha`). La spec de 2026-10-12 propone, solo en sv4, separar las líneas de ese trabajador a un documento nuevo con la otra fecha, dejar rastro de deshacer y pedir el recálculo de sv3. Se escribió pero nunca se fusionó ni se dio de alta en dev; recuperada el 2026-11-16 tras comprobar que no está hecha (solo existe el punto de entrada que dejó F-043 en app.js). A REVISAR al refrescar la spec: todo lo que entró después (F-045 a F-069: reparto entre obras, parte nuevo en espera, ids estables de extras, recálculo compartido de F-068) y el arreglo del deshacer de cabecera si se aprueba.
-
-### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
-
-estado **spec lista** · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
-
-**Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
-
-Observación 2 del reviewer de F-049 (progress/review_F-049.md), apuntada como feature por decisión del humano del 2026-10-23 («si a todo»). Si una celda de la matriz junta líneas de dos partes de la MISMA obra (F-050, varios partes) y solo cambia una, el otro parte no recibe el pedido compartido de recálculo: no es «tocado» (R23 de F-049) ni «afectado» (R38 excluye las líneas de la celda), pero la pasada completa de sv3 sí puede reescribir sus extra_auto; queda el residual R-g de F-043 en ese parte durante la pasada (~30 s). Propuesta: incluir en el pedido todo documento con líneas en la celda. Pendiente de spec.
 
 ### F-067 · sv3 y sv5: HENC excluido
 
@@ -264,6 +266,26 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-088 · Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea
+
+estado **terminada** · cerrada el 2026-12-03 · spec aprobada el 2026-12-02 · OK del humano el 2026-12-03 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-088-anadir-linea-en-conflicto`
+
+**Spec**: specs/F-088-anadir-linea-en-conflicto/ (2026-12-02; decidido por el humano: D1–D7 en (a): «ok a todo»)
+
+**Pendiente**: Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557). M1-M3 hechas el 2026-12-04 en local y modo pruebas (progress/manual_F-088.md): OK; Sigrid limpia. Abierto: el texto esperado al reaprobar L2 en design §7 M1 («ya estaban registradas») no se da porque el portal no reenvía líneas registrado (422 «ya registrada(s)»); corregir §7 o no, lo decide el humano
+
+Pedida por el humano el 2026-12-02: «cuando se registra un parte en sigrid, ahora esta la posibilidad de pisar o cancelar si ya hay una linea para un item dado. hay que poner la psoibilidad de añadir la linea a mayores y que haya 2 lineas. por defecto se queda marcada la opcion de pisar». Cómo es hoy (F-053, leído en el código el 2026-12-02): sv5 llama conflicto a una línea de un parte ABIERTO de Sigrid con el mismo recurso, día y código de hora que la que se va a escribir, con horas y que no es de esa misma línea del portal (`pisado.choques`; en una obra agrupada, además la misma partida). El modal de aprobar la enseña con una casilla marcada por defecto: marcada, la línea de Sigrid se pone a 0 y se escribe la nueva (`pisar_claves`); sin marcar, la nueva no se escribe y queda en `conflicto`. Lo que se pide: una tercera opción por conflicto, «añadir», que escribe la línea nueva SIN tocar la de Sigrid, de modo que quedan las dos; «pisar» sigue siendo la opción por defecto. A DECIDIR EN LA SPEC: (1) si «añadir» vale también para lo que hoy se omite sin preguntar: horas que ya constan en un parte cerrado (`parte_cerrado`), línea enlazada a albarán, factura, dedicación o nómina (`linea_enlazada`, que no se puede poner a 0) e incidencia que ya consta (`incidencia_en_sigrid`, donde añadir la duplicaría); (2) cómo viaja la decisión de sv4 a sv5 (hoy `pisar_claves`) y qué pasa por el canal en cola, que hoy vacía las claves porque pisar es una decisión humana; (3) qué ve después «Sincronizar con Sigrid» (F-052) y qué pasa al reaprobar o al reajustar por reparto (F-046) una línea que convive con otra: que no vuelva a salir como conflicto en cada pasada; (4) el efecto en el cómputo del día (franquicia F-056, extras) cuando Sigrid suma las dos; (5) el rastro: quién eligió añadir y sobre qué línea. Servicios: sv4 (modal y envío) y sv5 (escritura). Cruza la frontera: `azure-apps/partes.md` describe el contrato de conflictos. Rigor crítico: cambia lo que se escribe en Sigrid.
+
+### F-057 · Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda
+
+estado **terminada** · cerrada el 2026-12-02 · spec aprobada el 2026-10-24 · OK del humano el 2026-12-02 · prioridad 7 · rigor `estandar` · SDD sí · rama `feature/F-057-pedido-celda-todos-los-partes`
+
+**Spec**: aprobada 2026-10-24 (DA1–DA5 = A) · `partes-wt-f057`
+
+**Pendiente**: Nada. Desplegada el 2026-12-03 (sv4 r20261203175557); M2 en verde el 2026-12-04 (progress/manual_F-057.md)
+
+Observación 2 del reviewer de F-049 (progress/review_F-049.md), apuntada como feature por decisión del humano del 2026-10-23 («si a todo»). Si una celda de la matriz junta líneas de dos partes de la MISMA obra (F-050, varios partes) y solo cambia una, el otro parte no recibe el pedido compartido de recálculo: no es «tocado» (R23 de F-049) ni «afectado» (R38 excluye las líneas de la celda), pero la pasada completa de sv3 sí puede reescribir sus extra_auto; queda el residual R-g de F-043 en ese parte durante la pasada (~30 s). Propuesta: incluir en el pedido todo documento con líneas en la celda. Pendiente de spec.
 
 ### F-085 · Cambiar el código de hora de una línea a uno de incidencia la convierte en incidencia, y la racha se recoloca en Sigrid
 

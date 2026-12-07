@@ -217,7 +217,8 @@ def test_f022_r22_agregar_ejecucion_todos_bien() -> None:
         "ok": True, "parcial": False,
         "escritas": [{"registro_id": 1}, {"registro_id": 2}],
         "omitidas": [{"registro_id": 3}], "ya_registradas": [7, 8, 9],
-        "pisadas": ["k1"], "pendientes_confirmacion": [{"clave": "c1"}],
+        "pisadas": ["k1"], "anadidas": [],              # F-088 (R18)
+        "pendientes_confirmacion": [{"clave": "c1"}],
         "partes": [{"cod": "P1"}, {"cod": "P2"}], "anuladas": 3,
         "obra_destino": {"codigo": "0100"}, "forzada_pruebas": False,
     }
@@ -359,9 +360,11 @@ def test_f022_r24_listado_conflicto_manda_sobre_la_accion() -> None:
     filas = listado_grupo(_g([_linea(1), _linea(2)], {2: "error"}), pf)
     assert [(f["estado"], f["motivo"]) for f in filas] == [
         ("conflicto", ("ya hay una linea en Sigrid con el mismo codigo de "
-                       "hora (parte ?): decide si se pisa")),
+                       "hora (parte ?): decide si se pisa, se anade o no se "
+                       "registra")),
         ("conflicto", ("ya hay una linea en Sigrid con el mismo codigo de "
-                       "hora (parte PT26/00003): decide si se pisa"))]
+                       "hora (parte PT26/00003): decide si se pisa, se anade "
+                       "o no se registra"))]
     assert [f["horas"] for f in filas] == [8.0, 8.0]
 
 

@@ -139,8 +139,9 @@ def agregar_ejecucion(ejecutados: list[dict]) -> dict:
     bien = [g for g in ejecutados if g.get("ok")]
     ok = len(bien) == len(ejecutados)
     plano: dict = {"ok": ok, "parcial": not ok and bool(bien)}
+    # F-088 (R18): `anadidas` se concatena como `pisadas`.
     for campo in ("escritas", "omitidas", "ya_registradas", "pisadas",
-                  "pendientes_confirmacion", "partes"):
+                  "anadidas", "pendientes_confirmacion", "partes"):
         plano[campo] = _concatenar(ejecutados, campo)
     # F-053 (R20, DA7): pisadas puestas a 0 en Sigrid (antes `borradas`).
     plano["anuladas"] = sum(int(g.get("anuladas") or 0) for g in ejecutados)
@@ -182,7 +183,8 @@ def _estado(accion: dict, conflicto: dict | None,
     if conflicto is not None:
         return "conflicto", (
             "ya hay una linea en Sigrid con el mismo codigo de hora (parte "
-            f"{conflicto.get('parte_cod') or '?'}): decide si se pisa")
+            f"{conflicto.get('parte_cod') or '?'}): decide si se pisa, se "
+            "anade o no se registra")                     # F-088 (R20)
     if accion.get("accion") == "omitir":
         return "omitida", (accion.get("motivo")
                            or "las reglas de registro la omiten")
