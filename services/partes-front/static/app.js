@@ -3438,6 +3438,44 @@ var FiltrosSesion = (function () {
     });
   }
 
+  /* F-086 (R10, D1-a): al cargar la vista, las lineas que se corrigen
+     solas por su codigo (marcadas por el servidor) se mandan en UNA
+     peticion; el servidor vuelve a decidir cada una. Con convertidas, un
+     aviso con «Actualizar» (sin recargar sola: F-024 DA9); sin ellas o con
+     error, nada. Las congeladas y las de un parte en espera no se mandan. */
+  function corregirClaseVista() {
+    var ids = Array.prototype.slice.call(
+      document.querySelectorAll('tr[data-clase-corregir="1"]')
+    ).filter(function (tr) {
+      return !tr.hasAttribute("data-congelado")
+        && !tr.closest('[data-recalculando="1"]');
+    }).map(function (tr) {
+      return parseInt(tr.getAttribute("data-registro-id"), 10);
+    });
+    if (!ids.length) return;
+    fetch("/api/registros/corregir-clase", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ registro_ids: ids }),
+    }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (d) {
+      var n = (d && d.convertidas && d.convertidas.length) || 0;
+      var caja = document.getElementById("clase-aviso");
+      if (!n || !caja) return;
+      caja.innerHTML = "⚠ " + n + " línea(s) pasaron a incidencia por su "
+        + "código. <button type=\"button\" class=\"btn small ok\" "
+        + "data-clase-actualizar>Actualizar</button>";
+      caja.hidden = false;
+      var boton = caja.querySelector("[data-clase-actualizar]");
+      if (boton) {
+        boton.addEventListener("click", function () {
+          window.location.reload();
+        });
+      }
+    }).catch(function () {});
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     if (FiltrosSesion.redirigir()) return;      // F-064 (R19): lista con busqueda guardada
     // Toggle del visor de PDF.
@@ -3491,6 +3529,7 @@ var FiltrosSesion = (function () {
     FiltrosSesion.restaurar(dias);
     restaurarVista();
     esperasDeLaPagina();
+    corregirClaseVista();               // F-086 (R10)
 
     var combos = Array.prototype.slice.call(
       document.querySelectorAll(".combo-hora")
