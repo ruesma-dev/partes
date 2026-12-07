@@ -57,3 +57,10 @@ Ningún error de import. Antes de esta traza se corrigieron dos tests que fallab
 propio test, no del código: R16 tomaba la casilla «0» de la base por «casilla sin líneas» (lleva
 `data-regs`) y R21 sembraba un parte en espera de un recálculo de sv4, que no excluye; lo que excluye
 es el parte NUEVO en espera (F-047 R17: pedido = su propio id).
+
+### R23 (T11)
+
+Test escrito antes del texto; con `docs/ARCHITECTURE.md` de la base (`git stash` del doc):
+`pytest tests -k "f086 and r23"` → `1 failed` con
+`E   AssertionError: assert '`conversion_clase.incoherencia`' in '3. **Horas extra solo con código HE%** …`.
+Con el texto, `1 passed`.

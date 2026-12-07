@@ -163,6 +163,20 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    incidencia en una linea de horas: vuelve a elegir el codigo en el
    portal»), tras las omisiones previas y antes de mensuales y de «sin
    horas»: nunca escribe un HL* o HE* por ella (caso 0678, 18/11/2026).
+   **El tipo sigue al código (F-086, sv4)**: una línea YA guardada que no
+   casa con su código lo dice `conversion_clase.incoherencia` (pura, «es
+   CI*» con `clase_hora.py`): `a_incidencia` (línea de horas con un CI* con
+   letra), `fin` (CIZ en una línea de horas), `sin_letra`, `otra_letra` y
+   `horas_en_incidencia`. Las vistas de obra, de trabajador y de parte la
+   avisan («⚠ tipo ≠ código») y su desplegable sale sin opción elegida, para
+   que volver a elegir el mismo código lance el `PATCH` de F-085 (D3). Solo
+   `a_incidencia` se corrige sola (D2): al cargar la vista, la página manda
+   `POST /api/registros/corregir-clase` con esas filas (el `GET` no escribe)
+   y el servidor las convierte con `decidir`, en una transacción con `FOR
+   UPDATE`, con una entrada de deshacer `registro_clase` y UN recálculo
+   compartido con motivo `codigo_incidencia`; salta las congeladas, las de
+   un parte en espera y las de la papelera, y la página avisa con
+   «Actualizar» sin recargar sola. La guarda de sv5 no cambia (D9).
    sv3 y sv5 la adoptan con F-067; hasta entonces sv3 aún podría asignar
    `HENC` por categoría a una línea nueva (sv5 no la elige: no está en
    `reshor`). Los mensuales (MENC) no registran por horas: sus «extras» del
@@ -468,7 +482,11 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
     (`esta_congelado`) dice lo mismo. Las aprobaciones masivas excluyen
     siempre `registrado` y `borrado_sigrid` salvo casilla explícita, y
     (F-022) aprueban solo lo seleccionado y visible, o lo visible, con el
-    `ambito` de la vista: un id ajeno a ella es 422 sin tocar nada. La regla se escribe UNA
+    `ambito` de la vista: un id ajeno a ella es 422 sin tocar nada.
+    Desde F-086 (R19, D4), «Aprobar seleccionadas» (selección explícita)
+    incluye sus `borrado_sigrid` visibles (`incluir_borradas`, como
+    «Reaprobar»), con aviso en el modal y una casilla «No incluirlas»;
+    «Aprobar visibles» y «Aprobar todo» siguen como antes. La regla se escribe UNA
     vez, en `services/partes-front/application/services/congelacion.py`, y
     la usan tanto las guardas del repositorio (`CongeladoError` → HTTP 409
     con motivo) como las vistas que pintan el candado. Desaprobar

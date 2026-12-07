@@ -504,3 +504,20 @@ def test_f086_r11_payload_de_aprobacion_coherente_no_cambia() -> None:
         ids, incidencias=TABLA, mover_ciz=True)
     assert json.loads(json.dumps(datos["lineas"], default=str)) == \
         LINEAS_BASE
+
+
+# ================================ R23 ================================== #
+
+def test_f086_r23_architecture_lo_nombra() -> None:
+    from pathlib import Path
+    texto = (Path(__file__).resolve().parents[3] / "docs" /
+             "ARCHITECTURE.md").read_text(encoding="utf-8")
+    plano = " ".join(texto.split())
+    tres = plano[plano.index("3. **Horas extra solo con código HE%**"):
+                 plano.index("4. **Incidencias sin horas**")]
+    assert "`conversion_clase.incoherencia`" in tres
+    assert "`POST /api/registros/corregir-clase`" in tres
+    diez = plano[plano.index("10. **Congelación de lo aprobado"):
+                 plano.index("11. **Identidad del portal")]
+    assert "«Aprobar seleccionadas»" in diez
+    assert "`borrado_sigrid` visibles (`incluir_borradas`" in diez
