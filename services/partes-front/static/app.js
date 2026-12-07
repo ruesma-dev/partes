@@ -3484,16 +3484,12 @@ var FiltrosSesion = (function () {
       var n = (d && d.convertidas && d.convertidas.length) || 0;
       var caja = document.getElementById("clase-aviso");
       if (!n || !caja) return;
+      // «Actualizar» es el de F-024 (`data-sigrid-actualizar`): su clic lo
+      // recoge el bloque de aprobar, que se cablea en todas las vistas.
       caja.innerHTML = "⚠ " + n + " línea(s) pasaron a incidencia por su "
         + "código. <button type=\"button\" class=\"btn small ok\" "
-        + "data-clase-actualizar>Actualizar</button>";
+        + "data-sigrid-actualizar>Actualizar</button>";
       caja.hidden = false;
-      var boton = caja.querySelector("[data-clase-actualizar]");
-      if (boton) {
-        boton.addEventListener("click", function () {
-          window.location.reload();
-        });
-      }
     }).catch(function () {});
   }
 

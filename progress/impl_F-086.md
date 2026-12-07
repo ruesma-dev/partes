@@ -64,3 +64,73 @@ Test escrito antes del texto; con `docs/ARCHITECTURE.md` de la base (`git stash`
 `pytest tests -k "f086 and r23"` → `1 failed` con
 `E   AssertionError: assert '`conversion_clase.incoherencia`' in '3. **Horas extra solo con código HE%** …`.
 Con el texto, `1 passed`.
+
+## Qué cambió (solo sv4)
+
+- **A (R1–R11)**: `conversion_clase.incoherencia` / `Incoherencia` / `TIPOS_CONVERTIBLES = ("a_incidencia",)`
+  (D2); `ParteReviewRepository.corregir_clase` (una sesión, `with_for_update`, saltadas con motivo,
+  una entrada `registro_clase` «Corregir el tipo por el código (automático) · N línea(s)»);
+  `POST /api/registros/corregir-clase` (400/422, `LIMITE_CORREGIR_CLASE = 500`, recálculo compartido
+  `codigo_incidencia`, INFO `[clase] correccion automatica ids=… documentos=… recalculo=…` sin nombres
+  ni DNIs); `_avisos_clase` en las vistas de obra, trabajador y parte; plantillas con «⚠ tipo ≠ código»,
+  `data-clase-corregir="1"` (convertible y no congelada), desplegable con `data-current=""` y «— elige
+  de nuevo el código (ahora X) —» (D3), y `#clase-aviso`; `corregirClaseVista()` en `app.js`.
+- **B (R12–R14)**: `templates/_opciones_incidencia.html` (las 8 opciones de hoy), incluido en
+  `nuevo_parte.html` y en `#addline-modal` (`#addline-incidencia`, tras Ordinarias/Extra);
+  `wireIncidencia(inc, ord, ext, alCambiar)` sale a nivel de bloque y la usan las dos pantallas;
+  el diálogo reinicia la incidencia al abrir y manda `incidencia_codigo` y horas 0 solo con incidencia.
+- **C (R15–R18)**: `_cell_label(..., hay_lineas=False)` da «0» con líneas sin horas ni incidencia; la
+  matriz pasa `hay_lineas=bool(n_ids or e_ids)`. Plantilla y JS sin cambios.
+- **D (R19–R22)**: `conjuntoAprobacion` añade `c.borradas` (solo en modo selección); `#aprobar-todo`
+  manda `incluir_borradas: true` si las hay; `aprobar` pinta `ap-borradas-incluidas` con el texto de
+  R20 y la casilla «No incluirlas» (`#ap-excluir-borradas`), que repite el preflight con
+  `incluir_borradas: false`. Servidor sin cambios.
+- **Docs**: `docs/ARCHITECTURE.md` semánticas 3 y 10 (R23).
+
+## Desviaciones y decisiones (para el reviewer)
+
+1. `ResultadoCorreccion` gana `documentos` (los partes de las convertidas). El endpoint manda primero
+   esos y luego `documentos_de_los_dias(pares)`: respaldo para una línea sin recurso o fecha (como
+   el `or [res.document_id]` del `PATCH` de F-085) y «los tocados delante» de F-049.
+2. «Actualizar» del aviso de R10 es el botón de F-024 (`data-sigrid-actualizar`), cuyo clic ya
+   recoge el bloque de aprobar en todas las vistas: un `location.reload` nuevo rompía el guardián de
+   F-043 R19/R40 (cuenta las recargas). Sin función ni recarga nuevas.
+3. Guardianes de fuente ajenos ajustados (lo que fijaban cambia por diseño): F-022 R8 (el literal de
+   la petición de `#aprobar-todo`, R19), F-064 R22/R23 (huella de `conjuntoAprobacion`; §6 de
+   `design.md` solo nombraba las `HUELLAS` de F-047), F-017 (25 → 26 llamadas a `_actor(request)`:
+   el endpoint nuevo firma el `solicitado_por` del recálculo, como F-085) y F-047 R23
+   (`F086_FUNCIONES = ("corregirClaseVista",)`, previsto en §6). El test de fuente de F-085 R1 gana
+   `test_f085_r1_incoherencia_decide_con_clase_hora` (T2).
+4. `incoherencia` recibe `tipo_hora` por la firma de R1 pero no lo usa (`del tipo_hora`): la letra
+   de una incidencia es `incidencia_codigo`, la misma comparación que `decidir` (punto fijo).
+5. R6: un cuerpo que no es JSON válido lo rechaza FastAPI antes (422), no el 400 de R6; los tests
+   cubren cuerpos JSON (None, lista, dict sin la clave, tipos mal, bool).
+6. `ARCHITECTURE.md`: el párrafo de F-086 va tras el de la guarda de sv5 de F-085 (semántica 3).
+
+## Caracterización comprobada a mano
+
+Vistas de obra, trabajador y parte con líneas coherentes, renderizadas con las plantillas de la base
+(`git stash` de `templates/`) y con las nuevas: `diff` solo muestra la línea nueva
+`<div class="alert info clase-aviso-vista" id="clase-aviso" hidden></div>` en cada vista.
+
+## Fuera de alcance / pendiente
+
+- T12 (mutación, pasada de campaña tras el APPROVED) y T13 (M1–M4, humano/líder). Nada de
+  producción ni de Sigrid tocado; `.env` intacto; sin push ni merge.
+- No cruza la frontera (design §9): `azure-apps/partes.md` no se toca.
+
+## Evidencias
+
+| Evidencia | Valor |
+|---|---|
+| Tests de F-086 | 126 (5 ficheros `test_f086_*`) + 1 en `test_f085_conversion.py`, todos en verde |
+| Suite sv4 (`init.sh`) | **4461 passed, 1 skipped** en 700 s |
+| Suite raíz (`init.sh`) | 2555 passed, 50 skipped en 770 s; sv1, sv2, sv3, sv5 en verde (caché) |
+| Cobertura de líneas cambiadas | **100.0 % (115/115)**, `PUERTA COBERTURA` |
+| Mutación | pendiente: pasada de campaña (T12, informativa en `estandar`) |
+| Capa e2e | N/A (`CAPA E2E: N/A`, ningún servicio declara el bloque e2e) |
+
+Salida de `bash harness/init.sh` (final, exit 0): `PUERTA COBERTURA: 100.0% de 115 líneas
+cambiadas`, `PUERTA TAMAÑO: OK`, `PUERTA CARRIL: N/A`, `CAPA E2E: N/A`. Dos pasadas anteriores
+salieron en rojo y se corrigieron: F-017 (recuento de `_actor`) y F-043 (recuento de
+`location.reload`), ver desviaciones 2 y 3.

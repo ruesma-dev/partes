@@ -109,8 +109,10 @@ def test_f086_r10_avisa_con_actualizar_sin_recargar_sola() -> None:
     assert out["oculto"] is False
     assert "2 línea(s) pasaron a incidencia por su código" in out["aviso"]
     assert ">Actualizar</button>" in out["aviso"]
-    # Recargar solo al pulsar «Actualizar» (F-024 DA9).
-    assert out["pulsado"] == 1 and out["recargas"] == 1
+    # No recarga sola (F-024 DA9): el botón es el «Actualizar» de F-024,
+    # cuyo clic recoge el bloque de aprobar (`data-sigrid-actualizar`).
+    assert "data-sigrid-actualizar>Actualizar</button>" in out["aviso"]
+    assert out["recargas"] == 0
 
 
 def test_f086_r10_sin_convertidas_o_error_nada() -> None:

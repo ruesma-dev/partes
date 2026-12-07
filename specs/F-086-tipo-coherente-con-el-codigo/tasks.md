@@ -15,4 +15,4 @@ Antes de T1: M0 (líder, producción, solo lectura; `design.md` §8). **M0 hecha
 - [x] T11: `docs/ARCHITECTURE.md` semánticas 3 y 10 y su test de fuente (R23)  |  Verificación: `pytest services/partes-front/tests -k "f086 and r23"` en verde
 - [ ] T12: Campaña de mutación informativa (líder, rigor `estandar`)  |  Verificación: `python -m harness.mutacion --feature F-086`, informe en `progress/`
 - [ ] T13: M1–M4 de `design.md` §8 (local, modo pruebas; el `UPDATE` de M1 con OK expreso del humano)  |  Verificación: MANUAL (humano), comando exacto y resultado real en `progress/manual_F-086.md`
-- [ ] T14: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` termina con exit 0
+- [x] T14: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` termina con exit 0
