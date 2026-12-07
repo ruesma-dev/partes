@@ -1,0 +1,200 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-086",
+ "sha": "2792f9116cf276348dd733711b43d5f49aa75ba3",
+ "nivel": "estandar",
+ "regla": {
+  "por_linea": true,
+  "fraccion": null,
+  "suelo": null,
+  "techo": 20,
+  "origen": "nivel"
+ },
+ "semilla": 20260820,
+ "generados": 60,
+ "candidatos": 38,
+ "evaluados": [
+  {
+   "fichero": "services/partes-front/application/services/conversion_clase.py",
+   "linea": 126,
+   "col": 18,
+   "operador": "booleano",
+   "original": "@dataclass(frozen=True)",
+   "mutado": "@dataclass(frozen=False)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/conversion_clase.py",
+   "linea": 137,
+   "col": 52,
+   "operador": "comparacion",
+   "original": "return Incoherencia(tipo=tipo, convertible=tipo in TIPOS_CONVERTIBLES,",
+   "mutado": "return Incoherencia(tipo=tipo, convertible=tipo not in TIPOS_CONVERTIBLES,",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/conversion_clase.py",
+   "linea": 153,
+   "col": 7,
+   "operador": "not",
+   "original": "if not cod:",
+   "mutado": "if cod:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/conversion_clase.py",
+   "linea": 167,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if es_codigo_fin(cod):",
+   "mutado": "if not es_codigo_fin(cod):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 869,
+   "col": 35,
+   "operador": "booleano",
+   "original": "hay_lineas: bool = False) -> str:",
+   "mutado": "hay_lineas: bool = True) -> str:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 888,
+   "col": 17,
+   "operador": "logico",
+   "original": "if not parts and hay_lineas:",
+   "mutado": "if not parts or hay_lineas:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3491,
+   "col": 26,
+   "operador": "comparacion",
+   "original": "if motivo is not None:",
+   "mutado": "if motivo is None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3507,
+   "col": 27,
+   "operador": "logico",
+   "original": "if recurso and reg.fecha_int:",
+   "mutado": "if recurso or reg.fecha_int:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3526,
+   "col": 15,
+   "operador": "comparacion",
+   "original": "if reg is None:",
+   "mutado": "if reg is not None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3530,
+   "col": 19,
+   "operador": "not",
+   "original": "or not doc.is_active:",
+   "mutado": "or doc.is_active:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3533,
+   "col": 21,
+   "operador": "comparacion",
+   "original": "if congelado is not None:",
+   "mutado": "if congelado is None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 3544,
+   "col": 15,
+   "operador": "comparacion",
+   "original": "if inc is None:",
+   "mutado": "if inc is not None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 311,
+   "col": 24,
+   "operador": "entero",
+   "original": "LIMITE_CORREGIR_CLASE = 500",
+   "mutado": "LIMITE_CORREGIR_CLASE = 501",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 760,
+   "col": 15,
+   "operador": "veracidad",
+   "original": "if inc is not None:",
+   "mutado": "if inc:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4130,
+   "col": 65,
+   "operador": "booleano",
+   "original": "@app.post(\"/api/registros/corregir-clase\", include_in_schema=False)",
+   "mutado": "@app.post(\"/api/registros/corregir-clase\", include_in_schema=True)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4141,
+   "col": 18,
+   "operador": "ternario",
+   "original": "if isinstance(payload, dict) else None)",
+   "mutado": "if not isinstance(payload, dict) else None)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4142,
+   "col": 38,
+   "operador": "logico",
+   "original": "if (not isinstance(ids, list) or not ids",
+   "mutado": "if (not isinstance(ids, list) and not ids",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4147,
+   "col": 28,
+   "operador": "entero",
+   "original": "status_code=400)",
+   "mutado": "status_code=401)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4155,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if res.convertidas:",
+   "mutado": "if not res.convertidas:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4165,
+   "col": 18,
+   "operador": "booleano",
+   "original": "\"ok\": True, \"convertidas\": res.convertidas,",
+   "mutado": "\"ok\": False, \"convertidas\": res.convertidas,",
+   "veredicto": "muerto"
+  }
+ ]
+}

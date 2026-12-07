@@ -13,6 +13,6 @@ Antes de T1: M0 (líder, producción, solo lectura; `design.md` §8). **M0 hecha
 - [x] T9: Parte C: `_cell_label(..., hay_lineas)` y su uso en la matriz  |  Verificación: `pytest services/partes-front/tests/test_f086_casilla_cero.py services/partes-front/tests/test_f050_vistas.py services/partes-front/tests/test_f049_editor_js.py` en verde
 - [x] T10: Parte D: `c.borradas` en `conjuntoAprobacion`, `incluir_borradas` en la selección y el bloque «van incluidas» con «No incluirlas» en `aprobar`  |  Verificación: `pytest services/partes-front/tests -k "f086 and (r19 or r20 or r21 or r22)"`, `test_f022_aprobar_seleccion.py`, `test_f024_borrado_sigrid.py` y `test_f088_modal_js.py` en verde
 - [x] T11: `docs/ARCHITECTURE.md` semánticas 3 y 10 y su test de fuente (R23)  |  Verificación: `pytest services/partes-front/tests -k "f086 and r23"` en verde
-- [ ] T12: Campaña de mutación informativa (líder, rigor `estandar`)  |  Verificación: `python -m harness.mutacion --feature F-086`, informe en `progress/`
+- [x] T12: Campaña de mutación informativa (líder, rigor `estandar`)  |  Verificación: `python -m harness.mutacion --feature F-086`, informe en `progress/`
 - [ ] T13: M1–M4 de `design.md` §8 (local, modo pruebas; el `UPDATE` de M1 con OK expreso del humano)  |  Verificación: MANUAL (humano), comando exacto y resultado real en `progress/manual_F-086.md`
 - [x] T14: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` termina con exit 0

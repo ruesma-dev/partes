@@ -521,3 +521,21 @@ def test_f086_r23_architecture_lo_nombra() -> None:
                  plano.index("11. **Identidad del portal")]
     assert "«Aprobar seleccionadas»" in diez
     assert "`borrado_sigrid` visibles (`incluir_borradas`" in diez
+
+
+def test_f086_r9_convertible_sin_recurso_no_anade_par() -> None:
+    """T12 (superviviente 9 de la mutación): una línea convertible sin
+    recurso (ni `recurso_ide` ni `empleado_reside`) se convierte igual,
+    pero no aporta ningún par (recurso, fecha) al recálculo; su documento
+    sí consta en `documentos`. Con `recurso or fecha_int` reventaría en
+    `int(None)`."""
+    fabrica = FabricaSesionSqlite()
+    (rid,) = sembrar_parte(fabrica, [{"tipo": "normal"}],
+                           document_id="doc-sin-recurso")
+    _con_cia(fabrica, rid, recurso_ide=None, empleado_reside=None)
+    res = ParteReviewRepository(fabrica).corregir_clase(
+        [rid], incidencias=TABLA)
+    assert res.convertidas == [rid]
+    assert res.pares == []
+    assert res.documentos == ["doc-sin-recurso"]
+    assert _fila(fabrica, rid)["es_incidencia"] is True
