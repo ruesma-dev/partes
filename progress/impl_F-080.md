@@ -1,4 +1,4 @@
-# F-080 · Informe del implementer (`express`)
+# F-080 · Informe del implementer (`estandar`; empezó en `express`)
 
 ## Hecho
 En la ingesta, sv3 junta ahora en una sola línea las del mismo recurso, tipo de hora, código de hora y
@@ -64,11 +64,10 @@ antes de escribir el código.
 Después del código: `19 passed in 0.31s`.
 
 ## Salida de `init.sh`
-Termina con `ENTORNO LISTO. Puedes trabajar.` Resultados de las suites:
-- 3008 passed, 2 skipped;
-- sv3: 4462 passed, 1 skipped (10:35);
-- 2024 passed, 1 skipped;
-- sv5 en verde.
+Pasada `express` (antes del ciclo 1). Termina con `ENTORNO LISTO. Puedes trabajar.` Resultados de las suites:
+- sv3: 3008 passed, 2 skipped;
+- sv4: 4462 passed, 1 skipped (10:35);
+- sv5: 2024 passed, 1 skipped.
 
 Líneas de puerta:
 - `PUERTA CARRIL: F-080 dentro de los límites (3/3 ficheros, 115/150 líneas; sin rutas sensibles declaradas)`
@@ -76,7 +75,7 @@ Líneas de puerta:
 - `CAPA E2E: N/A`
 
 ## Pendiente
-- `docs/ARCHITECTURE.md` no se documenta: sería el 4.º fichero del carril.
+- `docs/ARCHITECTURE.md`: documentado en el ciclo 2 (O7, ver abajo).
 - Efectos visibles:
   - el portal enseñará una línea donde antes salían dos en los partes nuevos con la misma partida;
   - las líneas absorbidas pierden su `line_index`, su leída y su categoría, aunque el original sigue en
@@ -101,3 +100,19 @@ Salida real de `bash harness/init.sh` (tras el commit del código, antes de este
 - `[OK] PUERTA CARRIL: N/A (F-080 es de nivel estandar: no declara límites)`; `[OK] CAPA E2E: N/A`
 - `ENTORNO LISTO. Puedes trabajar.`, sin ningún `[KO]`.
 Tras escribir este apartado se repitió `init.sh` (solo cambia este informe, 103 líneas): `ENTORNO LISTO`, sin `[KO]`, con `PUERTA TAMAÑO` impl 103/220.
+
+## Ciclo 2 (estandar, solo documentación)
+- Informe: título a `estandar`, sección «Evidencias» y etiquetas de «Salida de `init.sh`» corregidas (4462 es sv4).
+- **O7**: `docs/ARCHITECTURE.md` describe el paso nuevo en el flujo de ingesta de sv3 (commit 8bb4df3).
+- Sin cambios de código de producción ni de tests.
+- `bash harness/init.sh` tras escribir el informe: `ENTORNO LISTO. Puedes trabajar.`, sin `[KO]`;
+  `[OK] PUERTA TAMAÑO: F-080 dentro de los topes (impl 118/220, review 133/140)`.
+
+## Evidencias
+| Evidencia | Valor real |
+|---|---|
+| Tests ejecutados | F-080: `19 passed in 0.37s`; sv3 completa: `3008 passed, 2 skipped` |
+| Cobertura de líneas cambiadas | `96.6% de 59 líneas cambiadas cubiertas (57/59, umbral 80%, nivel estandar)` |
+| Mutantes generados / supervivientes | Pendiente: campaña informativa del líder tras el APPROVED |
+| Tiempo de la suite de sv3 | `39.51s` (pytest directo en `services/partes-persistencia`, ciclo 2; en `init.sh` sv3 salió por caché) |
+| Capa e2e | N/A (`CAPA E2E: N/A (ningún servicio declara el bloque e2e)`) |
