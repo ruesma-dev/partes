@@ -142,7 +142,23 @@ class PartidaConciliador:
 
     def conciliar_todos(self) -> dict:
         registros = self._repository.fetch_registros_para_partida()
+        updates = self.casar(registros)
+        casados = sum(1 for u in updates if u["partida_ide"] is not None)
+        actualizados = self._repository.apply_partida_matches(updates)
+        logger.info(
+            "[partida-concil] registros=%s actualizados=%s casados=%s",
+            len(registros), actualizados, casados,
+        )
+        return {
+            "registros": len(registros),
+            "actualizados": actualizados,
+            "casados": casados,
+        }
 
+    def casar(self, registros: list[dict]) -> list[dict]:
+        """F-080: el casado de partida de `registros` (forma de
+        `fetch_registros_para_partida`), sin escribir nada. Los que no se
+        tocan (manual, entrada, Sigrid caido) no salen en la lista."""
         por_obra: dict[int | None, list[dict]] = defaultdict(list)
         updates: list[dict] = []
         for r in registros:
@@ -155,7 +171,6 @@ class PartidaConciliador:
                 continue
             por_obra[r.get("obra_ide")].append(r)
 
-        casados = 0
         for obra_ide, regs in por_obra.items():
             if not obra_ide:
                 updates.extend(_sin(r["registro_id"]) for r in regs)
@@ -180,7 +195,6 @@ class PartidaConciliador:
                         )
                         updates.append(_sin(r["registro_id"]))
                     else:
-                        casados += 1
                         updates.append({
                             "registro_id": r["registro_id"],
                             "partida_ide": nodo.ide,
@@ -202,7 +216,6 @@ class PartidaConciliador:
                 if m is None:
                     updates.append(_sin(r["registro_id"]))
                 else:
-                    casados += 1
                     updates.append({
                         "registro_id": r["registro_id"],
                         "partida_ide": m.partida.ide,
@@ -213,13 +226,4 @@ class PartidaConciliador:
                         "partida_match_score": m.score,
                     })
 
-        actualizados = self._repository.apply_partida_matches(updates)
-        logger.info(
-            "[partida-concil] registros=%s actualizados=%s casados=%s",
-            len(registros), actualizados, casados,
-        )
-        return {
-            "registros": len(registros),
-            "actualizados": actualizados,
-            "casados": casados,
-        }
+        return updates
