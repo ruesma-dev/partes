@@ -114,6 +114,13 @@ Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-080 · in_progress 2026-12-08 (express; PARADA 1 aprobada por el humano: «ok f80»; copia `partes-wt-f080`)
+
+- Alcance decidido por el humano: solo se junta con la MISMA partida (casada igual o la misma leída); dos
+  partidas leídas distintas son dos líneas aunque queden sin partida. El caso Porsan no se junta.
+- Diseño A de `progress/explore_F-080.md` (juntar en memoria antes de guardar, con `casar` extraído del
+  conciliador). Lanzado el implementer.
+
 ## F-086 · done 2026-12-07 (OK del humano: «ok»; reviewer APPROVED pasada 1; copia `partes-wt-f086`; desplegada el 2026-12-07, sv4 `r20261207210452`)
 
 - Despliegue (humano, 2026-12-07): `redeploy_partes.ps1 -Solo sv4`. Comprobado por el líder el 2026-12-08:
