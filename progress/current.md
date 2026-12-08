@@ -114,6 +114,11 @@ Feature activa: **F-080** (`estandar`, copia `partes-wt-f080`). Última cerrada:
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-080 · human_review 2026-12-08 (líder): reviewer APPROVED en la pasada 3 (b19f4fd). Mutación
+informativa: 19 evaluados, 11 muertos, 8 supervivientes: 1 real (nombre que recibe `casar`) cerrado con un
+test en 2942ade; 6 equivalentes (2 condicionados a horas de 2 decimales) y 1 inocuo (`progress/mutacion_F-080.md`).
+O2 pendiente del humano (recomendado: dejarlo). Falta: OK del humano; después desplegar sv3.
+
 ## F-080 · in_review 2026-12-08 (líder): ciclo 2 hecho (8bb4df3 O7, f7e5d70 Evidencias). Reviewer pasada 3,
 incremental desde 2976d41.
 
