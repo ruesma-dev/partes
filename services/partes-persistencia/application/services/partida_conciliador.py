@@ -47,7 +47,7 @@ from application.services.partida_matcher import (
 logger = logging.getLogger(__name__)
 
 
-def _norm_cod(cod: str | None) -> tuple[str, ...]:
+def norm_cod(cod: str | None) -> tuple[str, ...]:
     """Normaliza un codigo de partida a grupos comparables.
 
     '03.09' -> ('3','9'); '05.04.01' -> ('5','4','1'); tolera espacios,
@@ -69,17 +69,17 @@ def _match_codigo_leido(leida: str, hojas: list[PartidaNodo]) -> PartidaNodo | N
     Igualdad exacta de grupos normalizados; si no, PREFIJO unico (el
     encargado escribe '03.09' y la hoja es '03.09.01'). Ambiguo -> None.
     """
-    objetivo = _norm_cod(leida)
+    objetivo = norm_cod(leida)
     if not objetivo:
         return None
-    exactas = [h for h in hojas if _norm_cod(h.cod) == objetivo]
+    exactas = [h for h in hojas if norm_cod(h.cod) == objetivo]
     if len(exactas) == 1:
         return exactas[0]
     if len(exactas) > 1:
         return None
     prefijo = [
         h for h in hojas
-        if _norm_cod(h.cod)[: len(objetivo)] == objetivo
+        if norm_cod(h.cod)[: len(objetivo)] == objetivo
     ]
     if len(prefijo) == 1:
         return prefijo[0]

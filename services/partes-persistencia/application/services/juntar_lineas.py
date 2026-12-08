@@ -31,6 +31,9 @@ def juntar(registros: list[RegistroNormalizado],
         k = _clave(r, partida_de)
         if k is not None:
             grupos[k].append(r)
+    # Primero se calcula todo; solo despues se muta. Asi un fallo a medias
+    # no deja una linea sumada sin quitar sus absorbidas.
+    cambios: list[tuple[RegistroNormalizado, float, float | None]] = []
     fuera: set[int] = set()
     for regs in grupos.values():
         if len(regs) < 2:
@@ -39,7 +42,9 @@ def juntar(registros: list[RegistroNormalizado],
         if total == 0:
             continue
         extra = round(sum(r.horas_extra_leidas or 0 for r in regs), 2)
-        regs[0].horas = total
-        regs[0].horas_extra_leidas = extra or None
+        cambios.append((regs[0], total, extra or None))
         fuera.update(id(r) for r in regs[1:])
+    for r, total, extra in cambios:
+        r.horas = total
+        r.horas_extra_leidas = extra
     return [r for r in registros if id(r) not in fuera]
