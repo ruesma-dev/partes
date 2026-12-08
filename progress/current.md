@@ -4,7 +4,7 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: «ok»; sin desplegar: sv4 y después M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
 ## F-086 · implementer 2026-12-07 (copia `partes-wt-f086`, rama `feature/F-086-tipo-coherente-con-el-codigo`)
 
@@ -114,7 +114,11 @@ Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
-## F-086 · done 2026-12-07 (OK del humano: «ok»; reviewer APPROVED pasada 1; copia `partes-wt-f086`; **sin desplegar**)
+## F-086 · done 2026-12-07 (OK del humano: «ok»; reviewer APPROVED pasada 1; copia `partes-wt-f086`; desplegada el 2026-12-07, sv4 `r20261207210452`)
+
+- Despliegue (humano, 2026-12-07): `redeploy_partes.ps1 -Solo sv4`. Comprobado por el líder el 2026-12-08:
+  revisión activa, 100 % del tráfico, `Healthy`; en Log Analytics, cero `Traceback`/`ERROR`/`CRITICAL`,
+  `Uvicorn running` y `CABLEADO`; ningún `[clase]` todavía (M0 daba 0 incoherentes).
 
 - Pendiente del humano: desplegar sv4 (`.edeploy_partes.ps1 -Solo sv4`) y permiso para M1–M4
   (`design.md` §8; M1 hace un `UPDATE` en la base, M4 escribe en Sigrid en modo pruebas). O1 del reviewer:

@@ -1338,7 +1338,7 @@
       "spec_aprobada": "2026-12-07",
       "ok_humano": "2026-12-07",
       "fecha_cierre": "2026-12-07",
-      "pendiente": "Desplegar sv4 (.\redeploy_partes.ps1 -Solo sv4) y después M1-M4 de design.md §8 en la obra 0404 (M1 con OK expreso para el UPDATE; M4 escribe en Sigrid en modo pruebas)"
+      "pendiente": "Desplegada el 2026-12-07 (sv4 r20261207210452). Falta M1-M4 de design.md §8 en la obra 0404, con permiso del humano (M1 con OK expreso para el UPDATE; M4 escribe en Sigrid en modo pruebas)"
     },
     {
       "id": "F-087",
