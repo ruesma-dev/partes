@@ -5,7 +5,7 @@ En la ingesta, sv3 junta ahora en una sola línea las del mismo recurso, tipo de
 **misma partida**. Fecha y obra ya son comunes porque pertenecen al mismo documento. El paso corre en memoria
 justo después de `_match` y antes de guardar (diseño A del estudio). Cuentan como misma partida:
 - las casadas a la misma (`ide`);
-- las que quedan `sin` con la misma partida leída según `_norm_cod`, incluido el caso de que ninguna tenga
+- las que quedan `sin` con la misma partida leída según `norm_cod`, incluido el caso de que ninguna tenga
   partida leída;
 - con entrada F-072, todas las del parte (llevan la partida de la entrada).
 
@@ -84,3 +84,20 @@ Líneas de puerta:
 - Recurso distinto: el test usa a BEA (empresa 28) en una obra de la empresa 1, así que puede no casar recurso.
   Cubre el «no» igualmente, pero ese caso lo cubre mejor la clave `reside`.
 - `azure-apps`: N/A, no cruza la frontera del proyecto.
+
+## Ciclo 1 (estandar)
+El líder sube F-080 a `estandar` tras el CHANGES_REQUESTED de la pasada `express` (solo PUERTA TAMAÑO). Commit `734cf68`.
+- **O1** (`juntar_lineas.py`): `juntar` calcula primero todos los grupos (total y extra de cada uno) en una lista
+  `cambios` y solo después muta las líneas que quedan. Un fallo a medias ya no deja una línea sumada sin quitar sus
+  absorbidas. El comportamiento no cambia: los 28 tests de `-k "f080 or f072_conciliacion"` en sv3 pasan.
+- **O3** (`partida_conciliador.py`): `_norm_cod` pasa a llamarse `norm_cod` (público). Es la misma función, renombrada,
+  sin duplicar lógica; el conciliador y `persist_parte_pipeline.py` usan ese nombre. Ningún test importaba el privado.
+- **O2**: no se toca; lo decide el humano.
+
+Salida real de `bash harness/init.sh` (tras el commit del código, antes de este apartado):
+- sv3: `3008 passed, 2 skipped in 36.09s`; raíz: `2555 passed, 50 skipped`; sv1, sv2, sv4 y sv5 en verde por caché.
+- `[OK] PUERTA COBERTURA: 96.6% de 59 líneas cambiadas cubiertas (57/59, umbral 80% (global), nivel estandar)`
+- `[OK] PUERTA TAMAÑO: F-080 dentro de los topes (impl 86/220, review 57/140)`
+- `[OK] PUERTA CARRIL: N/A (F-080 es de nivel estandar: no declara límites)`; `[OK] CAPA E2E: N/A`
+- `ENTORNO LISTO. Puedes trabajar.`, sin ningún `[KO]`.
+Tras escribir este apartado se repitió `init.sh` (solo cambia este informe, 103 líneas): `ENTORNO LISTO`, sin `[KO]`, con `PUERTA TAMAÑO` impl 103/220.
