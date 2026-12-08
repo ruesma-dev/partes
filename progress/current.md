@@ -114,6 +114,14 @@ Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-080 · in_progress 2026-12-08, sube a `estandar` (líder)
+
+- La pasada única `express` dio CHANGES_REQUESTED (`progress/review_F-080.md`) solo por la PUERTA TAMAÑO:
+  `impl_F-080.md` 86 líneas > 40. El código, correcto. Por la regla del carril («un CHANGES_REQUESTED en esa
+  pasada saca la feature del carril: sube de nivel»), F-080 pasa a `estandar` (tope de impl 220; fase RED ya
+  hecha; mutación informativa tras el APPROVED). Ciclo 1 del implementer: O1 (calcular antes de mutar) y O3
+  (`_norm_cod` privado) del reviewer; O2 queda para el humano.
+
 ## F-080 · human_review 2026-12-08 (líder): implementer terminado (799faa2), `progress/impl_F-080.md`;
 init.sh en verde, carril 3/3 ficheros y 115/150 líneas, cobertura 96,2 %. Reviewer en pasada única (express).
 
