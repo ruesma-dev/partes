@@ -114,6 +114,9 @@ Feature activa: **F-080** (`estandar`, copia `partes-wt-f080`). Última cerrada:
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-080 · in_review 2026-12-08 (líder): ciclo 2 hecho (8bb4df3 O7, f7e5d70 Evidencias). Reviewer pasada 3,
+incremental desde 2976d41.
+
 ## F-080 · in_progress 2026-12-08, ciclo 2 (líder): pasada 2 CHANGES_REQUESTED solo por documentación
 (falta «Evidencias» en `impl_F-080.md` y una etiqueta sv3/sv4 mal puesta); el código, dado por bueno. Se añade
 O7 (una línea del paso nuevo en `docs/ARCHITECTURE.md`). O6 corregido aquí (cabecera).
