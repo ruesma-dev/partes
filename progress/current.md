@@ -114,6 +114,9 @@ Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-080 · human_review 2026-12-08 (líder): implementer terminado (799faa2), `progress/impl_F-080.md`;
+init.sh en verde, carril 3/3 ficheros y 115/150 líneas, cobertura 96,2 %. Reviewer en pasada única (express).
+
 ## F-080 · in_progress 2026-12-08 (express; PARADA 1 aprobada por el humano: «ok f80»; copia `partes-wt-f080`)
 
 - Alcance decidido por el humano: solo se junta con la MISMA partida (casada igual o la misma leída); dos

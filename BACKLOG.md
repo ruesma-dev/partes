@@ -3,11 +3,13 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **82 features**, 17 abiertas y 65 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 65 en Done.
+Resumen: **82 features**, 17 abiertas y 65 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 65 en Done.
 
 ## Review
 
-_Nada esperando revisión._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida | humano |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
 
 ## Blocked
 
@@ -15,9 +17,7 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida | implementer |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
+_Ninguna feature en implementación._
 
 ## Spec aprobada
 
@@ -126,7 +126,7 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-080 · sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida
 
-estado **en curso** · prioridad 2 · rigor `express` · SDD no · rama `feature/F-080-juntar-lineas-sin-partida`
+estado **en revisión humana** · prioridad 2 · rigor `express` · SDD no · rama `feature/F-080-juntar-lineas-sin-partida`
 
 Pedida por el humano el 2026-11-23 («1 adelante») tras el caso de la 0692 de Porsan (recurso 2757089, 19 y 20/11): el parte trae dos partidas (01-01 y 01-02), la IA reparte las horas (4+4 y -1-1) y, como la obra no tiene presupuesto, las dos líneas van a Sigrid sin partida y parecen repetidas. Propuesta: en la ingesta (sv3), tras conciliar partidas, las líneas del mismo documento con el mismo recurso, fecha, tipo (ordinaria/extra), código de hora y obra que quedan SIN partida se juntan en una sola sumando horas (y horas_extra_leidas). Alcance confirmado por el humano el 2026-11-23 («sin partida, o a la misma partida»): se juntan las que quedan sin partida o casadas a la MISMA partida, en cualquier obra; con partidas distintas, no. Solo ingestas nuevas; lo ya registrado en Sigrid no se toca. DECISIÓN DEL HUMANO EN LA PARADA 1 (2026-12-08, «ok f80», sobre lo dicho el 2026-12-07: «se juntan si la partida obra dia, etc. coincide. 2 partidas son 2 lineas»): solo se juntan las líneas con la MISMA partida: casadas a la misma, o sin casar con la misma partida leída (equivalente según la normalización del conciliador; sin partida leída en ninguna de las dos también es la misma). Dos partidas leídas distintas son dos líneas aunque las dos queden sin partida, también en obras sin presupuesto (el caso Porsan del 20/11 NO se junta). Clave: mismo recurso casado, fecha, obra casada, tipo_hora y código de hora; nunca incidencias; sin obra, recurso o código casados, suma 0 o presupuesto ilegible, no se junta. La línea resultante es la primera (menor line_index) con horas y horas_extra_leidas sumadas. Estudio: progress/explore_F-080.md.
 
