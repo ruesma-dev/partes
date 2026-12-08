@@ -198,3 +198,26 @@ def test_f080_casar_igual_que_conciliar_todos():
     res = concil.conciliar_todos()
     assert concil.casar(regs) == Repo.updates
     assert res["casados"] == 1 and res["registros"] == 6
+
+
+# ---------------- nombre que se pasa a `casar` (mutación) --------------- #
+
+def test_f080_casar_recibe_nombre_de_sigrid_o_el_leido():
+    """`casar` elige partida por categoría o nombre: debe recibir el mismo
+    nombre que `fetch_registros_para_partida` (`emp_nom or leido`), o la
+    partida anticipada diverge de la conciliación posterior en BD."""
+    recibidos: list = []
+
+    class _Espia:
+        def casar(self, regs):
+            recibidos.extend(regs)
+            return []
+
+    p = c.parte("0654", ("ANA U.", c.DNI_A), ("PEPE SIN FICHA", "00000000T"))
+    pipe = _pipe()
+    pipe._partida_conciliador = _Espia()
+    pipe._match(p)
+    assert p.registros[0].empleado.nombre == "ANA UNO"
+    assert p.registros[1].empleado.nombre is None
+    pipe._juntar_lineas_safely(p)
+    assert [r["nombre"] for r in recibidos] == ["ANA UNO", "PEPE SIN FICHA"]

@@ -1,0 +1,191 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-080",
+ "sha": "b19f4fd6bd82983d9862b28acc583ff976a44c45",
+ "nivel": "estandar",
+ "regla": {
+  "por_linea": true,
+  "fraccion": null,
+  "suelo": null,
+  "techo": 20,
+  "origen": "nivel"
+ },
+ "semilla": 20260820,
+ "generados": 43,
+ "candidatos": 19,
+ "evaluados": [
+  {
+   "fichero": "services/partes-persistencia/application/pipelines/persist_parte_pipeline.py",
+   "linea": 325,
+   "col": 25,
+   "operador": "logico",
+   "original": "if casar is None or not parte.obra.ide:",
+   "mutado": "if casar is None and not parte.obra.ide:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/pipelines/persist_parte_pipeline.py",
+   "linea": 328,
+   "col": 15,
+   "operador": "veracidad",
+   "original": "if parte.entrada is not None:",
+   "mutado": "if parte.entrada:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/pipelines/persist_parte_pipeline.py",
+   "linea": 337,
+   "col": 48,
+   "operador": "logico",
+   "original": "\"nombre\": r.empleado.nombre or r.trabajador_nombre_leido,",
+   "mutado": "\"nombre\": r.empleado.nombre and r.trabajador_nombre_leido,",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/pipelines/persist_parte_pipeline.py",
+   "linea": 341,
+   "col": 49,
+   "operador": "comparacion",
+   "original": "if r.line_index == u[\"registro_id\"])",
+   "mutado": "if r.line_index != u[\"registro_id\"])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/pipelines/persist_parte_pipeline.py",
+   "linea": 343,
+   "col": 53,
+   "operador": "ternario",
+   "original": "(\"ide\", u[\"partida_ide\"]) if u[\"partida_ide\"]",
+   "mutado": "(\"ide\", u[\"partida_ide\"]) if not u[\"partida_ide\"]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/pipelines/persist_parte_pipeline.py",
+   "linea": 347,
+   "col": 36,
+   "operador": "comparacion",
+   "original": "if len(parte.registros) < antes:",
+   "mutado": "if len(parte.registros) <= antes:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 20,
+   "col": 46,
+   "operador": "veracidad",
+   "original": "if (r.es_incidencia or r.horas is None or partida is None",
+   "mutado": "if (r.es_incidencia or r.horas is None or not partida",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 21,
+   "col": 44,
+   "operador": "veracidad",
+   "original": "or r.empleado.reside is None or r.hora.ide is None):",
+   "mutado": "or r.empleado.reside is None or not r.hora.ide):",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 32,
+   "col": 11,
+   "operador": "veracidad",
+   "original": "if k is not None:",
+   "mutado": "if k:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 39,
+   "col": 21,
+   "operador": "comparacion",
+   "original": "if len(regs) < 2:",
+   "mutado": "if len(regs) <= 2:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 41,
+   "col": 50,
+   "operador": "entero",
+   "original": "total = round(sum(r.horas for r in regs), 2)",
+   "mutado": "total = round(sum(r.horas for r in regs), 3)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 42,
+   "col": 20,
+   "operador": "entero",
+   "original": "if total == 0:",
+   "mutado": "if total == 1:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 44,
+   "col": 68,
+   "operador": "entero",
+   "original": "extra = round(sum(r.horas_extra_leidas or 0 for r in regs), 2)",
+   "mutado": "extra = round(sum(r.horas_extra_leidas or 0 for r in regs), 3)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 45,
+   "col": 46,
+   "operador": "logico",
+   "original": "cambios.append((regs[0], total, extra or None))",
+   "mutado": "cambios.append((regs[0], total, extra and None))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 46,
+   "col": 41,
+   "operador": "entero",
+   "original": "fuera.update(id(r) for r in regs[1:])",
+   "mutado": "fuera.update(id(r) for r in regs[2:])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 50,
+   "col": 42,
+   "operador": "comparacion",
+   "original": "return [r for r in registros if id(r) not in fuera]",
+   "mutado": "return [r for r in registros if id(r) in fuera]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 75,
+   "col": 51,
+   "operador": "comparacion",
+   "original": "exactas = [h for h in hojas if norm_cod(h.cod) == objetivo]",
+   "mutado": "exactas = [h for h in hojas if norm_cod(h.cod) != objetivo]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 82,
+   "col": 44,
+   "operador": "comparacion",
+   "original": "if norm_cod(h.cod)[: len(objetivo)] == objetivo",
+   "mutado": "if norm_cod(h.cod)[: len(objetivo)] != objetivo",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 146,
+   "col": 61,
+   "operador": "comparacion",
+   "original": "casados = sum(1 for u in updates if u[\"partida_ide\"] is not None)",
+   "mutado": "casados = sum(1 for u in updates if u[\"partida_ide\"] is None)",
+   "veredicto": "muerto"
+  }
+ ]
+}
