@@ -114,6 +114,9 @@ Feature activa: ninguna. Última cerrada: **F-086** (2026-12-07, OK del humano: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-080 · in_review 2026-12-08 (líder): ciclo 1 hecho (734cf68, b4e91ba: O1 y O3), init.sh en verde.
+Reviewer pasada 2 (nivel `estandar`).
+
 ## F-080 · in_progress 2026-12-08, sube a `estandar` (líder)
 
 - La pasada única `express` dio CHANGES_REQUESTED (`progress/review_F-080.md`) solo por la PUERTA TAMAÑO:
