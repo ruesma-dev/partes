@@ -430,9 +430,13 @@ class UndoLogOrm(Base):
     ANTERIOR de las filas afectadas (registros/documento/alias) en JSON, para
     poder restaurarlo. 'undone' marca si ya se deshizo.
 
-    SOLO la escribe y la lee sv4 (el portal); sv3 la declara porque el
-    schema de la base 'partes' es uno solo y las dos copias de este fichero
-    son gemelas."""
+    La escribe y la lee sv4 (el portal); sv3 la declara porque el schema
+    de la base 'partes' es uno solo y las dos copias de este fichero son
+    gemelas. Desde F-089, sv3 escribe ademas, en la transaccion de su
+    pasada, una fila 'juntar_lineas' por parte en que junta lineas
+    guardadas (formato en `tests/fixtures/f089_entrada_junta.json` de la
+    raiz): no sale en la lista ni en el contador de sv4 y se separa al
+    deshacer la accion anterior de ese parte o de esas lineas."""
     __tablename__ = "undo_log"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
