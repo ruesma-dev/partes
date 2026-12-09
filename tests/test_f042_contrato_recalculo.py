@@ -168,3 +168,34 @@ def test_f042_r22_los_modulos_del_contrato_solo_usan_stdlib(ruta) -> None:
     ajenos = {r for r in raices
               if r != "__future__" and r not in sys.stdlib_module_names}
     assert ajenos == set(), f"{ruta} importa fuera de la stdlib: {ajenos}"
+
+
+# ============== F-089 (R29): los motivos nuevos de sv4 ================== #
+
+#: F-089: los motivos de las rutas que ahora piden recalculo y de deshacer.
+MOTIVOS_F089 = {
+    "MOTIVO_CAMBIO_PARTIDA": "cambio_partida",
+    "MOTIVO_CAMBIO_CODIGO_HORA": "cambio_codigo_hora",
+    "MOTIVO_EDICION_LINEA": "edicion_linea",
+    "MOTIVO_CAMBIO_OBRA": "cambio_obra",
+    "MOTIVO_ALTA_MANUAL": "alta_manual",
+    "MOTIVO_NUEVA_EXTRA": "nueva_extra",
+    "MOTIVO_RESTAURAR_PAPELERA": "restaurar_papelera",
+    "MOTIVO_DESHACER_EDICION": "deshacer_edicion",
+    "MOTIVO_DESHACER_JUNTA": "deshacer_junta",
+}
+
+
+@pytest.mark.parametrize("nombre, valor", sorted(MOTIVOS_F089.items()))
+def test_f089_r29_motivos_nuevos_y_sv3_los_acepta(sv4, sv3, nombre,
+                                                  valor) -> None:
+    assert getattr(sv4, nombre) == valor
+    mensaje = sv4.mensaje_recalculo(document_id="doc-1", motivo=valor,
+                                    solicitado_por=None, ahora=AHORA)
+    assert sv3.clasificar(_por_la_cola(mensaje)) == sv3.CLASE_RECALCULO
+    assert len(json.dumps(mensaje).encode("utf-8")) < 1024
+
+
+def test_f089_r28_ningun_motivo_de_barrido(sv4) -> None:
+    motivos = {v for k, v in vars(sv4).items() if k.startswith("MOTIVO_")}
+    assert not any("barrido" in m or "todo" in m for m in motivos)
