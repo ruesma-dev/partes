@@ -64,12 +64,12 @@ commit aparte **`838c2e1`** en `azure-apps` (`F-089: partes.md, …`). **Sin pus
 6. **Juntas ligadas cerradas transitivamente** (R20): una junta ligada aporta su parte y sus líneas.
    Sin eso, la junta que absorbió a la superviviente de otra junta ligada no se separaba y la
    primera se omitía (test `dos_juntas_de_la_mas_nueva_a_la_mas_vieja`).
-7. **«Sin partir» después del snapshot**: la absorbida se reinserta con su fila y se normaliza
-   (`horas` = `horas_orig` si lo hay, `horas_orig` = None, `extra_auto` = False) DESPUÉS de los
-   snapshots de la acción, que pueden devolverle las `horas` de cuando estaba partida.
-   **Límite conocido**: si la acción deshecha tocó las `horas` de la SUPERVIVIENTE cuando estaba
-   partida, su snapshot deja la pieza partida como trabajado (mismo comportamiento que hoy para
-   `_REG_UNDO_FIELDS`, que no guarda `horas_orig` salvo en `celda_edit`).
+7. **«Sin partir» después del snapshot** (corregida en el ciclo 1, C-1): absorbidas Y
+   supervivientes se normalizan (`horas` = `horas_orig` si lo hay, `horas_orig` = None,
+   `extra_auto` = False) DESPUÉS de los snapshots de la acción. La superviviente vuelve antes a
+   sus `horas`/`horas_orig` de la entrada, que ahora los guarda. El «límite conocido» que había
+   aquí era falso: poner `horas_orig = None` antes del snapshot SÍ perdía las extras (en `dev` la
+   base seguía partida y la pasada siguiente lo arreglaba).
 8. **R21 «congelada por su pareja»** en sv4 = algún miembro (extra automática o base ordinaria) con
    la clave de pareja `(document_id, line_index, empleado_line_no, fecha_int)` congelado por sí
    mismo; es la clave que sv4 ya usa en `_linea_celda`. Solo se borran sus `extra_auto`.
@@ -80,19 +80,11 @@ commit aparte **`838c2e1`** en `azure-apps` (`F-089: partes.md, …`). **Sin pus
 10. **R25**: no había aviso de éxito al deshacer. `avisoDeshacer` devuelve el de F-004 (R9) con
     « (se separan N líneas juntadas)» añadido, o «Deshecho (se separan N líneas juntadas).» si no
     hubo omitidas; vacío si no hay nada que avisar.
-11. **Guardianes ajenos ajustados** (fijaban lo que F-089 cambia a propósito):
-    `test_f037_revert.py` (5 claves nuevas de la fila de la pasada), `test_f069_mutacion.py`
-    (`ResumenEscritura` con 8 campos), `test_f017_punto_unico.py` (26 → 33 `_actor(request)`: las
-    7 rutas de R16/R17 firman `solicitado_por`), `test_f042_recalculo_fecha.py` (R8/R9: editar y
-    deshacer una línea ahora piden recálculo, R16/R24; y `avisoDeshacer` en las funciones que
-    carga su JS). Y, en el commit de T21, los que salieron con la suite completa de sv4:
-    `test_f043_alcance_y_seguimiento.py` (deshacer una edición marca, R24; la respuesta de
-    deshacer gana dos claves, R23), `test_f047_portal_parte_nuevo.py` (huella de `wireUndo` y
-    `avisoDeshacer` descontada como las funciones de otras features), `test_f049_guardar_celda.py`
-    y `test_f085_conversion.py` (editar/deshacer y código sin cambio de clase piden los motivos
-    de F-089), `test_f061_papelera.py` (restaurar responde `recalculo`) y `test_f068_repositorio.py`
-    (`document_ids` de una edición deshecha). En todos se mantiene lo que el test guardaba y se
-    anota «Adaptado por F-089» con el requisito. **El reviewer debería mirarlos uno a uno.**
+11. **Guardianes ajenos ajustados** (fijaban lo que F-089 cambia a propósito; revisados uno a
+    uno en la pasada 1): f037 (5 claves de la fila), f069 (`ResumenEscritura` de 8 campos), f017
+    (26 → 33 `_actor(request)`), f042 r8/r9 (R16/R24 y `avisoDeshacer`), f043 (R24, R23), f047
+    (huella de `wireUndo`), f049 y f085 (motivos de F-089), f061 (R18) y f068 (R24). Cada uno
+    conserva lo que guardaba y anota «Adaptado por F-089» con su requisito.
 12. **Orden de commits**: T13 se commiteó antes que T12 (T12 esperaba su verificación); el
     contenido de cada commit es el de su tarea.
 
@@ -141,6 +133,52 @@ E       AssertionError: app.js no define avisoDeshacer
 Los tests que pasaban en RED son caracterización a propósito: sin petición, ingesta, `doc` no
 texto (T7); 404 sin pedir y R19 (T9); R27 (T11, guardar sobre una absorbida ya daba 404/409).
 
+## Ciclo 1 (review pasada 1: C-1, C-2, O3, O5)
+
+- **C-1**: `entrada_junta.estado_superviviente` guarda además `horas` y `horas_orig` (fixture,
+  design §4/§7 con enmienda fechada «ciclo 1, C-1», `azure-apps/partes.md` §4.5 en commit aparte
+  **`f0bd9a8`**, tras `pull --rebase` sin conflicto). `_separar_una` devuelve a la superviviente
+  esos valores (una entrada vieja sin ellos: lo de antes) y la añade a los ids que `_sin_partir`
+  normaliza DESPUÉS de los snapshots; `lineas_separadas` sigue contando solo absorbidas.
+  Invariante `test_f089_c1_lo_trabajado_no_cambia_tras_accion_junta_y_deshacer`: partida (snapshot
+  de línea), fecha y obra (snapshot de parte) sobre la superviviente partida 4+2, y `registro_edit`
+  sobre una superviviente entera (su snapshot sigue mandando: vuelve a 4 h). Más la reproducción
+  del reviewer (10 h, no 8).
+- **C-2**: el INFO `[undo] F-089 juntas separadas` lleva `accion=<action>` en vez de la
+  `description`; `test_f089_c2_log_de_separar_sin_nombres` (caplog).
+- **O3**: `RepositorioFake.escribir_pasada(..., *, juntas=(), actor=None)` apunta `juntas` y
+  `actores`; `test_f089_o3_repositorio_fake_admite_juntas_y_actor`.
+- **O5**: `_juntas_ligadas` saca los partes de las líneas con una consulta de solo columnas y, antes
+  de leer las juntas, `SELECT id … FOR UPDATE` de las líneas de esos partes por `id` (el orden del
+  paso 1 de sv3: sin abrazo mortal). Tests: el SQL compilado en PostgreSQL lleva `FOR UPDATE`, y el
+  bloqueo va antes de la lectura de juntas (orden de sentencias). Límite: si la acción solo apunta a
+  líneas que sv3 ya borró y confirmó, no hay parte que bloquear, pero la junta ya está confirmada y
+  se ve. El test de orden actúa sobre la superviviente por eso (cambiado tras su RED).
+- Commits: `e2ab9c3` (RED), `3303c66` (C-1; lleva también C-2 y O5, mismo fichero), `e9d7340`
+  (O3), `b7098df` (design).
+
+RED, `cd services/partes-front && python -m pytest tests/test_f089_deshacer.py -q -k "c1 or c2 or o5 or fixture"`:
+```
+E       AssertionError: assert 8.0 == 10.0   (x4: partida, fecha, obra y reproducción del reviewer)
+E       AssertionError: assert (<nombre> and <nombre> not in '[undo] F-08...2026-03-02))'
+E       AttributeError: type object 'ParteReviewRepository' has no attribute '_sql_bloqueo_registros'
+E       StopIteration
+7 failed, 2 passed, 22 deselected, 1 warning in 5.76s
+```
+`cd services/partes-persistencia && python -m pytest tests/test_f089_pasada.py -q -k "r15 or c1"`:
+```
+E         Right contains 2 more items: {'horas': 3.0, 'horas_orig': 4.0}
+E       KeyError: 'horas'
+5 failed, 10 passed, 26 deselected in 3.37s
+```
+`python -m pytest tests/test_f089_pasada.py -q -k o3`:
+```
+E       TypeError: RepositorioFake.escribir_pasada() got an unexpected keyword argument 'juntas'
+1 failed, 41 deselected in 2.76s
+```
+En verde tras el arreglo: F-089 de sv4 71 passed; sv4 `-k "undo or deshacer or f089 or f049 or
+f061"` 442 passed; sv3 completa 3140 passed / 2 skipped.
+
 ## Verificación
 
 - `bash harness/init.sh` (tal cual), tras el último commit de código: **exit 0, «ENTORNO LISTO»**.
@@ -164,7 +202,7 @@ texto (T7); 404 sin pedir y R19 (T9); R27 (T11, guardar sobre una absorbida ya d
   análisis de cada superviviente en `progress/mutacion_F-089.md`.
 - **T19 = M1** (humano, tras desplegar sv3 y luego sv4, obra 0404, sin aprobar) y **T20 = M0**
   (líder, solo lectura) — MANUAL, abiertas.
-- **Push** (humano): la rama de la feature y el commit `838c2e1` de `azure-apps`
+- **Push** (humano): la rama de la feature y los commits `838c2e1` y `f0bd9a8` de `azure-apps`
   (`git -C C:\Users\pgris\PycharmProjects\azure-apps pull` y después `push`).
 - Observación fuera de alcance: `PATCH /api/partes/{id}/obra` de un parte inexistente da 200.
 
