@@ -1,0 +1,80 @@
+{
+  "action": "juntar_lineas",
+  "description": "Juntar líneas (automático) · 1",
+  "actor": "revisora@ejemplo.es",
+  "payload": {
+    "documento": "doc-1",
+    "juntas": [
+      {
+        "superviviente": {
+          "id": 101,
+          "trabajado": 4.0,
+          "horas_extra_leidas": null,
+          "partida_match_method": "parte",
+          "hora_match_method": "recurso"
+        },
+        "absorbidas": [
+          {
+            "id": 102,
+            "document_id": "doc-1",
+            "line_index": 1,
+            "empleado_line_no": 1,
+            "categoria": "OFICIAL 1",
+            "trabajador_nombre_leido": "TRABAJADOR PRUEBA",
+            "empleado_ide": 4242,
+            "empleado_codigo": "E4242",
+            "empleado_nombre": "TRABAJADOR PRUEBA",
+            "empleado_dni": "00000000T",
+            "empleado_reside": 501,
+            "empleado_match_score": 1.0,
+            "empleado_match_method": "dni",
+            "fecha": "2026-10-01",
+            "fecha_int": 20261001,
+            "obra_codigo": "0100",
+            "obra_nombre": "Obra Uno",
+            "obra_ide": 10,
+            "tipo_hora": "normal",
+            "deleted_at_utc": null,
+            "deleted_by": null,
+            "es_incidencia": false,
+            "incidencia_codigo": null,
+            "incidencia_texto": null,
+            "incidencia_dias": null,
+            "horas": 3.0,
+            "partida": "01.02",
+            "partida_ide": 7,
+            "partida_cod": "01.01",
+            "partida_res": "PARTIDA UNO",
+            "partida_capitulo": "CI",
+            "partida_match_method": "manual",
+            "partida_match_score": 1.0,
+            "recurso_ide": 501,
+            "recurso_cif": "00000000T",
+            "hmo_ide": 9001,
+            "parte_estado": "ok",
+            "sigrid_estado": null,
+            "sigrid_registrado_at_utc": null,
+            "sigrid_registrado_by": null,
+            "sigrid_hmoide": null,
+            "sigrid_hmores_ide": null,
+            "sigrid_parte_cod": null,
+            "sigrid_motivo": null,
+            "hora_ide": 1,
+            "hora_codigo": "HL01",
+            "hora_descripcion": "HORA LABORABLE",
+            "hora_ext": 0,
+            "hora_precio_coste": 20.0,
+            "hora_precio_nomina": 15.0,
+            "hora_candef": 8.0,
+            "recurso_precio_hora": 20.0,
+            "horas_orig": 4.0,
+            "horas_extra_leidas": 0.5,
+            "extra_auto": false,
+            "hora_match_method": "manual",
+            "confianza_pct": 90.0
+          }
+        ]
+      }
+    ]
+  }
+}
