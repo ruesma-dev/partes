@@ -145,6 +145,11 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-089 · in_progress, ciclo 2 (ÚLTIMO; líder): pasada 2 CHANGES_REQUESTED (87f5f91): C-3 deshacer una
+`celda_edit` deja manual una extra automática juntada (9 h en vez de 7, reproducido), C-4 orden de bloqueo
+de O5 contra F-061, C-5 informe contradictorio. El invariante de deshacer se extiende a las 9 acciones de
+`undo_log`. Un tercer CHANGES_REQUESTED ⇒ `blocked`.
+
 ## F-089 · in_review 2026-12-09 (líder): ciclo 1 hecho (C-1, C-2, O3, O5; hasta 2c9e74b; azure-apps
 f0bd9a8 sin push). El último init.sh del implementer tuvo 1 KO ajeno en la raíz (`test_f059_r9`,
 timeout bajo carga; solo, en verde): lo repite el reviewer. Pasada 2.
