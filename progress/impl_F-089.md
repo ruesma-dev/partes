@@ -85,8 +85,7 @@ commit aparte **`838c2e1`** en `azure-apps` (`F-089: partes.md, …`). **Sin pus
     (26 → 33 `_actor(request)`), f042 r8/r9 (R16/R24 y `avisoDeshacer`), f043 (R24, R23), f047
     (huella de `wireUndo`), f049 y f085 (motivos de F-089), f061 (R18) y f068 (R24). Cada uno
     conserva lo que guardaba y anota «Adaptado por F-089» con su requisito.
-12. **Orden de commits**: T13 se commiteó antes que T12 (T12 esperaba su verificación); el
-    contenido de cada commit es el de su tarea.
+12. **Orden de commits**: T13 antes que T12 (esperaba su verificación); cada uno, su tarea.
 
 ## Fase RED (trazas reales, salida recortada)
 
@@ -130,8 +129,7 @@ E       AssertionError: assert (True and 'juntar_lineas' == 'registro_partida'
 E       AssertionError: app.js no define avisoDeshacer
 9 failed, 1 warning in 4.75s
 ```
-Los tests que pasaban en RED son caracterización a propósito: sin petición, ingesta, `doc` no
-texto (T7); 404 sin pedir y R19 (T9); R27 (T11, guardar sobre una absorbida ya daba 404/409).
+Pasaban en RED a propósito (caracterización): sin petición, ingesta, `doc` no texto (T7); 404 y R19 (T9); R27 (T11).
 
 ## Ciclo 1 (review pasada 1: C-1, C-2, O3, O5)
 
