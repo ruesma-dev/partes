@@ -632,6 +632,20 @@ def test_f089_o5_bloquea_antes_de_buscar_las_juntas(montaje) -> None:
     al leer las juntas, ya ve la nueva. (Si sv3 ya confirmo, la junta ya
     se ve sin esperar: por eso aqui la accion es sobre la superviviente,
     que sigue existiendo y da el parte que bloquear.)"""
+    sentencias = _sentencias_de_deshacer(montaje)
+    bloqueo = next(i for i, q in enumerate(sentencias)
+                   if q.startswith(BLOQUEO_LINEAS))
+    juntas = next(i for i, q in enumerate(sentencias)
+                  if "FROM undo_log" in q and "undo_log.id >" in q)
+    assert bloqueo < juntas
+
+
+BLOQUEO_LINEAS = ("SELECT parte_registros.id FROM parte_registros WHERE "
+                  "parte_registros.document_id IN")
+
+
+def _sentencias_de_deshacer(montaje) -> list[str]:
+    """El SQL de un deshacer ligado a una junta, en orden."""
     fabrica, repo, (a, b, _c) = montaje
     assert repo.set_registro_partida(registro_id=a, partida_ide=8,
                                      partida_cod="02.02", partida_res=None,
@@ -646,10 +660,18 @@ def test_f089_o5_bloquea_antes_de_buscar_las_juntas(montaje) -> None:
         repo.undo_last(actor=ACTOR)
     finally:
         event.remove(fabrica.engine, "before_cursor_execute", apuntar)
-    bloqueo = next(i for i, q in enumerate(sentencias)
-                   if q.startswith("SELECT parte_registros.id FROM "
-                                   "parte_registros WHERE "
-                                   "parte_registros.document_id IN"))
-    juntas = next(i for i, q in enumerate(sentencias)
-                  if "FROM undo_log" in q and "undo_log.id >" in q)
-    assert bloqueo < juntas
+    return sentencias
+
+
+def test_f089_c4_bloquea_el_parte_antes_que_sus_lineas(montaje) -> None:
+    """Ciclo 2, C-4: el orden de F-061 (`_sql_bloqueo_documentos`): el
+    parte antes que sus lineas, para no cruzarse con borrar o restaurar
+    una linea del mismo parte. sv3 no bloquea partes: O5 sigue esperando
+    a su escritura en el bloqueo de las lineas."""
+    sentencias = _sentencias_de_deshacer(montaje)
+    partes = next(i for i, q in enumerate(sentencias)
+                  if "FROM parte_documents WHERE parte_documents.id IN" in q
+                  and "ORDER BY parte_documents.id" in q)
+    lineas = next(i for i, q in enumerate(sentencias)
+                  if q.startswith(BLOQUEO_LINEAS))
+    assert partes < lineas
