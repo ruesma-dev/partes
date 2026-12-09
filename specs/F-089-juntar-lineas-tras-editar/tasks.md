@@ -27,4 +27,4 @@ de sv4 desde `services/partes-front`, sin red ni base real (SQLite y dobles).
 - [ ] T18: Cobertura de las líneas cambiadas y campaña de mutación de rigor crítico sobre `juntar_lineas.py`, `entrada_junta.py`, los pasos 3 bis y 5 bis, el despacho y `undo_last`; cada superviviente con test o justificación (`progress/mutacion_F-089.md`)  |  Verificación: informe sin `PENDIENTE`
 - [ ] T19: M1 tras desplegar sv3 y sv4 (lo pide el humano), obra 0404, sin aprobar  |  Verificación: MANUAL (humano): pasos 1–4 de M1 en design §9, las dos SELECT y la limpieza
 - [ ] T20: M0 tras desplegar F-089, solo lectura (0 filas ⇒ nada; más ⇒ se enseña al humano y se decide aparte)  |  Verificación: MANUAL (líder): la consulta de design §9 con `psql` contra la base `partes`; resultado en `progress/`
-- [ ] T21: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`
+- [x] T21: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`

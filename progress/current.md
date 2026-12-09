@@ -8,9 +8,9 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
 
 ## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)
 
-- En curso: T1–T17 hechas (un commit por tarea, `F-089 Tn: …`); azure-apps `partes.md` en commit
-  aparte (sin push). T18 (mutación) va en la pasada de campaña; T19–T20 (M0, M1) son del
-  humano/líder; T21 = `init.sh`. Informe en `progress/impl_F-089.md`.
+- Hechas T1–T17 y T21 (un commit por tarea, `F-089 Tn: …`); `init.sh` en verde (cobertura 99,1 %
+  de 431 líneas). azure-apps `partes.md` en commit aparte `838c2e1` (sin push). T18 (mutación) va
+  en la pasada de campaña; T19–T20 (M1, M0) son del humano/líder. Informe en `progress/impl_F-089.md`.
 - Desviaciones (justificadas en el informe): `Junta.clave` (identidad de R10); `get_registro_documento`
   en sv4 en vez de cambiar el retorno de `set_registro_partida`/`update_registro` (un test de F-024
   fija `is True`); relación de juntas ligadas cerrada transitivamente (R20, dos juntas encadenadas);
