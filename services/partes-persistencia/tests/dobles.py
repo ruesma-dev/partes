@@ -121,6 +121,9 @@ class RepositorioFake:
         self.registros = registros or []
         self.splits: list[dict] = []
         self.matches: list[dict] = []
+        # F-089 (O3): lo que llega a `escribir_pasada` para juntar.
+        self.juntas: list = []
+        self.actores: list = []
         self.revertidos = 0
         self.review_required: list[list[str]] = []
         # F-046 (solo los usa el conciliador con REPARTO_REAJUSTE): los
@@ -152,11 +155,16 @@ class RepositorioFake:
         return LecturaPasada(registros=list(self.registros), huellas={})
 
     def escribir_pasada(self, lectura, updates: list[dict],
-                        splits: list[dict]):
+                        splits: list[dict], *, juntas=(), actor=None):
+        """F-089 (ciclo 1, O3): admite `juntas` y `actor` como el real; si
+        no, R12 se tragaria el `TypeError` como «sin juntar»."""
         from infrastructure.database.sqlalchemy_parte_repository import (
             ResumenEscritura,
         )
 
+        self.juntas.extend(juntas)
+        if juntas:
+            self.actores.append(actor)
         self.orden.append("escribir")
         self.matches.extend(updates)
         self.splits.extend(splits)
