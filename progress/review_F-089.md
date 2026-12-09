@@ -20,7 +20,7 @@ y 0 supervivientes sin justificar. La e2e es informativa. El diff no toca `harne
   critico)…)`. `PUERTA CARRIL: N/A`, `CAPA E2E: N/A`, rama `feature/F-089-…`.
 - La única `[KO]` fue `PUERTA TAMAÑO: progress/review_F-089.md: 162 líneas > tope 140`. Ese fichero era un
   borrador de **este** informe que escribí mientras corría el portero; `impl_F-089.md` mide 180/220. Por eso
-  salió con exit 1. Lo recorté y repetí el portero: RESULTADO_INIT2
+  salió con exit 1. Recortado, `bash harness/init.sh`: **exit 0, `ENTORNO LISTO`**, raíz 2565 passed y review 138/140.
 - Avisos que no bloquean: ruff con 1329 avisos (O2) e `infra` sin `comando_tests`.
 
 ## C-1 (bloqueante) · Deshacer pierde horas cuando la superviviente estaba partida
@@ -82,8 +82,8 @@ fijarlo con un test con `caplog`.
   Coincide con design §1.
 
 ## Checkpoints
-- **C1** [ ] El primer portero salió con exit 1 por mi propio borrador; el resto, en verde. Ver arriba y la
-  repetición.
+- **C1** [x] Las suites, en verde sin caché. El único KO lo provocó mi borrador; la repetición termina con exit 0
+  (ver arriba).
 - **C2** [x] Una sola feature activa. [x] Su rama. [x] `current.md` encabezado por F-089. [x] `history.md` intacto.
 - **C3** [x] Hexagonal: el núcleo puro en `application/services` y `entrada_junta` en infra. [x] Primera línea
   con la ruta. [x] Sin `print`, TODO ni secretos (el `console.log` es el canal del test de node). [x] Las tres
