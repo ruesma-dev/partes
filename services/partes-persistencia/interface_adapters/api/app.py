@@ -232,6 +232,8 @@ def construir_casado_sigrid(
         indice_provider=matcher_provider.indice,
         # F-046 (DA2): el reajuste en Sigrid, apagado por defecto.
         reajuste=settings.reparto_reajuste,
+        # F-089 (R13): juntar lo guardado, encendido por defecto.
+        juntar_guardadas=settings.juntar_guardadas,
     )
     logger.info(
         "[svc3][wiring] Sigrid CABLEADO base_url=%s db=%s (todas las "

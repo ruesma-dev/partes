@@ -39,6 +39,12 @@ from application.services.jornada_resolver import (
     jornada_efectiva,
     jornada_semanal_de,
 )
+from application.services.juntar_lineas import (
+    Junta,
+    PeticionJuntar,
+    planificar_juntas,
+    vista_juntada,
+)
 from application.services.pareja_extra import clave_pareja
 from application.services.reajuste_reparto import (
     CONGELAR,
@@ -174,11 +180,15 @@ class RecursoConciliador:
         indice_provider: Callable[[], IndicePersonas] | None = None,
         hoy: Callable[[], date] = date.today,
         reajuste: bool = False,
+        juntar_guardadas: bool = False,
     ) -> None:
         # F-046 (DA2): interruptor `REPARTO_REAJUSTE`. Apagado (defecto),
         # la pasada es exactamente la de F-045 y no lee ni escribe
         # `reparto_pendiente` (R10).
         self._reajuste = bool(reajuste)
+        # F-089 (R13): interruptor `JUNTAR_GUARDADAS` (en `Settings`, `true`
+        # por defecto). Apagado, una pasada con peticion da lo de antes.
+        self._juntar_guardadas = bool(juntar_guardadas)
         # repository: SqlAlchemyParteRepository. lookup: SigridLookupPort
         # (fetch_recursos, fetch_reshor, fetch_hmo_obra).
         self._repository = repository
@@ -471,16 +481,47 @@ class RecursoConciliador:
             ride_por_reg[reg["registro_id"]] = reg["recurso_ide"]
         return True
 
-    def conciliar_todos(self) -> dict:
+    def conciliar_todos(self, juntar: PeticionJuntar | None = None) -> dict:
         """Una pasada completa. F-046 (R18): bajo el candado de la pasada
         del repositorio (serializa replicas de sv3); si no se obtiene a
         tiempo, la excepcion sube y el mensaje se reintenta. Un repositorio
-        sin candado (dobles anteriores a F-046) corre sin el."""
+        sin candado (dobles anteriores a F-046) corre sin el.
+
+        F-089 (R1, R8, R11): con `juntar` y el interruptor encendido, junta
+        en la misma pasada las lineas pendientes de esos partes (y solo de
+        esos) antes del casado y del reparto."""
         candado = getattr(self._repository, "candado_pasada", None)
         with (candado() if candado is not None else nullcontext()):
-            return self._pasada()
+            return self._pasada(juntar)
 
-    def _pasada(self) -> dict:
+    def _reiniciar_pasada(self) -> None:
+        """Las marcas son de ESTE calculo, no un residuo del anterior."""
+        self._propuestas = []
+        self._mantenidos = []
+        self._grupos_vistos = set()
+        self._docs_degradados = set()
+        self._docs_sin_recurso = set()
+        self._avisados_mapa = set()
+        self._aviso_jornadas_fallo = False
+        self._jornadas_cache = None
+        self._repartos_con_congeladas = 0
+
+    @staticmethod
+    def _planificar(lectura, peticion: PeticionJuntar | None) -> list[Junta]:
+        """F-089 (R12): las juntas de la pasada; si planificar lanza,
+        WARNING y ninguna."""
+        if peticion is None:
+            return []
+        try:
+            return planificar_juntas(
+                lectura.registros, peticion,
+                getattr(lectura, "aplicando", frozenset()))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[recurso-concil] F-089 planificar la junta fallo "
+                           "(%s): se reparte sin juntar.", type(exc).__name__)
+            return []
+
+    def _pasada(self, juntar: PeticionJuntar | None = None) -> dict:
         # Idempotencia: el dia se recalcula desde el estado original del
         # parte, con las extras por jornada de pasadas anteriores revertidas
         # (bases restauradas, `extra_auto` fuera). F-037: la base y sus
@@ -496,25 +537,97 @@ class RecursoConciliador:
         materializacion = {"materializados": 0, "descuadrados": 0}
         if self._reajuste:
             materializacion = self._repository.materializar_repartos()
-        self._propuestas = []
-        self._mantenidos = []
-        self._grupos_vistos = set()
-        # Las marcas son de ESTE calculo, no un residuo del anterior.
-        self._docs_degradados = set()
-        self._docs_sin_recurso = set()
-        self._avisados_mapa = set()
-        self._aviso_jornadas_fallo = False
-        self._jornadas_cache = None
-        self._repartos_con_congeladas = 0
+        self._reiniciar_pasada()
 
         lectura = self._repository.leer_pasada()
-        registros = lectura.registros
         self._vigentes = (self._repository.repartos_vigentes()
                           if self._reajuste else {})
         indice = self._indice()
         by_ide = {r.ide: r for r in indice.recursos}
         reshor_idx = self._reshor_index(by_ide)
 
+        # F-089 (R8, R12, R13): la junta va antes del casado y del reparto,
+        # que se calculan ya sobre la linea juntada. Si aplicarla falla, la
+        # pasada se repite sin juntar nada.
+        peticion = juntar if self._juntar_guardadas else None
+        juntas = self._planificar(lectura, peticion)
+        try:
+            calculo = self._calcular_y_escribir(
+                lectura, juntas, peticion, indice, by_ide, reshor_idx)
+        except Exception as exc:
+            if not juntas:
+                raise
+            logger.warning("[recurso-concil] F-089 aplicar la junta fallo "
+                           "(%s): se reparte sin juntar.", type(exc).__name__)
+            self._reiniciar_pasada()
+            calculo = self._calcular_y_escribir(
+                lectura, [], peticion, indice, by_ide, reshor_idx)
+        escritura, registros, con_parte, pisados = calculo
+        actualizados = escritura.actualizados
+        reclasificadas = escritura.aplicados
+        guardado = {"propuestos": 0, "mantenidos": 0}
+        if self._reajuste:
+            guardado = self._guardar_repartos()
+        a_revisar = self._marcar_partes_degradados()
+        sin_recurso = self._marcar_revision(
+            self._docs_sin_recurso, "linea SIN recurso (ambiguo, de baja o "
+            "de otra empresa)")
+        logger.info(
+            "[recurso-concil] registros=%s actualizados=%s con_parte=%s "
+            "pisados=%s extras_reclasificadas=%s partes_a_revisar=%s "
+            "partes_sin_recurso=%s repartos_con_congeladas=%s "
+            "extras_nuevas=%s extras_reutilizadas=%s extras_borradas=%s "
+            "parejas_cambiadas=%s",
+            len(registros), actualizados, con_parte, pisados, reclasificadas,
+            a_revisar, sin_recurso, self._repartos_con_congeladas,
+            escritura.nuevas, escritura.reutilizadas, escritura.borradas,
+            escritura.parejas_cambiadas,
+        )
+        resultado = {
+            "registros": len(registros),
+            "actualizados": actualizados,
+            "con_parte": con_parte,
+            "pisados": pisados,
+            "extras_reclasificadas": reclasificadas,
+            "partes_a_revisar": a_revisar,
+            "partes_sin_recurso": sin_recurso,
+            "repartos_con_congeladas": self._repartos_con_congeladas,
+        }
+        if peticion is not None:
+            # F-089 (R14): solo con peticion y el interruptor encendido.
+            resultado["juntas"] = int(getattr(escritura, "juntas", 0))
+            resultado["absorbidas"] = int(getattr(escritura, "absorbidas", 0))
+            logger.info(
+                "[recurso-concil] F-089 juntas: alcance=%s grupos=%s "
+                "absorbidas=%s", len(peticion.documentos),
+                resultado["juntas"], resultado["absorbidas"])
+        if self._reajuste:
+            # R19: solo con el interruptor (apagado, el dict de F-045).
+            resultado.update({
+                "repartos_propuestos": int(guardado.get("propuestos", 0)),
+                "repartos_materializados": int(
+                    materializacion.get("materializados", 0)),
+                "repartos_mantenidos": int(guardado.get("mantenidos", 0)),
+                "repartos_descuadrados": int(
+                    materializacion.get("descuadrados", 0)),
+            })
+            logger.info(
+                "[recurso-concil] reajuste: propuestos=%s materializados=%s "
+                "mantenidos=%s descuadrados=%s",
+                resultado["repartos_propuestos"],
+                resultado["repartos_materializados"],
+                resultado["repartos_mantenidos"],
+                resultado["repartos_descuadrados"])
+        return resultado
+
+    def _calcular_y_escribir(self, lectura, juntas: list[Junta],
+                             peticion: PeticionJuntar | None, indice,
+                             by_ide: dict, reshor_idx: dict) -> tuple:
+        """Casado, reparto y la escritura unica de F-069 sobre la vista
+        juntada (F-089). Devuelve `(escritura, registros, con_parte,
+        pisados)`."""
+        registros = (vista_juntada(lectura.registros, juntas) if juntas
+                     else lectura.registros)
         por_obra: dict[int | None, list[dict]] = defaultdict(list)
         for r in registros:
             por_obra[r.get("obra_ide")].append(r)
@@ -577,55 +690,16 @@ class RecursoConciliador:
             registros, ride_por_reg, reshor_idx
         )
         # F-069 (R8, R10): todo lo de fuera ya esta leido; una escritura.
-        escritura = self._repository.escribir_pasada(lectura, updates, splits)
-        actualizados = escritura.actualizados
-        reclasificadas = escritura.aplicados
-        guardado = {"propuestos": 0, "mantenidos": 0}
-        if self._reajuste:
-            guardado = self._guardar_repartos()
-        a_revisar = self._marcar_partes_degradados()
-        sin_recurso = self._marcar_revision(
-            self._docs_sin_recurso, "linea SIN recurso (ambiguo, de baja o "
-            "de otra empresa)")
-        logger.info(
-            "[recurso-concil] registros=%s actualizados=%s con_parte=%s "
-            "pisados=%s extras_reclasificadas=%s partes_a_revisar=%s "
-            "partes_sin_recurso=%s repartos_con_congeladas=%s "
-            "extras_nuevas=%s extras_reutilizadas=%s extras_borradas=%s "
-            "parejas_cambiadas=%s",
-            len(registros), actualizados, con_parte, pisados, reclasificadas,
-            a_revisar, sin_recurso, self._repartos_con_congeladas,
-            escritura.nuevas, escritura.reutilizadas, escritura.borradas,
-            escritura.parejas_cambiadas,
-        )
-        resultado = {
-            "registros": len(registros),
-            "actualizados": actualizados,
-            "con_parte": con_parte,
-            "pisados": pisados,
-            "extras_reclasificadas": reclasificadas,
-            "partes_a_revisar": a_revisar,
-            "partes_sin_recurso": sin_recurso,
-            "repartos_con_congeladas": self._repartos_con_congeladas,
-        }
-        if self._reajuste:
-            # R19: solo con el interruptor (apagado, el dict de F-045).
-            resultado.update({
-                "repartos_propuestos": int(guardado.get("propuestos", 0)),
-                "repartos_materializados": int(
-                    materializacion.get("materializados", 0)),
-                "repartos_mantenidos": int(guardado.get("mantenidos", 0)),
-                "repartos_descuadrados": int(
-                    materializacion.get("descuadrados", 0)),
-            })
-            logger.info(
-                "[recurso-concil] reajuste: propuestos=%s materializados=%s "
-                "mantenidos=%s descuadrados=%s",
-                resultado["repartos_propuestos"],
-                resultado["repartos_materializados"],
-                resultado["repartos_mantenidos"],
-                resultado["repartos_descuadrados"])
-        return resultado
+        # F-089: la junta va en ella (y solo entonces con sus argumentos:
+        # los dobles anteriores no los conocen).
+        if juntas:
+            escritura = self._repository.escribir_pasada(
+                lectura, updates, splits, juntas=juntas,
+                actor=peticion.actor if peticion is not None else None)
+        else:
+            escritura = self._repository.escribir_pasada(
+                lectura, updates, splits)
+        return escritura, registros, con_parte, pisados
 
     def _guardar_repartos(self) -> dict:
         """F-046: deja `reparto_pendiente` como dice la pasada. Un reparto

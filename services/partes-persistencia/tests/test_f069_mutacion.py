@@ -26,8 +26,10 @@ K = ("doc-1", 0, None, 20261001)
 
 def test_f069_r6_resumen_por_defecto_todo_a_cero() -> None:
     """`RepositorioFake` y cualquier llamador que solo rellene parte de los
-    contadores cuentan con que el resto valga 0."""
-    assert dataclasses.astuple(mod.ResumenEscritura()) == (0, 0, 0, 0, 0, 0)
+    contadores cuentan con que el resto valga 0. F-089 anade `juntas` y
+    `absorbidas`, tambien a 0."""
+    assert dataclasses.astuple(mod.ResumenEscritura()) == (
+        0, 0, 0, 0, 0, 0, 0, 0)
 
 
 def test_f069_r6_resumen_inmutable() -> None:

@@ -346,8 +346,9 @@ def test_f037_r9_una_base_sin_horas_orig_tambien_se_marca() -> None:
 def test_f037_r9_la_unica_clave_nueva_es_la_marca() -> None:
     """F-037 solo anadio la marca. F-045 (enmienda A, design §5) anade
     `horas_orig`, `extra_auto`, `deleted_at_utc`, `line_index` y
-    `empleado_line_no`; F-085 (R17), `hora_match_method`; ninguna otra
-    clave puede colarse."""
+    `empleado_line_no`; F-085 (R17), `hora_match_method`; F-089 (R1-R6),
+    `es_incidencia`, `partida_ide`, `partida_leida`, `partida_match_method`
+    y `horas_extra_leidas`; ninguna otra clave puede colarse."""
     fabrica = FabricaSesionSqlite()
     _sembrar(fabrica, [_base(8.0, 10.0)])
     fila, = _repo(fabrica).fetch_registros_para_recurso()
@@ -360,5 +361,7 @@ def test_f037_r9_la_unica_clave_nueva_es_la_marca() -> None:
         "horas_orig", "extra_auto", "deleted_at_utc", "line_index",
         "empleado_line_no",
         "hora_match_method",
+        "es_incidencia", "partida_ide", "partida_leida",
+        "partida_match_method", "horas_extra_leidas",
     }
     assert fila["congelada_por_pareja"] is False
