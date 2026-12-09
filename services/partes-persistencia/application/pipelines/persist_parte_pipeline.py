@@ -47,9 +47,8 @@ from typing import Any, Optional
 from application.services import text_match as tm
 from application.services.casado_recurso import casar_trabajador
 from application.services.obras_agrupadas import Forma, clave, leer_forma
-from application.services.juntar_lineas import juntar
+from application.services.juntar_lineas import clave_partida, juntar
 from application.services.parte_normalizer import ParteNormalizer
-from application.services.partida_conciliador import norm_cod
 from application.services.refresco_festivos import anos_de_semana
 from application.services.sigrid_matcher_provider import (
     Matchers,
@@ -339,9 +338,9 @@ class PersistPartePipeline:
                 } for r in parte.registros]):
                     leida = next(r.partida for r in parte.registros
                                  if r.line_index == u["registro_id"])
-                    partida_de[u["registro_id"]] = (
-                        ("ide", u["partida_ide"]) if u["partida_ide"]
-                        else ("sin", norm_cod(leida)))
+                    # F-089 (R2): la misma clave que lo guardado.
+                    partida_de[u["registro_id"]] = clave_partida(
+                        u["partida_ide"], leida)
             antes = len(parte.registros)
             parte.registros = juntar(parte.registros, partida_de)
             if len(parte.registros) < antes:
