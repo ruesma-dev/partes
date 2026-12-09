@@ -359,3 +359,22 @@ def test_f089_r26_tras_r17_las_ediciones_dan_409(portal, ruta) -> None:
     assert r.status_code == 409, r.text
     assert _fila(fabrica, rid).horas == antes
     assert _pedido(fabrica, doc) is not None
+
+
+def test_f089_r26_tras_restaurar_las_ediciones_dan_409(portal) -> None:
+    def sembrar(fabrica):
+        ids = _dos_partes(fabrica)
+        _a_papelera_linea(fabrica, ids[1])
+        return ids
+    cliente, fabrica, ids, _cola = portal(sembrar)
+    assert cliente.post(f"/api/registro/{ids[1]}/restore").json()["ok"]
+    assert _editar(cliente, ids[0]).status_code == 409
+    assert _partida(cliente, ids[1]).status_code == 409
+    assert _fila(fabrica, ids[0]).horas == 4.0
+
+
+def test_f089_r26_tras_nuevo_las_ediciones_del_parte_dan_409(portal) -> None:
+    cliente, fabrica, ids, _cola = portal()
+    assert _nuevo(cliente, dias=("2026-03-02",)).json()["ok"]
+    assert _editar(cliente, ids[0]).status_code == 409
+    assert _editar(cliente, ids[2]).status_code == 200   # otro parte
