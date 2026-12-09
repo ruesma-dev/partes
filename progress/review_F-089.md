@@ -1,138 +1,139 @@
-Revisión completa (pasada 1), sobre HEAD 61129cd (código hasta 8fac68e); diff `dev...HEAD`, base b426c2b.
+Revisión incremental desde 61129cd (pasada 2), sobre HEAD 92fe70b (código hasta 2c9e74b); `undo_last`, `_separar_una`, `_sin_partir` y `_juntas_ligadas`, enteros.
 
-# F-089 · Review (pasada principal)
+# F-089 · Review (pasada principal, 2)
 
-**Veredicto: CHANGES_REQUESTED.** Hay un hallazgo bloqueante, C-1: deshacer pierde horas si la superviviente
-estaba partida, y está reproducido con tests. Hay uno menor, C-2: un log nuevo lleva el nombre del trabajador.
-El resto lo doy por bueno: la regla y la transacción de sv3, el alcance por pedido, las rutas de sv4, los 409 y
-los guardianes adaptados. La pasada 2 puede ser incremental desde 61129cd, salvo `undo_last` y `_separar_una`,
-que se miran enteros.
+**Veredicto: CHANGES_REQUESTED.**
+- Cerrados: C-1 (mi reproducción de la pasada 1 ya da 10 h), C-2, O3 y la ventana de O5 con sv3.
+- Bloqueante, C-3: deshacer una edición de celda duplica horas extra si la extra que materializó se juntó
+  después. Reproducido: el parte queda en 9 h, y antes de la acción tenía 7.
+- Menores: C-4, el bloqueo de O5 invierte el orden de F-061; C-5, el informe se contradice.
+- Pasada 1: CHANGES_REQUESTED (C-1 pérdida de horas, C-2 log con nombre). Lo aprobado allí queda dado por bueno,
+  salvo lo que corrige C-3.
 
 ## Nivel de rigor
-`critico`, declarado en `features.json`: la feature borra y suma filas de `parte_registros` en producción. Exige
-fase RED, cobertura ≥ 90 % y mutación: 60 % de los candidatos, uno por línea, en [100, 300], semilla 20261030
-y 0 supervivientes sin justificar. La e2e es informativa. El diff no toca `harness/rigor.local.json`. Tope: 140.
+`critico`, declarado: fase RED, cobertura ≥ 90 %, mutación 60 % en [100, 300] con semilla 20261030 y e2e
+informativa. El diff no toca `harness/rigor.local.json`. Tope del informe: 140 líneas.
 
-## C1 · Portero: `ARNES_SIN_CACHE=1 bash harness/init.sh`, tal cual
-- Suites sin caché, en verde: raíz 2565 passed, 50 skipped (835 s); sv1 74; sv2 579/1 skip; **sv3 3138 passed,
-  2 skipped (44 s)**; **sv4 4525 passed, 1 skipped (1127 s)**; sv5 2024/1 skip.
-- Puertas: `[OK] PUERTA COBERTURA: 99.1% de 431 líneas cambiadas cubiertas (427/431, umbral 90% (del nivel
-  critico)…)`. `PUERTA CARRIL: N/A`, `CAPA E2E: N/A`, rama `feature/F-089-…`.
-- La única `[KO]` fue `PUERTA TAMAÑO: progress/review_F-089.md: 162 líneas > tope 140`. Ese fichero era un
-  borrador de **este** informe que escribí mientras corría el portero; `impl_F-089.md` mide 180/220. Por eso
-  salió con exit 1. Recortado, `bash harness/init.sh`: **exit 0, `ENTORNO LISTO`**, raíz 2565 passed y review 138/140.
-- Avisos que no bloquean: ruff con 1329 avisos (O2) e `infra` sin `comando_tests`.
+## C1 · Portero: `ARNES_SIN_CACHE=1 bash harness/init.sh`, tal cual (lanzado antes de escribir nada)
+- **exit 0, `ENTORNO LISTO`.** Suites:
+  - raíz: 2565 passed, 50 skipped (2472 s). El `test_f059_r9` que falló al implementer pasa aquí.
+  - sv1 74; sv2 579/1 skip; sv3 3140/2 skip (102 s); sv4 4534/1 skip (2740 s); sv5 2024/1 skip.
+- `[OK] PUERTA COBERTURA: 99.1% de 437 líneas cambiadas cubiertas (433/437, umbral 90% (del nivel critico)…)`.
+- `[OK] PUERTA TAMAÑO: … (requirements 124/150, design 249/250, impl 219/220, review 138/140)` (el de la pasada 1).
+- `PUERTA CARRIL: N/A`, `CAPA E2E: N/A`. Avisos: ruff con 1329 (como en la pasada 1) e `infra` sin tests.
 
-## C-1 (bloqueante) · Deshacer pierde horas cuando la superviviente estaba partida
-- **Qué pasa.** `_separar_una` deja la superviviente con `horas` = trabajado y `horas_orig = None`
-  (`parte_repository.py:4382-4383`). Después, `undo_last` aplica los snapshots de la acción (4163-4171):
-  `_apply_reg_snapshot` restaura `horas` (está en `_REG_UNDO_FIELDS`, l. 829), pero no `horas_orig`, que solo
-  viaja en `celda_edit` y `registro_clase`. Si la acción guardó la superviviente cuando estaba partida, su
-  `horas` era la pieza ordinaria, y esa pieza pasa a ser lo trabajado. `_sin_partir` (4181) normaliza solo las
-  absorbidas, así que las extras de la superviviente se pierden y el recálculo `deshacer_edicion` ya parte de ahí.
-- **Cuándo.** En un día con extras (F-045): al cambiar partida, código u horas de la línea de MENOR `line_index`
-  para igualarla a otra (el paso 3 de M1, tocando la primera), y con `parte_fecha`/`parte_obra`, cuyo snapshot
-  lleva todas las líneas del parte, así que pierde horas toda superviviente partida.
-- **Reproducido** en mi scratchpad (árbol intacto, helper `_juntar` de `test_f089_deshacer.py`). A: 6 h
-  trabajadas partidas en 4 + 2 de extra; B: 4 h. `set_registro_partida(A)`, junta A+B y `undo_last`: A = 4.0 con
-  `horas_orig` None, y el parte suma **8 h en vez de 10**. Con `update_parte_fecha`, también 8 h. Sin junta,
-  como en `dev`, 10 h.
-- **No es «el mismo comportamiento que hoy»**, como dice la desviación 7. En `dev` el snapshot tampoco restaura
-  `horas_orig`, pero nadie lo pone a None: la base sigue partida y la pasada siguiente la devuelve a lo
-  trabajado. La pérdida la introduce el `horas_orig = None` que se aplica antes del snapshot.
+## El ciclo 1, punto por punto
+- **C-1, cerrado.**
+  - En sv3, `estado_superviviente` añade `horas` y `horas_orig`. Se toman en el 3 bis, ANTES del revert
+    (paso 5), así que son los de antes de juntar.
+  - En sv4, `_separar_una` los repone y `_sin_partir` normaliza también la superviviente después de los
+    snapshots. `lineas += len(ids) - 1` sigue contando solo absorbidas.
+  - Releídas las 9 acciones: con snapshot sin marcas (partida, edición, código, fecha, obra, empleado,
+    recuperar), lo trabajado se conserva; en una edición sobre una superviviente entera, manda el snapshot.
+  - Mis tres tests de la pasada 1, sobre este código: 3 PASS (10 h).
+- **Entradas sin `horas`** (anteriores al ciclo 1): caen en lo de la pasada 1, que pierde extras si la acción
+  guardó partida la superviviente. Es inocuo solo porque F-089 nunca se ha desplegado y no hay entradas así
+  fuera de los tests (O7).
+- **C-2, cerrado:** `accion=%s` y test con `caplog` (O1 sigue: anterior a F-089). **O3, cerrado:** el doble
+  admite `juntas` y `actor`, con su test.
+- **O5 frente a sv3: no hay abrazo mortal nuevo.**
+  - sv3 bloquea solo `parte_registros` (`FOR UPDATE OF`, `sqlalchemy_parte_repository.py:844`), por id dentro
+    de cada lote, y no bloquea ni escribe `parte_documents`.
+  - sv4 bloquea esas mismas filas por id en una sola sentencia.
+  - El residuo es anterior: sv3 bloquea en lotes de 1000 partes (O8).
+  - Frente al propio sv4 sí hay una inversión: C-4.
+- **Frontera.** azure-apps `f0bd9a8`: solo `partes.md` §4.5 (formato y bloqueo), commit aparte, sin push
+  (`main` va 2 por delante). Las enmiendas de design §4 y §7 están fechadas.
+
+## C-3 (bloqueante) · Deshacer una `celda_edit` deja manual una extra automática juntada → horas duplicadas
+- **Qué pasa.**
+  - `_sin_partir` (`parte_repository.py:4432-4439`) pone `extra_auto = False` y `horas_orig = None` DESPUÉS de
+    los snapshots.
+  - En `celda_edit` (y en `registro_clase`) el snapshot lleva las marcas (`_REG_UNDO_MARCAS`, l. 1129;
+    `_snapshot_celda`, l. 1183-1189). Con ellas devuelve `extra_auto = True` a la extra que F-049 materializó
+    (l. 2325-2329).
+  - Si después sv3 juntó esa extra con otra manual del mismo parte, código y partida, `_sin_partir` la deja
+    MANUAL. Pasa siendo superviviente (nuevo en el ciclo 1) y siendo absorbida (ya en 61129cd; se me pasó en
+    la pasada 1).
+  - El mismo snapshot devuelve la base partida (4/6). El recálculo R24 la restaura y la vuelve a partir con
+    una `extra_auto` nueva, y no borra la manual (`plan_revert` solo borra `extra_auto`,
+    `pareja_extra.py:110-111`). Resultado: 2 h extra de más camino de Sigrid.
+- **Cuándo.** Día con extra por exceso (F-045) y otra extra manual del mismo parte, código y partida. El
+  usuario edita la celda tocando la pareja, el recálculo junta las dos extras y el usuario deshace.
+- **Reproducido** en mi scratchpad, sin tocar el árbol:
+  `C:\Users\pgris\AppData\Local\Temp\claude\df60977b71b41004\e7e805c0-0ecb-4470-8b9f-c7a943e77b59\scratchpad\repro_f089\test_repro_celda_extra_auto.py`.
+  - Montaje: A 4/6, X `extra_auto` de 2 h e Y manual de 1 h. `guardar_celda` pasa X de 2 a 3, luego se junta
+    X+Y (en los dos órdenes) y se llama a `undo_last`.
+  - Con junta: X queda con 2 h y `extra_auto` False, y `_trabajado_parte` (el helper del implementer) da
+    **9.0 en vez de 7.0**.
+  - Sin junta: X vuelve a `extra_auto` True y da 7.0.
 - **Qué hace falta.**
-  1. Tests RED en `test_f089_deshacer.py`: uno con `registro_partida` sobre la superviviente partida y otro con
-     `parte_fecha` o `parte_obra`. Tras deshacer, el parte suma lo trabajado de antes de la acción.
-  2. Arreglo a elección del implementer. Una vía es normalizar la superviviente como la absorbida, DESPUÉS de
-     los snapshots; para eso la entrada tiene que decir si estaba partida (por ejemplo, con su `horas_orig`).
-     Eso cambia el fixture `f089_entrada_junta.json`, el design §4 y `azure-apps/partes.md`; si el líder lo ve
-     como cambio de diseño, se consulta al humano. Un `registro_edit` sobre una superviviente sin partir tiene
-     que seguir mandando su snapshot.
-  3. Corregir la desviación 7 del informe.
+  1. RED: parametrizar el test de invariante `test_f089_c1_lo_trabajado_no_cambia_…` con una `celda_edit` que
+     materialice la pareja, con la extra materializada como superviviente y como absorbida.
+  2. Arreglo a elección del implementer. Por ejemplo, que `_sin_partir` no toque una línea cuyo snapshot de la
+     acción lleve las marcas: ese snapshot ya es el estado previo, coherente con su pareja. Si cambia la regla
+     de design §7, va con enmienda fechada.
 
-## C-2 (menor) · Log nuevo con el nombre del trabajador
-`parte_repository.py:4190-4193`: el INFO `[undo] F-089 juntas separadas … (%s)` imprime la `description` de la
-entrada deshecha. En `registro_partida`, `registro_edit` y `registro_hora` lleva `_reg_label`, que es
-`empleado_nombre (fecha)` (l. 894-897); en `empleado`, el nombre leído. Hay que quitarla (con `action` basta) y
-fijarlo con un test con `caplog`.
+## C-4 (menor) · El bloqueo de O5 invierte el orden de F-061
+- `_juntas_ligadas` (4318-4323) bloquea `parte_registros` de los partes ANTES que `parte_documents`.
+  Después vienen `_bloquear_documentos` de `_separar_juntas` (4354), el de `_deshacer_creadas` (4237) o el
+  UPDATE implícito de `_apply_doc_snapshot` (4162).
+- F-061 fija el orden contrario, el parte primero: `_sql_bloqueo_documentos`, l. 5572-5577, «no hay abrazo
+  mortal»; también `borrar_linea` (5639) y restaurar (5687).
+- Así, un deshacer y un borrar o restaurar línea del mismo parte a la vez pueden interbloquearse: PostgreSQL
+  aborta uno y el usuario ve un error, sin daño en los datos. Además el `FOR UPDATE` corre ahora en TODO
+  deshacer, haya juntas o no.
+- **Hace falta:** bloquear los partes antes que sus líneas. sv3 no bloquea partes, así que O5 sigue esperando
+  a sv3. Y un test de orden de sentencias como el de O5.
 
-## Revisado y dado por bueno
-- **Congeladas (D2, DA1).** `pendiente` y `clave_guardada` dejan fuera lo aprobado, `sigrid_estado`, la papelera,
-  `extra_auto` y `congelada_por_pareja`. Esta última se calcula sobre lo que queda tras el plan, y `plan_revert`
-  nunca pone una congelada en `borrar`. El paso 3 bis replanifica con las filas bloqueadas y el `approved` de ese
-  momento. sv4 no separa si la superviviente o un miembro de su pareja están congelados (`_motivo_congelado_reg`,
-  que incluye el parte aprobado).
-- **Transacción (R8-R10, R12).** El 3 bis compara la `Junta` entera (clave, horas y marcas). Si difiere, la
-  descarta y mete en `cambiadas` las parejas de todos sus miembros, hasta que no cambia nada (desviación 2,
-  razonable). El 5 bis va entre el revert y los splits: las `extra_auto` de la absorbida caen en `sobran` y las
-  de la superviviente se reutilizan. La entrada se toma ANTES del revert y todo va en un solo commit. R12:
-  rollback, y el reintento usa la `lectura` intacta (la vista juntada son copias).
-- **Alcance (R11, R28).** Solo el despacho construye `PeticionJuntar`. La ingesta
-  (`persist_parte_pipeline.py:361,381`) y `api/app.py:391` llaman sin ella, y nada junta al arrancar.
-- **Deshacer (R20-R24).** De la más nueva a la más vieja, con cierre transitivo (desviación 6, necesaria). Las
-  juntas no cuentan en la lista, el contador ni `remaining`. `ACCIONES_DESHACER_EDICION` cubre las 4 de las 9
-  acciones de `undo_log` que restauraban sin recálculo. Si la absorbida ya existe, se omite: no duplica horas.
-- **Rutas de sv4 (R16-R19, R26, R27):** como la tabla de design §6. **Desviaciones** 1-6 y 8-12, aceptadas; la 7
-  es C-1.
-- **Guardianes ajenos de la desviación 11, uno a uno.** f037 (las cinco claves de R1-R6 y ninguna otra), f069
-  (ocho ceros), f017 (siete `_actor(request)` nuevos, contados en el diff), f042 r8/r9 y f043 r12/r16 (R16,
-  R24, R23), f047 (huella de `wireUndo`), f049 r28 (las marcas siguen sin restaurarse), f061 (R18), f068 (R24) y
-  f085 r9/r11 (R16, R24). Todos conservan lo que guardaban y citan su requisito.
-- **Frontera.** azure-apps 838c2e1: solo `partes.md`, commit aparte y sin push (`main` va uno por delante).
-  Coincide con design §1.
+## C-5 (menor) · `impl_F-089.md` se contradice
+Hace falta una sola versión, la de la última ejecución (o la mía), con sus líneas reales. Hoy dicen cosas
+distintas:
+- **«Verificación»** (l. 185-194) conserva la pasada 1: «exit 0… tras el último commit de código», 99,1 % con
+  427/431, impl 161/220 y sus 4 líneas sin cubrir.
+- **«Ciclo 1»** (l. 177-181) dice que las dos ejecuciones del ciclo acabaron en KO (TAMAÑO, y después la raíz)
+  con 99,1 % y 433/437.
+- **«Evidencias»** (l. 214, 216) da 98,6 % con 431/437 y la raíz con 2565 passed, sin el KO.
 
 ## Checkpoints
-- **C1** [x] Las suites, en verde sin caché. El único KO lo provocó mi borrador; la repetición termina con exit 0
-  (ver arriba).
-- **C2** [x] Una sola feature activa. [x] Su rama. [x] `current.md` encabezado por F-089. [x] `history.md` intacto.
-- **C3** [x] Hexagonal: el núcleo puro en `application/services` y `entrada_junta` en infra. [x] Primera línea
-  con la ruta. [x] Sin `print`, TODO ni secretos (el `console.log` es el canal del test de node). [x] Las tres
-  trampas: se junta por recurso, sin incidencias y con los dos ORM idénticos. [x] Límite: la regla solo está en
-  sv3 y no cambia ningún gemelo.
+- **C1** [x] El portero entero sin caché: exit 0 y todas las suites en verde (arriba).
+- **C2** [x] Una sola feature activa, `in_review`. [x] Su rama. [x] `current.md` al día. [x] `history.md` intacto.
+- **C3**
+  - [x] Hexagonal sin cambios de capa. [x] Primera línea con la ruta, sin `print` ni secretos.
+  - [x] El log nuevo va sin nombres (C-2). [x] Ningún gemelo tocado.
 - **C3 bis / C3 ter** N/A: no entra ningún documento de fuera ni se registra ninguna conversación.
-- **C3 quater** [x] Solo `partes.md`, en commit aparte (838c2e1), citado, sin push y coherente con la frontera.
-  Si C-1 cambia el formato, se vuelve a tocar.
-- **C4** [ ] Todos los requisitos tienen test trazable y en verde (tabla abajo), pero los de R20 no prueban una
-  superviviente partida tocada por la acción, y ahí R20 no se cumple (C-1). [x] Sin red ni base real. [x] M0 y
-  M1 están en T19-T20, con los comandos de design §9. [x] Los dobles nuevos solo imitan `conciliar_todos` (O3).
-- **C4 bis** [x] `critico`. [x] Fase RED con salida real en 8 tramos (T1-T13); los que ya pasaban en RED, con su
-  explicación. [x] Cobertura del 99,1 %. [x] «Evidencias» completas.
-  - **Pendiente de la pasada de evidencias:** mutación, RM1-RM7 y supervivientes. Para RM7, los tres órdenes
-    ya los fijan `r8_junta_y_reparte`, `r20_deshacer_la_partida` y `r20_dos_juntas`.
-  - N/A e2e: `CAPA E2E: N/A`.
+- **C3 quater** [x] azure-apps `f0bd9a8` en commit aparte, solo `partes.md`, sin push y coherente con el formato.
+- **C4**
+  - [ ] R20 («sin perder ni duplicar horas») falla con `celda_edit` (C-3), y ningún test lo cubre.
+  - [x] Sin red ni base real. [x] Los dobles imitan al real (O3).
+- **C4 bis**
+  - [x] `critico`. [x] RED del ciclo 1 con su salida real (l. 158-175). [x] Cobertura del 99,1 % (433/437).
+  - [ ] «Evidencias» contradice «Verificación» (C-5).
+  - Pendiente de la pasada de evidencias: mutación, RM1-RM7 y supervivientes; la e2e, N/A.
 - **C4 ter** N/A: `init.sh` no señala rutas sensibles.
-- **C5** [x] T1-T17 y T21, con su commit. T18 va en la pasada de evidencias; T19-T20 son MANUAL tras desplegar.
-  [x] Árbol limpio. [x] `in_review`, `critico`.
+- **C5** [x] T1-T17 y T21 con su commit, y el ciclo 1 en commits `F-089 ciclo 1: …`. [x] Árbol limpio.
 
-## Requisitos → tests (`test_f089_rN_*`)
-sv3 `test_f089_planificar`/`_pasada`/`_despacho`; sv4 `test_f089_rutas`/`_deshacer`/`_deshacer_js`; raíz
-`test_f042_contrato_recalculo`. Cada R1-R29 tiene sus `test_f089_rN_*`: R1 (11), R2 (3, uno de ingesta), R3-R7
-(R7 en núcleo y base), R8-R10 (R10: 4), R11 (despacho y seguimiento), R12 (3), R13 (5), R14, R15 (fixture y
-pasada), R16 (4), R17 (7), R18 (cola caída, sin cola, 404), R19, R20 (8), R21 (5 casos), R22-R24, R25 (node),
-R26-R29 (R28 y R29 también en raíz). R30: guardianes de gemelos f010, f023, f024, f036 y f072.
+## Requisitos → tests
+Como en la pasada 1: cada R1-R29 tiene sus `test_f089_rN_*`, y R30 los guardianes de gemelos. El ciclo 1 añade
+`test_f089_c1_*` (invariante ×4, entrada sin `horas` y mi reproducción), `c2_log_de_separar_sin_nombres`,
+`o5_*` (×2) en sv4, y `c1_entrada_superviviente_…` y `o3_repositorio_fake_…` en sv3.
 
 ## Cambios requeridos
-1. **C-1.** Tests RED y arreglo para que deshacer no pierda horas de una superviviente partida
-   (`parte_repository.py:4382-4383`, junto con 4163-4171 y 4181), y corregir la desviación 7.
-2. **C-2.** Quitar la `description` del INFO de `parte_repository.py:4190-4193`, con test.
+1. **C-3.** Test RED y arreglo para que deshacer una `celda_edit` no deje manual la extra automática juntada
+   (`parte_repository.py:4432-4439`, con 4163-4171 y 1183-1189).
+2. **C-4.** Bloquear `parte_documents` antes que `parte_registros` en el camino de deshacer
+   (`parte_repository.py:4318-4323`), con test de orden.
+3. **C-5.** Una sola versión de «Verificación» y «Evidencias» en `impl_F-089.md`, con las líneas reales.
 
 ## Observaciones (no bloquean)
-- **O1.** El INFO «omitidas por congelación» (4194-4198) ya imprimía la `description` antes de F-089; ahora salta
-  más, porque las juntas omitidas suman a `omitidos`.
-- **O2.** ruff pasa de 1296 a 1329 avisos; los 33 nuevos son de ficheros de F-089, casi todos tests (RUF059,
-  RUF100, I001).
-- **O3.** `RepositorioFake.escribir_pasada` (`tests/dobles.py:154`) no admite `juntas` ni `actor`. Si un test
-  juntara con él, R12 se tragaría el `TypeError` como «sin juntar» y el verde sería falso.
-- **O4.** Carga (DA3): cada partida, código o edición dispara una pasada global de ~30 s, en serie y sin agrupar.
-  Es un riesgo ya anotado en design §11; mirarlo en M1.
-- **O5.** sv4 bloquea `parte_documents` y sv3 `parte_registros`. Un deshacer que empiece durante la escritura de
-  sv3 (milisegundos) no ve la junta nueva. Se cierra bloqueando esas filas en `_separar_juntas`.
-- **O6.** Los nombres de f042_r8 `…_no_publica`, f043_r12 `…_no_marca` y f085_r9/r11 `…_no_pide` ya no dicen lo
-  que fijan; el docstring sí. La desviación 9 (la obra de un parte inexistente da 200) ya estaba antes de F-089.
+- **O1, O4 y O6**, como en la pasada 1. O2: ruff, 1329 avisos, los mismos que entonces.
+- **O7.** La rama sin `horas` de `_separar_una` (4410-4412) repite el comportamiento que C-1 corrigió. Antes de
+  desplegar, confirmar que ningún sv3 con el código de 61129cd escribió entradas en la base `partes`; si no lo
+  hizo, basta un comentario que lo diga.
+- **O8.** sv3 bloquea por lotes de 1000 partes (`LOTE_IN`, l. 75; l. 834-845): el orden entre lotes no es
+  global por id. Ya pasaba antes de F-089 con cualquier escritura de sv4 de varias filas.
 
 ## Automejora (propuesta, no aplicada)
-- `reviewer.md`: escribir el informe en el árbol solo DESPUÉS de que termine el portero, porque la PUERTA TAMAÑO
-  mide `review_F-XXX.md` y un borrador la tumba.
-- Plantilla de design (`SPECS.md`): si una feature junta, borra o reinserta filas con horas, que pida un test de
-  invariante: «lo trabajado del parte no cambia tras cada acción deshacible y su deshacer», tanto con el snapshot
-  de una línea como con el del parte.
+- `CHECKPOINTS.md` C4 / plantilla de design: un test de invariante de deshacer recorre TODAS las acciones de
+  `undo_log` (aquí 9), no una muestra. Las que llevan marcas (`celda_edit`, `registro_clase`) son justo las que
+  la muestra del ciclo 1 dejó fuera, y yo tampoco las miré en la pasada 1.
