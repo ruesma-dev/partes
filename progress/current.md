@@ -8,6 +8,12 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
 
 ## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)
 
+- **Ciclo 2** (review pasada 2): C-3 arreglado (deshacer no deja sin partir la línea que restaura un
+  snapshot con marcas: la extra automática juntada vuelve automática); invariante de deshacer en las
+  nueve acciones (`test_f089_invariante_deshacer.py`, 39 tests; `registro_clase` con la tocada fuera
+  de la junta, por R4). C-4 (partes antes que líneas), O7 (comentario), C-5 (informe con una sola
+  Verificación). Design §7 con enmienda fechada; azure-apps `555ef44` (sin push).
+
 - **Ciclo 1** (review pasada 1): C-1 arreglado (la entrada de junta guarda `horas`/`horas_orig` de la
   superviviente; deshacer la deja sin partir DESPUÉS del snapshot; test de invariante con snapshot
   de línea y de parte), C-2 (log sin `description`), O3 (`RepositorioFake` admite `juntas`/`actor`)
