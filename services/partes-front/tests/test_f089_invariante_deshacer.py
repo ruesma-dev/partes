@@ -325,9 +325,9 @@ def test_f089_c3_invariante_accion_junta_y_deshacer(accion, rol,
 
 
 def test_f089_c3_reproduccion_del_reviewer_extra_materializada() -> None:
-    """A 4/6 con su extra automatica X (2 h) e Y manual (1 h): la celda
-    pasa X a 3 (la materializa), sv3 junta X con Y y deshacer devuelve X
-    automatica con 2 h: 7 h trabajadas, no 9."""
+    """A 4/6 con su extra automatica X (2 h), B 3 h e Y manual (1 h): la
+    celda pasa X a 3 (la materializa), sv3 junta X con Y y deshacer
+    devuelve X automatica con 2 h: 10 h trabajadas (6 + 3 + 1), no 12."""
     for rol in ("sup", "abs"):
         fabrica, repo, ids = _montar("celda_edit_extra", "A", True)
         _accion("celda_edit_extra", fabrica, repo, ids, ids["X"])
@@ -335,4 +335,4 @@ def test_f089_c3_reproduccion_del_reviewer_extra_materializada() -> None:
         repo.undo_last(actor=ACTOR)
         x = _reg(fabrica, ids["X"])
         assert (x.horas, x.extra_auto) == (2.0, True)
-        assert sum(t for *_r, t in _foto(fabrica)[0].values()) == 7.0
+        assert sum(t for *_r, t in _foto(fabrica)[0].values()) == 10.0

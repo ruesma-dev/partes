@@ -4152,6 +4152,7 @@ class ParteReviewRepository:
                     session, self._juntas_ligadas(session, row, payload)))
             omitidos += juntas_omitidas
             restauradas: list[ParteRegistroOrm] = []
+            con_marcas: set[int] = set()
             for snap in payload.get("documents", []):
                 doc = session.get(ParteDocumentOrm, snap.get("id"))
                 if doc is None:
@@ -4169,6 +4170,8 @@ class ParteReviewRepository:
                     continue
                 _apply_reg_snapshot(reg, snap)
                 restauradas.append(reg)
+                if any(f in snap for f in _REG_UNDO_MARCAS):
+                    con_marcas.add(reg.id)
             for snap in payload.get("aliases", []):
                 self._apply_alias_snapshot(session, snap)
             celda = None
@@ -4178,7 +4181,10 @@ class ParteReviewRepository:
                 omitidos += creadas_omitidas
             if action == "parte_recuperar":
                 self._deshacer_reactivados(session, payload)
-            self._sin_partir(session, reinsertadas)
+            # Ciclo 2, C-3: la linea que vuelve con un snapshot CON marcas
+            # (`celda_edit`, `registro_clase`) ya esta como antes de la
+            # accion y coherente con su pareja: no se toca.
+            self._sin_partir(session, reinsertadas - con_marcas)
             row.undone = True
             partes_empleado = _documentos_de(restauradas)
             pares_clase = {(int(_recurso_de(r)), int(r.fecha_int))
@@ -4316,6 +4322,11 @@ class ParteReviewRepository:
                 .where(ParteRegistroOrm.id.in_(sorted(ids)))))
         docs.discard(None)
         if docs:
+            # Ciclo 2, C-4: el parte antes que sus lineas (el orden de
+            # F-061). sv3 no bloquea partes, asi que no espera a nadie.
+            session.execute(
+                ParteReviewRepository._sql_bloqueo_documentos(docs)
+            ).scalars().all()
             # Ciclo 1, O5: las lineas de esos partes, FOR UPDATE, ANTES de
             # leer las juntas: si sv3 esta escribiendo una, se espera a su
             # commit y la lectura de abajo ya la ve.
@@ -4408,6 +4419,8 @@ class ParteReviewRepository:
             sup.horas = estado.get("horas")
             sup.horas_orig = estado.get("horas_orig")
         else:
+            # Solo entradas anteriores al ciclo 1 (sin `horas`): nunca se
+            # han escrito en produccion, porque F-089 no se ha desplegado.
             sup.horas = estado.get("trabajado")
             sup.horas_orig = None
         sup.horas_extra_leidas = estado.get("horas_extra_leidas")
@@ -4428,7 +4441,9 @@ class ParteReviewRepository:
         partir: `horas` = lo trabajado. Va DESPUES de los snapshots de la
         accion, que pueden devolverles las `horas` de cuando estaban
         partidas (la pieza ordinaria); con `horas_orig` aun puesto, lo
-        trabajado no se pierde."""
+        trabajado no se pierde. Ciclo 2, C-3: `undo_last` no le pasa las
+        restauradas por un snapshot con marcas (su `horas_orig` y su
+        `extra_auto` ya son los de antes de la accion)."""
         for rid in sorted(ids):
             reg = session.get(ParteRegistroOrm, rid)
             if reg is None:
