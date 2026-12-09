@@ -225,3 +225,37 @@ def test_f089_r28_peticion_sin_todos() -> None:
     import interface_adapters.workers.mensajes as mensajes
     fuente = open(mensajes.__file__, encoding="utf-8").read().lower()
     assert "barrido" not in fuente and "juntar" not in fuente
+
+
+class ConciliadorConKwargs:
+    """Admite `**kw`: tambien recibe la peticion."""
+
+    def __init__(self) -> None:
+        self.llamadas: list[dict] = []
+
+    def conciliar_todos(self, **kw):
+        self.llamadas.append(kw)
+        return {"registros": 0}
+
+
+class ConciliadorOpaco:
+    """Una firma que `inspect` no sabe leer: se llama sin peticion."""
+
+    def __init__(self) -> None:
+        self.llamadas = 0
+
+        def conciliar_todos(*_a, **_k):
+            self.llamadas += 1
+            return {"registros": 0}
+        conciliar_todos.__signature__ = "no es una firma"
+        self.conciliar_todos = conciliar_todos
+
+
+def test_f089_r11_conciliador_con_kwargs_recibe_la_peticion() -> None:
+    c = _correr(_mensaje(), conciliador=ConciliadorConKwargs())
+    assert c.llamadas[0]["juntar"].documentos == frozenset({"d-1"})
+
+
+def test_f089_r11_firma_ilegible_se_llama_sin_peticion() -> None:
+    c = _correr(_mensaje(), conciliador=ConciliadorOpaco())
+    assert c.llamadas == 1

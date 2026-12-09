@@ -429,6 +429,17 @@ def test_f089_r12_aplicar_que_lanza_reparte_sin_juntar(monkeypatch,
                for r in caplog.records)
 
 
+def test_f089_r12_sin_juntas_un_fallo_de_escritura_sube(monkeypatch) -> None:
+    """Sin nada que juntar no hay reintento: el error es el de siempre."""
+    def _roto(*_a, **_k):
+        raise RuntimeError("bd caida")
+    monkeypatch.setattr(SqlAlchemyParteRepository, "escribir_pasada", _roto)
+    fabrica = FabricaSesionSqlite()
+    _dos_lineas(fabrica)
+    with pytest.raises(RuntimeError, match="bd caida"):
+        _conciliador(fabrica).conciliar_todos()
+
+
 # ===================== R13 · interruptor y sin peticion ================= #
 
 def test_f089_r13_interruptor_apagado_da_lo_de_antes() -> None:
