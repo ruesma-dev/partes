@@ -178,7 +178,7 @@ En verde tras el arreglo: F-089 de sv4 71 passed; sv4 `-k "undo or deshacer or f
 f061"` 442 passed; sv3 completa 3140 passed / 2 skipped. `init.sh` del ciclo 1: todas las suites en
 verde (raíz 2565/50 skip, sv3 3140/2, sv4 4533/1), `PUERTA COBERTURA` 98,6 % (431/437); único
 `[KO]`: `PUERTA TAMAÑO`, `design.md` 252 > 250 por la enmienda. Recortada (249) y añadido
-`test_f089_c1_entrada_sin_horas_vuelve_a_lo_trabajado` (entrada anterior al ciclo 1), `81bdb86`.
+`test_f089_c1_entrada_sin_horas_vuelve_a_lo_trabajado` (entrada anterior al ciclo 1), `81bdb86`. 2.ª: 99,1 % (433/437), tamaños OK; raíz con 1 KO ajeno (`test_f059_r9` del arnés, timeout de 3 s bajo carga; solo, 98 passed).
 
 ## Verificación
 
