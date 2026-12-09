@@ -6,6 +6,17 @@ tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11
 
 Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: **F-080** (2026-12-09, OK del humano: «ok f80»; sin desplegar: sv3). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
+## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)
+
+- En curso: T1–T17 hechas (un commit por tarea, `F-089 Tn: …`); azure-apps `partes.md` en commit
+  aparte (sin push). T18 (mutación) va en la pasada de campaña; T19–T20 (M0, M1) son del
+  humano/líder; T21 = `init.sh`. Informe en `progress/impl_F-089.md`.
+- Desviaciones (justificadas en el informe): `Junta.clave` (identidad de R10); `get_registro_documento`
+  en sv4 en vez de cambiar el retorno de `set_registro_partida`/`update_registro` (un test de F-024
+  fija `is True`); relación de juntas ligadas cerrada transitivamente (R20, dos juntas encadenadas);
+  la absorbida se normaliza «sin partir» después del snapshot de la acción; guardianes ajenos
+  ajustados (F-037 claves, F-069 resumen, F-017 recuento de `_actor`, dos de F-042 de deshacer).
+
 ## F-089 · spec enmendada (spec-author, 2026-12-09)
 
 - DA1–DA7 decididas por el humano («1ok») como se recomendaban; barrido quitado («quitalo»): M0
