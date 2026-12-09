@@ -8,6 +8,12 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
 
 ## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)
 
+- **Ciclo 1** (review pasada 1): C-1 arreglado (la entrada de junta guarda `horas`/`horas_orig` de la
+  superviviente; deshacer la deja sin partir DESPUÉS del snapshot; test de invariante con snapshot
+  de línea y de parte), C-2 (log sin `description`), O3 (`RepositorioFake` admite `juntas`/`actor`)
+  y O5 (`FOR UPDATE` de las líneas antes de leer las juntas). Design §4/§7 con enmienda fechada;
+  azure-apps `f0bd9a8` (sin push). Desviación 7 del informe corregida. Commits `e2ab9c3`…
+
 - Hechas T1–T17 y T21 (un commit por tarea, `F-089 Tn: …`); `init.sh` en verde (cobertura 99,1 %
   de 431 líneas). azure-apps `partes.md` en commit aparte `838c2e1` (sin push). T18 (mutación) va
   en la pasada de campaña; T19–T20 (M1, M0) son del humano/líder. Informe en `progress/impl_F-089.md`.
