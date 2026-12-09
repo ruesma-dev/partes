@@ -1992,6 +1992,21 @@ var FiltrosSesion = (function () {
       }).catch(function () {});
   }
 
+  // F-089 (R25): el aviso de «Deshacer». El de F-004 (R9) si hubo filas
+  // omitidas y, si se separaron lineas que sv3 habia juntado, cuantas.
+  // "" si no hay nada que avisar.
+  function avisoDeshacer(res) {
+    if (!res) return "";
+    var separadas = Number(res.lineas_separadas) || 0;
+    var cola = separadas > 0
+      ? "(se separan " + separadas + " líneas juntadas)" : "";
+    if (res.omitidos) {
+      return res.omitidos + " fila(s) no se han deshecho: hoy estan "
+        + "aprobadas o registradas en Sigrid." + (cola ? " " + cola : "");
+    }
+    return cola ? "Deshecho " + cola + "." : "";
+  }
+
   function wireUndo() {
     var widget = document.getElementById("undo-widget");
     if (!widget) return;
@@ -2005,10 +2020,8 @@ var FiltrosSesion = (function () {
           method: "POST", headers: { Accept: "application/json" },
         }).then(function (r) { return r.json(); })
           .then(function (res) {
-            if (res && res.omitidos) {   // F-004 R9
-              alert(res.omitidos + " fila(s) no se han deshecho: hoy estan "
-                    + "aprobadas o registradas en Sigrid.");
-            }
+            var aviso = avisoDeshacer(res);   // F-004 R9, F-089 R25
+            if (aviso) alert(aviso);
             if (res && res.recalculo === "fallo") {   // F-042 (R11)
               alert(estadoRecalculo("fallo")[0]);
             }
