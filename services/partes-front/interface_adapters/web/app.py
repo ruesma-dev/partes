@@ -122,6 +122,7 @@ from application.services.jornada_resolver import (
 )
 from config.settings import Settings
 from infrastructure.database.parte_repository import (
+    ACCIONES_DESHACER_EDICION,
     ParteReviewRepository,
     extras_por_jornada,
 )
@@ -1798,6 +1799,13 @@ def build_app(
                 {"ok": False, "error": f"{type(exc).__name__}: {exc}"},
                 status_code=500,
             )
+        # F-089 (R23): los partes de las juntas separadas van en el
+        # recalculo que ya pide la accion (sin repetir).
+        separados = list(res.get("documentos_separados") or [])
+
+        def _con_separados(ids) -> list[str]:
+            return list(dict.fromkeys(list(ids or []) + separados))
+
         motivos_deshacer = {"parte_fecha": MOTIVO_DESHACER_FECHA,
                             "parte_recuperar": MOTIVO_DESHACER_RECUPERAR}
         if res.get("ok") and res.get("action") in motivos_deshacer:
@@ -1808,7 +1816,7 @@ def build_app(
             motivo = motivos_deshacer[res["action"]]
             estados = [
                 _pedir_recalculo_seguido(doc_id, motivo, actor)
-                for doc_id in res.get("document_ids") or []
+                for doc_id in _con_separados(res.get("document_ids"))
             ]
             if estados:
                 res["recalculo"] = peor_estado(estados)
@@ -1816,9 +1824,10 @@ def build_app(
             # F-049 (R27): UN recálculo con pedido compartido de los partes
             # de la celda y de las otras obras de ese día. F-057 (R13):
             # también los demás partes de la celda en este momento.
-            ids = (list(res.get("document_ids") or [])
-                   + list(res.get("de_la_celda") or [])
-                   + [a["document_id"] for a in res.get("afectadas") or []])
+            ids = _con_separados(
+                list(res.get("document_ids") or [])
+                + list(res.get("de_la_celda") or [])
+                + [a["document_id"] for a in res.get("afectadas") or []])
             if ids:
                 res["recalculo"], _pedido = _pedir_recalculo_compartido(
                     ids, MOTIVO_DESHACER_CELDA, actor)
@@ -1828,14 +1837,27 @@ def build_app(
             # jornada de esas lineas como el casado; UN recalculo
             # compartido de los partes de las lineas restauradas.
             res["recalculo"], _pedido = _pedir_recalculo_compartido(
-                res["document_ids"], MOTIVO_DESHACER_TRABAJADOR, actor)
+                _con_separados(res["document_ids"]),
+                MOTIVO_DESHACER_TRABAJADOR, actor)
         if (res.get("ok") and res.get("action") == "registro_clase"
                 and res.get("document_ids")):
             # F-085 (R11): deshacer un cambio de clase cambia el reparto
             # del dia como el cambio; UN recalculo compartido de los partes
             # de los dias de las lineas restauradas.
             res["recalculo"], _pedido = _pedir_recalculo_compartido(
-                res["document_ids"], MOTIVO_DESHACER_CODIGO_INCIDENCIA, actor)
+                _con_separados(res["document_ids"]),
+                MOTIVO_DESHACER_CODIGO_INCIDENCIA, actor)
+        if (res.get("ok") and res.get("action") in ACCIONES_DESHACER_EDICION
+                and _con_separados(res.get("document_ids"))):
+            # F-089 (R24): deshacer una edicion que restaura lineas cambia
+            # lo que sv3 junta y reparte; UN recalculo compartido.
+            res["recalculo"], _pedido = _pedir_recalculo_compartido(
+                _con_separados(res.get("document_ids")),
+                MOTIVO_DESHACER_EDICION, actor)
+        elif (res.get("ok") and separados and "recalculo" not in res):
+            # F-089 (R23): la accion no pedia recalculo; los separados si.
+            res["recalculo"], _pedido = _pedir_recalculo_compartido(
+                separados, MOTIVO_DESHACER_JUNTA, actor)
         return JSONResponse(res, status_code=200 if res.get("ok") else 400)
 
     @app.get("/partes", response_class=HTMLResponse)
