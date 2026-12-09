@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **83 features**, 17 abiertas y 66 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 11 en Backlog y 66 en Done.
+Resumen: **83 features**, 17 abiertas y 66 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 66 en Done.
 
 ## Review
 
@@ -15,7 +15,9 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-_Ninguna feature en implementación._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-089 | Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados | implementer | specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto) | 1 | critico | `feature/F-089-juntar-lineas-tras-editar` |
 
 ## Spec aprobada
 
@@ -27,7 +29,6 @@ _Ninguna feature en implementación._
 
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
-| F-089 | Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados | specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto) | 1 | critico | `feature/F-089-juntar-lineas-tras-editar` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
@@ -126,7 +127,7 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-089 · Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados
 
-estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-089-juntar-lineas-tras-editar`
+estado **en curso** · spec aprobada el 2026-12-09 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-089-juntar-lineas-tras-editar`
 
 **Spec**: specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto)
 
