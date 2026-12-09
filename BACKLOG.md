@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **82 features**, 17 abiertas y 65 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 11 en Backlog y 65 en Done.
+Resumen: **82 features**, 16 abiertas y 66 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 66 en Done.
 
 ## Review
 
@@ -27,7 +27,6 @@ _Ninguna feature en implementación._
 
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
-| F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida |  | 2 | express | `feature/F-080-juntar-lineas-sin-partida` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
@@ -53,6 +52,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida | 2026-12-09 | 2026-12-09 | Desplegar sv3 (lo hace el humano). O2 queda como está. Juntar fuera de la ingesta (ediciones del portal, partes ya guardados) es F-089 | 2 | estandar |
 | F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | 2026-12-07 | 2026-12-07 | Desplegada el 2026-12-07 (sv4 r20261207210452). Falta M1-M4 de design.md §8 en la obra 0404, con permiso del humano (M1 con OK expreso para el UPDATE; M4 escribe en Sigrid en modo pruebas) | 1 | estandar |
 | F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557). M1-M3 hechas el 2026-12-04 en local y modo pruebas (progress/manual_F-088.md): OK; Sigrid limpia. Abierto: el texto esperado al reaprobar L2 en design §7 M1 («ya estaban registradas») no se da porque el portal no reenvía líneas registrado (422 «ya registrada(s)»); corregir §7 o no, lo decide el humano | 2 | critico |
 | F-057 | Editor de celda: el pedido de recálculo incluye todos los partes con líneas en la celda | 2026-12-02 | 2026-12-02 | Nada. Desplegada el 2026-12-03 (sv4 r20261203175557); M2 en verde el 2026-12-04 (progress/manual_F-057.md) | 7 | estandar |
@@ -122,12 +122,6 @@ _Ninguna feature en implementación._
 Express cerradas por mes: 2026-11: 1
 
 ## Detalle
-
-### F-080 · sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida
-
-estado **to do (comprometida)** · prioridad 2 · rigor `express` · SDD no · rama `feature/F-080-juntar-lineas-sin-partida`
-
-Pedida por el humano el 2026-11-23 («1 adelante») tras el caso de la 0692 de Porsan (recurso 2757089, 19 y 20/11): el parte trae dos partidas (01-01 y 01-02), la IA reparte las horas (4+4 y -1-1) y, como la obra no tiene presupuesto, las dos líneas van a Sigrid sin partida y parecen repetidas. Propuesta: en la ingesta (sv3), tras conciliar partidas, las líneas del mismo documento con el mismo recurso, fecha, tipo (ordinaria/extra), código de hora y obra que quedan SIN partida se juntan en una sola sumando horas (y horas_extra_leidas). Alcance confirmado por el humano el 2026-11-23 («sin partida, o a la misma partida»): se juntan las que quedan sin partida o casadas a la MISMA partida, en cualquier obra; con partidas distintas, no. Solo ingestas nuevas; lo ya registrado en Sigrid no se toca.
 
 ### F-081 · Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0)
 
@@ -258,6 +252,14 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-080 · sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida
+
+estado **terminada** · cerrada el 2026-12-09 · OK del humano el 2026-12-09 · prioridad 2 · rigor `estandar` · SDD no · rama `feature/F-080-juntar-lineas-sin-partida`
+
+**Pendiente**: Desplegar sv3 (lo hace el humano). O2 queda como está. Juntar fuera de la ingesta (ediciones del portal, partes ya guardados) es F-089
+
+Pedida por el humano el 2026-11-23 («1 adelante») tras el caso de la 0692 de Porsan (recurso 2757089, 19 y 20/11): el parte trae dos partidas (01-01 y 01-02), la IA reparte las horas (4+4 y -1-1) y, como la obra no tiene presupuesto, las dos líneas van a Sigrid sin partida y parecen repetidas. Propuesta: en la ingesta (sv3), tras conciliar partidas, las líneas del mismo documento con el mismo recurso, fecha, tipo (ordinaria/extra), código de hora y obra que quedan SIN partida se juntan en una sola sumando horas (y horas_extra_leidas). Alcance confirmado por el humano el 2026-11-23 («sin partida, o a la misma partida»): se juntan las que quedan sin partida o casadas a la MISMA partida, en cualquier obra; con partidas distintas, no. Solo ingestas nuevas; lo ya registrado en Sigrid no se toca. DECISIÓN DEL HUMANO EN LA PARADA 1 (2026-12-08, «ok f80», sobre lo dicho el 2026-12-07: «se juntan si la partida obra dia, etc. coincide. 2 partidas son 2 lineas»): solo se juntan las líneas con la MISMA partida: casadas a la misma, o sin casar con la misma partida leída (equivalente según la normalización del conciliador; sin partida leída en ninguna de las dos también es la misma). Dos partidas leídas distintas son dos líneas aunque las dos queden sin partida, también en obras sin presupuesto (el caso Porsan del 20/11 NO se junta). Clave: mismo recurso casado, fecha, obra casada, tipo_hora y código de hora; nunca incidencias; sin obra, recurso o código casados, suma 0 o presupuesto ilegible, no se junta. La línea resultante es la primera (menor line_index) con horas y horas_extra_leidas sumadas. Estudio: progress/explore_F-080.md.
 
 ### F-086 · El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba
 

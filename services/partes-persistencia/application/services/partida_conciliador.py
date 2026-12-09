@@ -47,7 +47,7 @@ from application.services.partida_matcher import (
 logger = logging.getLogger(__name__)
 
 
-def _norm_cod(cod: str | None) -> tuple[str, ...]:
+def norm_cod(cod: str | None) -> tuple[str, ...]:
     """Normaliza un codigo de partida a grupos comparables.
 
     '03.09' -> ('3','9'); '05.04.01' -> ('5','4','1'); tolera espacios,
@@ -69,17 +69,17 @@ def _match_codigo_leido(leida: str, hojas: list[PartidaNodo]) -> PartidaNodo | N
     Igualdad exacta de grupos normalizados; si no, PREFIJO unico (el
     encargado escribe '03.09' y la hoja es '03.09.01'). Ambiguo -> None.
     """
-    objetivo = _norm_cod(leida)
+    objetivo = norm_cod(leida)
     if not objetivo:
         return None
-    exactas = [h for h in hojas if _norm_cod(h.cod) == objetivo]
+    exactas = [h for h in hojas if norm_cod(h.cod) == objetivo]
     if len(exactas) == 1:
         return exactas[0]
     if len(exactas) > 1:
         return None
     prefijo = [
         h for h in hojas
-        if _norm_cod(h.cod)[: len(objetivo)] == objetivo
+        if norm_cod(h.cod)[: len(objetivo)] == objetivo
     ]
     if len(prefijo) == 1:
         return prefijo[0]
@@ -142,7 +142,23 @@ class PartidaConciliador:
 
     def conciliar_todos(self) -> dict:
         registros = self._repository.fetch_registros_para_partida()
+        updates = self.casar(registros)
+        casados = sum(1 for u in updates if u["partida_ide"] is not None)
+        actualizados = self._repository.apply_partida_matches(updates)
+        logger.info(
+            "[partida-concil] registros=%s actualizados=%s casados=%s",
+            len(registros), actualizados, casados,
+        )
+        return {
+            "registros": len(registros),
+            "actualizados": actualizados,
+            "casados": casados,
+        }
 
+    def casar(self, registros: list[dict]) -> list[dict]:
+        """F-080: el casado de partida de `registros` (forma de
+        `fetch_registros_para_partida`), sin escribir nada. Los que no se
+        tocan (manual, entrada, Sigrid caido) no salen en la lista."""
         por_obra: dict[int | None, list[dict]] = defaultdict(list)
         updates: list[dict] = []
         for r in registros:
@@ -155,7 +171,6 @@ class PartidaConciliador:
                 continue
             por_obra[r.get("obra_ide")].append(r)
 
-        casados = 0
         for obra_ide, regs in por_obra.items():
             if not obra_ide:
                 updates.extend(_sin(r["registro_id"]) for r in regs)
@@ -180,7 +195,6 @@ class PartidaConciliador:
                         )
                         updates.append(_sin(r["registro_id"]))
                     else:
-                        casados += 1
                         updates.append({
                             "registro_id": r["registro_id"],
                             "partida_ide": nodo.ide,
@@ -202,7 +216,6 @@ class PartidaConciliador:
                 if m is None:
                     updates.append(_sin(r["registro_id"]))
                 else:
-                    casados += 1
                     updates.append({
                         "registro_id": r["registro_id"],
                         "partida_ide": m.partida.ide,
@@ -213,13 +226,4 @@ class PartidaConciliador:
                         "partida_match_score": m.score,
                     })
 
-        actualizados = self._repository.apply_partida_matches(updates)
-        logger.info(
-            "[partida-concil] registros=%s actualizados=%s casados=%s",
-            len(registros), actualizados, casados,
-        )
-        return {
-            "registros": len(registros),
-            "actualizados": actualizados,
-            "casados": casados,
-        }
+        return updates

@@ -228,6 +228,12 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    por fila y nunca una `extra` explícita al lado; en no laborable, todo a
    `extra_auto` (mismos importes, una línea menos). La extra negativa leída
    sigue explícita. Solo ingestas nuevas: lo guardado antes no cambia.
+   **F-080 · juntar líneas de la misma partida**: la ingesta de sv3 junta en
+   una sola las líneas del mismo recurso, tipo, código de hora y misma
+   partida (casada a la misma, o `sin` con la misma leída o sin ninguna),
+   sumando `horas` y `horas_extra_leidas`; dos partidas distintas siguen
+   siendo dos líneas. Va en memoria, tras casar y antes de guardar
+   (`juntar_lineas.py`, best-effort). Solo ingestas nuevas.
    **F-046 · reajuste en Sigrid al aprobar** (interruptor `REPARTO_REAJUSTE`
    de sv3, apagado por defecto: apagado, todo es F-045). Lo congelado se
    divide en **reajustable** (`registrado`, o solo por parte aprobado) y

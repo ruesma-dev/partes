@@ -47,7 +47,9 @@ from typing import Any, Optional
 from application.services import text_match as tm
 from application.services.casado_recurso import casar_trabajador
 from application.services.obras_agrupadas import Forma, clave, leer_forma
+from application.services.juntar_lineas import juntar
 from application.services.parte_normalizer import ParteNormalizer
+from application.services.partida_conciliador import norm_cod
 from application.services.refresco_festivos import anos_de_semana
 from application.services.sigrid_matcher_provider import (
     Matchers,
@@ -207,6 +209,7 @@ class PersistPartePipeline:
         # ---- Casado Sigrid ---- #
         if self._matcher_provider is not None:
             self._match(parte)
+            self._juntar_lineas_safely(parte)
         else:
             logger.info(
                 "[persist-parte] Sigrid NO cableado: se persiste sin casar."
@@ -310,6 +313,43 @@ class PersistPartePipeline:
             )
             return True
         return False
+
+    # ----------------------------------------------------------------- #
+    def _juntar_lineas_safely(self, parte: ParteDocumento) -> None:
+        """F-080: junta las lineas del mismo recurso, tipo, codigo de hora
+        y MISMA partida, anticipando la partida con `casar` del conciliador
+        (casada: su `ide`; `sin`: la partida leida normalizada; con entrada
+        F-072: la de la entrada). Sin obra casada o sin conciliador, nada.
+        Best-effort: si algo falla, las lineas se quedan como venian."""
+        casar = getattr(self._partida_conciliador, "casar", None)
+        if casar is None or not parte.obra.ide:
+            return
+        try:
+            if parte.entrada is not None:
+                partida_de = {r.line_index: ("entrada", parte.entrada.ide)
+                              for r in parte.registros}
+            else:
+                partida_de = {}
+                for u in casar([{
+                    "registro_id": r.line_index, "obra_ide": parte.obra.ide,
+                    "obra_codigo": parte.obra.codigo,
+                    "categoria": r.categoria,
+                    "nombre": r.empleado.nombre or r.trabajador_nombre_leido,
+                    "partida_match_method": None, "partida_leida": r.partida,
+                } for r in parte.registros]):
+                    leida = next(r.partida for r in parte.registros
+                                 if r.line_index == u["registro_id"])
+                    partida_de[u["registro_id"]] = (
+                        ("ide", u["partida_ide"]) if u["partida_ide"]
+                        else ("sin", norm_cod(leida)))
+            antes = len(parte.registros)
+            parte.registros = juntar(parte.registros, partida_de)
+            if len(parte.registros) < antes:
+                logger.info("[persist-parte] F-080: %s lineas juntadas en %s",
+                            antes, len(parte.registros))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "[persist-parte] juntar lineas fallo (no se junta): %r", exc)
 
     # ----------------------------------------------------------------- #
     def _conciliar_partidas_safely(self) -> bool:
