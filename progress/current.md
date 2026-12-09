@@ -145,6 +145,10 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-089 · in_review 2026-12-09 (líder): ciclo 1 hecho (C-1, C-2, O3, O5; hasta 2c9e74b; azure-apps
+f0bd9a8 sin push). El último init.sh del implementer tuvo 1 KO ajeno en la raíz (`test_f059_r9`,
+timeout bajo carga; solo, en verde): lo repite el reviewer. Pasada 2.
+
 ## F-089 · in_progress, ciclo 1 (líder): pasada 1 CHANGES_REQUESTED (`progress/review_F-089.md`):
 C-1 deshacer pierde horas de una superviviente partida (reproducido), C-2 log con el nombre del
 trabajador. Se piden también O3 (doble de `escribir_pasada`) y O5 (bloqueo en `_separar_juntas`).
