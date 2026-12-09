@@ -129,18 +129,27 @@ from infrastructure.database.session_factory import SessionFactory
 from infrastructure.persistencia.recalculo_publisher import (
     ESTADO_FALLO,
     ESTADO_PEDIDO,
+    MOTIVO_ALTA_MANUAL,
+    MOTIVO_CAMBIO_CODIGO_HORA,
     MOTIVO_CAMBIO_FECHA,
+    MOTIVO_CAMBIO_OBRA,
+    MOTIVO_CAMBIO_PARTIDA,
     MOTIVO_CASADO_CONCILIACION,
     MOTIVO_CODIGO_INCIDENCIA,
     MOTIVO_DESHACER_CELDA,
     MOTIVO_DESHACER_CODIGO_INCIDENCIA,
+    MOTIVO_DESHACER_EDICION,
     MOTIVO_DESHACER_FECHA,
+    MOTIVO_DESHACER_JUNTA,
     MOTIVO_DESHACER_RECUPERAR,
     MOTIVO_DESHACER_TRABAJADOR,
     MOTIVO_EDICION_CELDA,
+    MOTIVO_EDICION_LINEA,
+    MOTIVO_NUEVA_EXTRA,
     MOTIVO_REAJUSTE,
     MOTIVO_REASIGNACION,
     MOTIVO_RECUPERAR_PARTE,
+    MOTIVO_RESTAURAR_PAPELERA,
     MOTIVO_SINCRONIZAR,
     RecalculoPublisher,
     pedir_recalculo,
@@ -704,6 +713,15 @@ def build_app(
                     "document_id=%s (%s); el parte esperara hasta vencer.",
                     document_id, type(exc).__name__)
         return estado
+
+    def _pedir_recalculo_suelto(document_id: str, motivo: str,
+                                solicitado_por: str | None) -> str:
+        """F-089 (R16, DA3): `pedir_recalculo` SIN seguimiento: no marca el
+        pedido, asi que el parte no queda «recalculando» y la siguiente
+        edicion no da 409. sv3 junta solo en este parte (R11)."""
+        return pedir_recalculo(
+            recalculo_publisher, document_id=document_id, motivo=motivo,
+            solicitado_por=solicitado_por)
 
     def _pedir_recalculo_compartido(
             ids: list[str], motivo: str,
@@ -2382,6 +2400,7 @@ def build_app(
     @app.patch("/api/partes/{document_id}/obra")
     def patch_parte_obra(
         document_id: str,
+        request: Request,
         payload: ObraPayload = Body(...),
     ) -> dict[str, Any]:
         if not payload.codigo:
@@ -2471,6 +2490,13 @@ def build_app(
         elif objetivos:
             sin_match = len(objetivos)
 
+        # F-089 (R17): con seguimiento, tras re-casar las partidas. El
+        # repositorio devuelve False (no None) si el parte no existe: ahi
+        # no se pide nada.
+        recalculo = None
+        if objetivos is not False:
+            recalculo = _pedir_recalculo_seguido(
+                document_id, MOTIVO_CAMBIO_OBRA, _actor(request))
         return {
             "ok": True,
             "obra_ide": ide,
@@ -2478,6 +2504,7 @@ def build_app(
             "obra_nombre": nombre,
             "partidas_recasadas": recasadas,
             "partidas_sin_match": sin_match,
+            "recalculo": recalculo,
         }
 
     # ---------------- Edicion de registros --------------------------- #
@@ -2509,7 +2536,13 @@ def build_app(
         if nuevo_id is None:
             return JSONResponse({"ok": False, "error": "registro no valido"},
                                 status_code=404)
-        return JSONResponse({"ok": True, "id": nuevo_id})
+        # F-089 (R17): con seguimiento, el parte de la linea base.
+        documento = repository.get_registro_documento(registro_id)
+        recalculo = (_pedir_recalculo_seguido(
+            documento, MOTIVO_NUEVA_EXTRA, _actor(request))
+            if documento else None)
+        return JSONResponse({"ok": True, "id": nuevo_id,
+                             "recalculo": recalculo})
 
     # ------------- F-049: editor de celda de la matriz de obra -------- #
     def _hora_ordinaria_celda(categoria: str | None) -> dict | None:
@@ -4109,6 +4142,10 @@ def build_app(
             logger.info("[hora] cambio de clase registro_id=%s tipo=%s "
                         "documentos=%s recalculo=%s", registro_id,
                         res.tipo_hora, docs, recalculo)
+        elif res.document_id:
+            # F-089 (R16): sin cambio de clase, recalculo suelto del parte.
+            recalculo = _pedir_recalculo_suelto(
+                res.document_id, MOTIVO_CAMBIO_CODIGO_HORA, _actor(request))
         return {
             "ok": True,
             "registro_id": registro_id,
@@ -4170,6 +4207,7 @@ def build_app(
     @app.patch("/api/registros/{registro_id}/partida")
     def api_set_registro_partida(
         registro_id: int,
+        request: Request,
         payload: PartidaPayload = Body(...),
     ) -> dict[str, Any]:
         """Reimputa manualmente la partida de un registro. El front envia los
@@ -4188,15 +4226,28 @@ def build_app(
         return {
             "ok": True,
             "registro_id": registro_id,
+            # F-089 (R16): recalculo suelto del parte de la linea.
+            "recalculo": _recalculo_suelto_de_linea(
+                registro_id, MOTIVO_CAMBIO_PARTIDA, request),
             "partida_ide": payload.partida_ide,
             "partida_cod": payload.partida_cod,
             "partida_res": payload.partida_res,
             "partida_capitulo": payload.partida_capitulo,
         }
 
+    def _recalculo_suelto_de_linea(registro_id: int, motivo: str,
+                                   request: Request) -> str | None:
+        """F-089 (R16): recalculo suelto del parte de la linea; None si ya
+        no se encuentra."""
+        documento = repository.get_registro_documento(registro_id)
+        if not documento:
+            return None
+        return _pedir_recalculo_suelto(documento, motivo, _actor(request))
+
     @app.patch("/api/registros/{registro_id}")
     def update_registro(
         registro_id: int,
+        request: Request,
         payload: RegistroEditPayload = Body(...),
     ) -> dict[str, Any]:
         ok = repository.update_registro(
@@ -4206,7 +4257,9 @@ def build_app(
         )
         if not ok:
             raise HTTPException(status_code=404, detail="Registro no encontrado")
-        return {"ok": True, "registro_id": registro_id}
+        return {"ok": True, "registro_id": registro_id,
+                "recalculo": _recalculo_suelto_de_linea(
+                    registro_id, MOTIVO_EDICION_LINEA, request)}
 
     # ---------------- Estado del parte (documento) ------------------- #
     @app.post("/documents/{document_id}/approve", include_in_schema=False)
@@ -4277,12 +4330,19 @@ def build_app(
         ))
 
     @app.post("/api/registro/{registro_id}/restore", include_in_schema=False)
-    def api_registro_restore(registro_id: int) -> JSONResponse:
+    def api_registro_restore(registro_id: int,
+                             request: Request) -> JSONResponse:
         try:
             ok = repository.restore_registro(registro_id=registro_id)
         except DuplicadoActivoError as exc:   # F-061 R7
             return _duplicado_activo(exc)
-        return JSONResponse({"ok": ok})
+        # F-089 (R17): con seguimiento, el parte de la linea restaurada.
+        documento = (repository.get_registro_documento(registro_id)
+                     if ok else None)
+        recalculo = (_pedir_recalculo_seguido(
+            documento, MOTIVO_RESTAURAR_PAPELERA, _actor(request))
+            if documento else None)
+        return JSONResponse({"ok": ok, "recalculo": recalculo})
 
     @app.post("/api/registro/{registro_id}/hard-delete", include_in_schema=False)
     def api_registro_hard(registro_id: int) -> JSONResponse:
@@ -4310,12 +4370,17 @@ def build_app(
             {"ok": n > 0, "lineas": n, "congelados": congelados})
 
     @app.post("/api/documento/{document_id}/restore", include_in_schema=False)
-    def api_documento_restore(document_id: str) -> JSONResponse:
+    def api_documento_restore(document_id: str,
+                              request: Request) -> JSONResponse:
         try:
             ok = repository.restore_document(document_id=document_id)
         except DuplicadoActivoError as exc:   # F-061 R7
             return _duplicado_activo(exc)
-        return JSONResponse({"ok": ok})
+        # F-089 (R17): con seguimiento, el parte restaurado.
+        recalculo = (_pedir_recalculo_seguido(
+            document_id, MOTIVO_RESTAURAR_PAPELERA, _actor(request))
+            if ok else None)
+        return JSONResponse({"ok": ok, "recalculo": recalculo})
 
     @app.post("/api/documento/{document_id}/hard-delete", include_in_schema=False)
     def api_documento_hard(document_id: str) -> JSONResponse:
@@ -4536,8 +4601,15 @@ def build_app(
             **({"entrada": entrada} if entrada is not None else {}),
         )
         ok = not res.get("error") and (res.get("lineas") or 0) > 0
+        # F-089 (R17): UN recalculo compartido de los partes tocados.
+        recalculo = None
+        documentos = res.get("document_ids") or []
+        if ok and documentos:
+            recalculo, _pedido = _pedir_recalculo_compartido(
+                documentos, MOTIVO_ALTA_MANUAL, _actor(request))
         return JSONResponse(
-            {"ok": ok, **res}, status_code=200 if ok else 400
+            {"ok": ok, **res, "recalculo": recalculo},
+            status_code=200 if ok else 400
         )
 
     return app

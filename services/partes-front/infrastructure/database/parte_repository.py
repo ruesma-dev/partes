@@ -4219,6 +4219,13 @@ class ParteReviewRepository:
             r = session.get(ParteRegistroOrm, registro_id)
             return r.recurso_ide if r is not None else None
 
+    def get_registro_documento(self, registro_id: int) -> str | None:
+        """F-089 (R16, R17): el parte de la linea, para pedir su recalculo
+        (None si la linea no existe)."""
+        with self._session_factory.create_session() as session:
+            r = session.get(ParteRegistroOrm, registro_id)
+            return r.document_id if r is not None else None
+
     def get_registro_leido(self, registro_id: int) -> str | None:
         with self._session_factory.create_session() as session:
             r = session.get(ParteRegistroOrm, registro_id)
@@ -5842,6 +5849,8 @@ class ParteReviewRepository:
         now_iso = datetime.now(timezone.utc).isoformat()
         docs_creados = 0
         lineas = 0
+        # F-089 (R17): los partes tocados, en orden, para UN recalculo.
+        tocados: list[str] = []
         # Horas e incidencia son EXCLUYENTES (lo valida tambien el endpoint).
         incidencia = (incidencia_codigo or "").strip().upper() or None
         tipos: list[tuple[str, float]] = []
@@ -5906,6 +5915,8 @@ class ParteReviewRepository:
                     session.add(doc)
                     session.flush()
                     docs_creados += 1
+                if doc.id not in tocados:
+                    tocados.append(doc.id)
 
                 maxli = session.execute(
                     select(func.max(ParteRegistroOrm.line_index)).where(
@@ -5996,7 +6007,8 @@ class ParteReviewRepository:
                     nli += 1
                     lineas += 1
             session.commit()
-        return {"documentos": docs_creados, "lineas": lineas}
+        return {"documentos": docs_creados, "lineas": lineas,
+                "document_ids": tocados if lineas else []}
 
 
 def extras_por_jornada(registros: list["RegistroView"]) -> dict:
