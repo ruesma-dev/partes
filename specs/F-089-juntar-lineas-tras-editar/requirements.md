@@ -3,10 +3,11 @@
 
 Regla de F-080, ahora también sobre lo ya guardado: mismo parte, recurso, día, obra, tipo
 (normal/extra), código de hora y MISMA partida ⇒ una sola línea. Decidido por el humano el
-2026-12-09: D1 (a) se junta en sv3, en la pasada de recálculo; D2 (a) solo las pendientes; D3 (b)
-barrido único con lectura previa y OK expreso; D4 (b) deshacer también separa; D5 (a) antes que
-F-081. Fuera: juntar entre partes distintos. Las decisiones abiertas (DA1–DA7) están en
-`design.md` §10; los requisitos marcados con una DA siguen su opción recomendada.
+2026-12-09: D1 (a) se junta en sv3, en la pasada de recálculo; D2 (a) solo las pendientes; D4 (b)
+deshacer también separa; D5 (a) antes que F-081. D3 (barrido único de lo guardado) queda
+sustituida: el humano quitó el barrido el 2026-12-09 («quitalo») porque M0 dio 0 grupos; tras
+desplegar, el líder repite M0 (solo lectura). Fuera: juntar entre partes distintos. DA1–DA7 de
+`design.md` §10, decididas por el humano el 2026-12-09 («1ok»), como se recomendaban.
 
 Glosario. **Pendiente**: línea de un parte activo y no aprobado, con `sigrid_estado` vacío
 (DA1), fuera de la papelera, que no es `extra_auto` y no está congelada por su pareja (F-037).
@@ -101,32 +102,23 @@ línea: `partida_ide` si está casada; si no, `norm_cod` de la partida leída (F
 - R27. SI el portal guarda sobre una línea ya absorbida, ENTONCES debe responder 404 en las rutas
   de línea y 409 «celda cambiada» en el editor de celda, sin escribir nada. (capa: integración)
 
-## F. Barrido único (D3)
+## F. Sin barrido
 
-- R28. CUANDO llega `recalcular` con `motivo: "barrido_juntar"` y `tope` entero positivo, sv3 debe
-  juntar en todos los partes activos, como mucho `tope` juntas (por fecha y parte), con R1–R15.
-  (capa: unit)
-- R29. CUANDO ese mensaje trae `seco: true` o no trae `seco`, sv3 debe registrar solo el plan
-  (juntas, absorbidas, partes, horas, por mes) sin escribir nada. (capa: unit)
-- R30. SI el barrido no trae `tope` entero positivo, ENTONCES sv3 no debe juntar nada, debe dejar
-  un WARNING y hacer la pasada normal. (capa: unit)
-- R31. `lanzar_barrido_f089.py` debe publicar ese mensaje, seco por defecto y real solo con
-  `--aplicar --tope N`, sin conectarse a ninguna base. (capa: unit)
-- R32. Ni desplegar ni ninguna pasada ordinaria deben juntar fuera de su alcance (R11). (capa:
-  unit)
+- R28. Ni desplegar ni ninguna pasada deben juntar fuera de su alcance (R11): no hay barrido de
+  lo guardado ni ningún mensaje o motivo que junte todos los partes activos. (capa: unit)
 
 ## G. Contrato y guardianes
 
-- R33. Los motivos nuevos deben estar en `recalculo_publisher.py` y en el test de contrato raíz,
+- R29. Los motivos nuevos deben estar en `recalculo_publisher.py` y en el test de contrato raíz,
   y sv3 debe aceptarlos. (capa: unit)
-- R34. Los dos `orm_models.py` deben seguir idénticos; `congelacion.py`, `esta_congelado` y los
+- R30. Los dos `orm_models.py` deben seguir idénticos; `congelacion.py`, `esta_congelado` y los
   demás gemelos no cambian. (capa: unit)
 
-## Verificaciones MANUAL (humano)
+## Verificaciones MANUAL
 
 Comandos exactos en `design.md` §9; solo la base `partes`, nada a Sigrid.
 
-- M0 (antes del barrido): consulta de solo lectura con los grupos pendientes por mes.
-- M1 (tras desplegar, obra 0404): partida a mano que junta, Deshacer que separa, sin aprobar.
-- M2: barrido seco; sus números cuadran con M0.
-- M3 (con OK expreso): barrido real con tope; M0 repetida da 0 grupos (o solo los saltados).
+- M0 (líder, tras desplegar F-089; solo lectura): grupos pendientes que la regla juntaría. Si da
+  0, nada; si da más, se enseña al humano y se decide aparte. El 2026-12-09 dio 0.
+- M1 (humano, tras desplegar, obra 0404): partida a mano que junta, Deshacer que separa, sin
+  aprobar.

@@ -2,13 +2,13 @@
 # F-089 · Diseño técnico
 
 **Rigor: `critico`.** Disparador 2 de «Niveles de rigor» (`CHECKPOINTS.md`): escribe en
-producción, en la base `partes` (`parte_registros`: borra filas, suma horas; `undo_log`), y el
-barrido de D3 reescribe lo ya guardado.
+producción, en la base `partes` (`parte_registros`: borra filas, suma horas; `undo_log`).
+**Sin barrido** (D3 sustituida): el humano lo quitó el 2026-12-09 («quitalo»); motivo en §9.
 
 ## 1. Servicios, límite y frontera
 
 - **sv3** (`services/partes-persistencia`): la regla (D1 a), la junta dentro de la pasada de
-  recálculo, la entrada de junta en `undo_log` y el barrido. Ya es quien reparte extras y el único
+  recálculo y la entrada de junta en `undo_log`. Ya es quien reparte extras y el único
   que conoce la clave de F-080; la regla no se copia a sv4 ni crece la lista cerrada.
 - **sv4** (`services/partes-front`): pide recálculo donde hoy no lo pide y separa al deshacer.
   sv4 no decide qué se junta: solo deshace lo que sv3 dejó escrito en la entrada de junta.
@@ -16,7 +16,7 @@ barrido de D3 reescribe lo ya guardado.
   variable compartida, ni recurso común: todo es la base propia `partes` (nada a nivel de
   servidor del PostgreSQL compartido) y `q-persistencia`. Pero `azure-apps/partes.md` lista los
   motivos del mensaje «recalcular» y las acciones de `undo_log` (§ F-042, F-049, F-068, F-084):
-  se añaden los motivos nuevos y la acción `juntar_lineas`, que escribe sv3 (T19, con `git -C …
+  se añaden los motivos nuevos y la acción `juntar_lineas`, que escribe sv3 (T17, con `git -C …
   pull --rebase` antes y commit aparte allí).
 
 ## 2. Lo que ya existe (dev `3e56e3d`) y condiciona el diseño
@@ -44,14 +44,14 @@ Se amplía el módulo de F-080 (la regla en un solo sitio):
 - `pendiente(fila: dict) -> bool` (R3, DA1) y la clave
   `(document_id, recurso, fecha_int, obra_ide, tipo, hora_ide, clave_partida)` con los descartes
   de R4. `recurso` = `recurso_ide` o, si es NULL, `empleado_reside`.
-- `@dataclass(frozen=True) PeticionJuntar(documentos: frozenset[str] | None, tope: int | None,
-  seco: bool, actor: str | None, alcance: str)`. `documentos=None` = todos (solo el barrido).
+- `@dataclass(frozen=True) PeticionJuntar(documentos: frozenset[str], actor: str | None)`:
+  siempre un conjunto de partes (no hay «todos»: R28).
 - `@dataclass(frozen=True) Junta(documento, superviviente, absorbidas: tuple[int, ...], horas,
   horas_extra_leidas, partida_match_method, hora_match_method, recurso, fecha_int, tipo)`.
 - `planificar_juntas(filas, peticion, aplicando: frozenset) -> list[Junta]`: sobre la vista
   revertida; superviviente y marcas de R5–R6 (prioridad de marca: la de la superviviente si es
   fija; si no, la del primer miembro fijo en orden); grupos con (recurso, fecha) en `aplicando`
-  fuera (R7); orden (fecha, documento, superviviente) y corte en `tope`.
+  fuera (R7); orden (fecha, documento, superviviente).
 - `vista_juntada(filas, juntas) -> list[dict]`: copia sin las absorbidas y con la superviviente
   en `horas` = total, `horas_orig` = None. No muta la entrada.
 
@@ -65,11 +65,10 @@ En `_pasada`, tras `leer_pasada` y antes del casado (todo bajo el candado):
 
 1. Si hay petición e interruptor: `juntas = planificar_juntas(lectura.registros, juntar,
    lectura.aplicando)` dentro de `try`; una excepción ⇒ WARNING y `juntas = []` (R12).
-2. Con `seco`: INFO del plan por mes (R29) y `juntas = []`.
-3. `registros = vista_juntada(lectura.registros, juntas)`: el casado y el reparto se calculan ya
+2. `registros = vista_juntada(lectura.registros, juntas)`: el casado y el reparto se calculan ya
    sobre la línea juntada (R8). Las absorbidas no reciben casado.
-4. `escribir_pasada(lectura, updates, splits, juntas=juntas, actor=juntar.actor)`.
-5. INFO de R14 y el resultado gana `juntas` y `absorbidas` solo si hubo petición.
+3. `escribir_pasada(lectura, updates, splits, juntas=juntas, actor=juntar.actor)`.
+4. INFO de R14 y el resultado gana `juntas` y `absorbidas` solo si hubo petición.
 
 `pareja_extra.LecturaPasada` gana `aplicando: frozenset = frozenset()`: los (recurso, fecha) con
 reparto en `aplicando` de `reparto_pendiente`, leídos en `leer_pasada` haya o no reajuste.
@@ -94,23 +93,15 @@ reparto en `aplicando` de `reparto_pendiente`, leídos en `leer_pasada` haya o n
 columnas de la fila tal como estaba>]}]}`; `description` «Juntar líneas (automático) · N». Lo
 fija `tests/fixtures/f089_entrada_junta.json`, que usan los tests de sv3 y de sv4.
 
-## 5. Despacho, seguimiento y barrido (sv3)
+## 5. Despacho y seguimiento (sv3)
 
 - `SqlAlchemyRecalculoSeguimiento.documentos_del_pedido(pedido) -> list[str]`: partes con ese
   `recalculo_pedido_id` y sin él en `recalculo_terminado_id`.
-- `despacho._recalcular`: construye la petición. Barrido (`motivo == MOTIVO_BARRIDO_JUNTAR`):
-  `documentos=None`, `tope` del mensaje (entero > 0; si no, WARNING y sin petición, R30),
-  `seco = payload.get("seco") is not False`, `alcance="barrido"`. Resto: `documentos =
-  {document_id} ∪ documentos_del_pedido(pedido)` (si leer falla, solo el del mensaje),
-  `alcance="pedido"`, `actor = solicitado_por`. Sin `document_id` de texto y sin barrido: sin
+- `despacho._recalcular`: `documentos = {document_id} ∪ documentos_del_pedido(pedido)` (si leer
+  falla, solo el del mensaje), `actor = solicitado_por`. Sin `document_id` de texto, sin
   petición. Llama `conciliar_todos(juntar=…)` solo con petición: los dobles anteriores sin el
-  parámetro siguen valiendo.
-- `mensajes.py`: `MOTIVO_BARRIDO_JUNTAR = "barrido_juntar"`. La ingesta sigue sin petición.
-- `lanzar_barrido_f089.py` (nuevo, raíz de sv3, como `medir_casado_recursos.py`): construye el
-  mensaje `{"tipo": "recalcular", "motivo": "barrido_juntar", "document_id": null,
-  "solicitado_por": "barrido-f089", "solicitado_at_utc", "tope", "seco"}` y lo publica con
-  `construir_cola_cliente` (`.env` de sv3; en la nube `COLAS_ACCOUNT_URL` + `az login`).
-  Sin `--aplicar`, `seco: true`; `--aplicar` exige `--tope N`. No abre la base (R31).
+  parámetro siguen valiendo. `mensajes.py` no cambia (ningún motivo de barrido, R28); la
+  ingesta sigue sin petición.
 
 ## 6. sv4: rutas que piden recálculo (`interface_adapters/web/app.py`)
 
@@ -152,14 +143,14 @@ Todas responden `recalculo` (R18); su JS no cambia. Con clase cambiada, `…/hor
 
 ## 8. Ficheros
 
-**Crear:** sv3 `infrastructure/database/entrada_junta.py`, `lanzar_barrido_f089.py` y
-`tests/test_f089_{planificar,pasada,despacho,barrido}.py`; sv4
+**Crear:** sv3 `infrastructure/database/entrada_junta.py` y
+`tests/test_f089_{planificar,pasada,despacho}.py`; sv4
 `tests/test_f089_{rutas,deshacer,deshacer_js}.py`; raíz `tests/fixtures/f089_entrada_junta.json`.
 
 **Modificar:** sv3 `application/services/{juntar_lineas,pareja_extra,recurso_conciliador}.py`,
 `application/pipelines/persist_parte_pipeline.py` (solo `clave_partida`),
 `infrastructure/database/{sqlalchemy_parte_repository,recalculo_seguimiento}.py`,
-`interface_adapters/workers/{despacho,mensajes}.py`, `interface_adapters/api/app.py` (cableado),
+`interface_adapters/workers/despacho.py`, `interface_adapters/api/app.py` (cableado),
 `config/settings.py`; sv4 `infrastructure/persistencia/recalculo_publisher.py`,
 `interface_adapters/web/app.py`, `infrastructure/database/parte_repository.py`, `static/app.js`;
 los dos `orm_models.py` (solo el docstring de `UndoLogOrm`: sv3 también escribe en `undo_log`);
@@ -167,11 +158,17 @@ raíz `tests/test_f042_contrato_recalculo.py`; `docs/ARCHITECTURE.md`; `azure-ap
 
 **No se tocan:** `congelacion.py`, `esta_congelado`/`ESTADOS_CONGELADOS` (se usan),
 `obras_agrupadas.py`, `jornada_resolver.py`, `reparto_ponderado.py`, `partida_conciliador.py`
-(solo se importa `norm_cod`), sv1, sv2, sv5, `infra/`, el esquema (sin columnas) y Sigrid.
+(solo se importa `norm_cod`), `mensajes.py` de sv3, sv1, sv2, sv5, `infra/`, el esquema y
+Sigrid.
 
-## 9. Verificaciones MANUAL (humano). Solo base `partes`; nada a Sigrid
+## 9. Verificaciones MANUAL. Solo base `partes`; nada a Sigrid
 
-**M0 (antes del barrido; solo lectura; `psql` contra la base `partes`):**
+**M0 (líder, tras desplegar F-089; solo lectura; `psql` contra la base `partes`).** Si da 0
+filas, nada; si da más, se enseña al humano y se decide aparte (F-089 no trae barrido).
+**Resultado del 2026-12-09** (líder, antes de la spec enmendada): **0 grupos** a juntar entre
+231 líneas pendientes de 104 partes; había 4 grupos del mismo recurso, día y código en partidas
+distintas, que la regla no junta. Por eso el humano quitó el barrido («quitalo»): la ingesta ya
+junta (F-080 desplegada) y lo que se edite lo junta F-089 al tocar el parte.
 
 ```sql
 WITH l AS (
@@ -205,9 +202,9 @@ SELECT COALESCE(left(fecha_int::text, 6), 'TOTAL') AS mes, count(*) AS juntas,
 FROM g GROUP BY ROLLUP (left(fecha_int::text, 6)) ORDER BY 1;
 ```
 
-Aproxima la regla (no mira repartos en `aplicando`); el número exacto lo da M2.
+Aproxima la regla: no mira repartos en `aplicando`.
 
-**M1 (tras desplegar sv3 y sv4, portal, obra 0404, sin aprobar nada):** 1) «+ Nuevo»: un
+**M1 (humano, tras desplegar sv3 y sv4, portal, obra 0404, sin aprobar nada):** 1) «+ Nuevo»: un
 trabajador de prueba, día D, 4 h, partida A elegida a mano. 2) «+ Nuevo» igual con partida B.
 3) En la vista de líneas, partida de la segunda ⇒ A; esperar el recálculo y recargar: una línea
 de 8 h en A. 4) Deshacer: dos líneas de 4 h (A y B) y, tras el recálculo, siguen dos.
@@ -215,24 +212,17 @@ Comprobar: `SELECT id, horas, horas_orig, partida_cod FROM parte_registros WHERE
 '<id>' ORDER BY line_index;` y `SELECT id, action, undone FROM undo_log WHERE action =
 'juntar_lineas' ORDER BY id DESC LIMIT 3;`. Limpieza: borrar el parte desde el portal.
 
-**M2 (barrido seco):** `cd services/partes-persistencia; ..\..\.venv\Scripts\python.exe
-lanzar_barrido_f089.py` y leer en los logs de sv3 la línea `[juntar] barrido seco`; debe
-cuadrar con M0 (salvo repartos en `aplicando`).
-
-**M3 (solo con OK expreso del humano a M0/M2):** `…python.exe lanzar_barrido_f089.py --aplicar
---tope 200`; repetir hasta que el log diga 0 juntas; repetir M0 (0 filas o solo las saltadas).
-
 ## 10. Decisiones
 
 | Decisión | Opciones | Recomendado | Decidido |
 |---|---|---|---|
-| DA1 Qué es «pendiente» (D2) | (a) solo `sigrid_estado` vacío; (b) también `omitido`, `error`, `conflicto` y `borrado_sigrid` (no congelan, pero tienen historia en Sigrid y synckey propio) | (a) | |
-| DA2 Alcance de cada pasada | (a) el parte del mensaje y los de su pedido; (b) todo lo activo (la primera pasada tras desplegar sería el barrido, contra D3, y juntaría bajo editores abiertos de otros partes) | (a) | |
-| DA3 Recálculo tras partida, código de hora o editar línea | (a) seguido (parte «recalculando» ~30 s: la siguiente edición de ese parte da 409); (b) suelto, sin seguimiento (no bloquea; la junta se ve al recargar); (c) ninguno (se junta en la próxima pasada de ese parte: no cumple «tras cualquier cambio») | (b) | |
-| DA4 La línea absorbida | (a) borrado físico, con la fila entera en la entrada de junta; (b) papelera marcada por sv3 (habría que esconderla de la papelera, de «Vaciar» y de «Restaurar») | (a) | |
-| DA5 Cómo se lanza el barrido | (a) mensaje al worker con `tope` y `seco`, publicado por un script local de sv3; (b) script local que escribe directo en la base y luego pide recálculo; (c) ruta de administración de sv4 que publica el mensaje | (a) | |
-| DA6 A qué deshacer va unida una junta | (a) se separa al deshacer la acción anterior a ella que tocó sus partes (la que la provocó, normalmente); (b) cada junta es un paso propio de «Deshacer» (no es estable: la pasada siguiente vuelve a juntar) | (a) | |
-| DA7 Acciones sin «Deshacer» (`+ Nuevo`, extra nueva, restaurar) | (a) su junta es definitiva hasta que se deshaga una acción anterior de ese parte; (b) darles «Deshacer» (otra feature) | (a) | |
+| DA1 Qué es «pendiente» (D2) | (a) solo `sigrid_estado` vacío; (b) también `omitido`, `error`, `conflicto` y `borrado_sigrid` (no congelan, pero tienen historia en Sigrid y synckey propio) | (a) | (a), humano 2026-12-09 («1ok») |
+| DA2 Alcance de cada pasada | (a) el parte del mensaje y los de su pedido; (b) todo lo activo (la primera pasada tras desplegar juntaría todo lo guardado, y bajo editores abiertos de otros partes) | (a) | (a), humano 2026-12-09 («1ok») |
+| DA3 Recálculo tras partida, código de hora o editar línea | (a) seguido (parte «recalculando» ~30 s: la siguiente edición de ese parte da 409); (b) suelto, sin seguimiento (no bloquea; la junta se ve al recargar); (c) ninguno (se junta en la próxima pasada de ese parte: no cumple «tras cualquier cambio») | (b) | (b), humano 2026-12-09 («1ok») |
+| DA4 La línea absorbida | (a) borrado físico, con la fila entera en la entrada de junta; (b) papelera marcada por sv3 (habría que esconderla de la papelera, de «Vaciar» y de «Restaurar») | (a) | (a), humano 2026-12-09 («1ok») |
+| DA5 Cómo se lanza el barrido | (a) mensaje al worker con `tope` y `seco`, publicado por un script local de sv3; (b) script local que escribe directo en la base y luego pide recálculo; (c) ruta de administración de sv4 que publica el mensaje | (a) | sin objeto: barrido quitado (humano 2026-12-09, «quitalo») |
+| DA6 A qué deshacer va unida una junta | (a) se separa al deshacer la acción anterior a ella que tocó sus partes (la que la provocó, normalmente); (b) cada junta es un paso propio de «Deshacer» (no es estable: la pasada siguiente vuelve a juntar) | (a) | (a), humano 2026-12-09 («1ok») |
+| DA7 Acciones sin «Deshacer» (`+ Nuevo`, extra nueva, restaurar) | (a) su junta es definitiva hasta que se deshaga una acción anterior de ese parte; (b) darles «Deshacer» (otra feature) | (a) | (a), humano 2026-12-09 («1ok») |
 
 ## 11. Riesgos y alternativas descartadas
 
@@ -246,5 +236,6 @@ cuadrar con M0 (salvo repartos en `aplicando`).
 - **Ids de las extras**: las de la superviviente se reutilizan; las de las absorbidas
   desaparecen (un editor abierto sobre ellas da 409 «celda cambiada», R27).
 - **Reinsertar con `id` explícito** en PostgreSQL (`SERIAL`): válido y no mueve la secuencia.
-- **Qué NO se hace**: juntar entre partes (fuera), juntar al desaprobar (se junta en la
-  siguiente pasada de ese parte o en el barrido), cambiar F-080 en la ingesta, columnas nuevas.
+- **Qué NO se hace**: juntar entre partes (fuera), barrido de lo guardado (quitado por el
+  humano; M0 tras desplegar), juntar al desaprobar (se junta en la siguiente pasada de ese
+  parte), cambiar F-080 en la ingesta, columnas nuevas.
