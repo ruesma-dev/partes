@@ -177,7 +177,10 @@ E       TypeError: RepositorioFake.escribir_pasada() got an unexpected keyword a
 1 failed, 41 deselected in 2.76s
 ```
 En verde tras el arreglo: F-089 de sv4 71 passed; sv4 `-k "undo or deshacer or f089 or f049 or
-f061"` 442 passed; sv3 completa 3140 passed / 2 skipped.
+f061"` 442 passed; sv3 completa 3140 passed / 2 skipped. `init.sh` del ciclo 1: todas las suites en
+verde (raíz 2565/50 skip, sv3 3140/2, sv4 4533/1), `PUERTA COBERTURA` 98,6 % (431/437); único
+`[KO]`: `PUERTA TAMAÑO`, `design.md` 252 > 250 por la enmienda. Recortada (249) y añadido
+`test_f089_c1_entrada_sin_horas_vuelve_a_lo_trabajado` (entrada anterior al ciclo 1), `81bdb86`.
 
 ## Verificación
 
@@ -210,9 +213,9 @@ f061"` 442 passed; sv3 completa 3140 passed / 2 skipped.
 
 | Evidencia | Valor real |
 |---|---|
-| Tests ejecutados (init.sh) | raíz 2565 passed / 50 skipped (733 s); sv3 3138 passed / 2 skipped (39,5 s); sv4 4525 passed / 1 skipped (686 s); sv1, sv2, sv5 en verde por caché (sin cambios) |
-| Tests nuevos de F-089 | sv3 129 (`test_f089_planificar`, `_pasada`, `_despacho`); sv4 63 (`test_f089_rutas`, `_deshacer`, `_deshacer_js`); raíz 10 (contrato de motivos) |
-| Cobertura de líneas cambiadas | 99,1 % (427/431), umbral 90 % del nivel `critico` |
+| Tests ejecutados (init.sh, ciclo 1) | raíz 2565 passed / 50 skipped (2554 s); sv3 3140 passed / 2 skipped (94,6 s); sv4 4533 passed / 1 skipped (1745 s); sv1, sv2, sv5 en verde por caché (sin cambios) |
+| Tests nuevos de F-089 | sv3 131 (`test_f089_planificar`, `_pasada`, `_despacho`); sv4 72 (`test_f089_rutas`, `_deshacer`, `_deshacer_js`); raíz 10 (contrato de motivos) |
+| Cobertura de líneas cambiadas | 98,6 % (431/437) en el `init.sh` del ciclo 1, umbral 90 % del nivel `critico`; pasada 1: 99,1 % (427/431) |
 | Mutación | **no lanzada** (va en la pasada de campaña, tras el APPROVED; T18 queda abierta) |
-| Tiempo de la suite | el de cada servicio arriba (máquina compartida con otras suites en paralelo) |
+| Tiempo de la suite | el de cada servicio arriba (máquina compartida: la raíz pasó de 733 s a 2554 s por carga ajena) |
 | Capa e2e | N/A (`CAPA E2E: N/A`, ningún servicio declara el bloque e2e) |
