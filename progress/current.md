@@ -139,6 +139,9 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-089 · in_review 2026-12-09 (líder): implementer terminado en 8fac68e (T1–T17, T21; init.sh en
+verde, cobertura 99,1 % de 431 líneas; azure-apps 838c2e1 sin push). Reviewer pasada 1, `critico`, `xhigh`.
+
 ## F-089 · in_progress 2026-12-09 (líder)
 
 - Spec aprobada por el humano el 2026-12-09: DA1–DA7 como se recomendaban («1ok») y barrido
