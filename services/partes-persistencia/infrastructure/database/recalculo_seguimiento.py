@@ -20,13 +20,17 @@ mensaje viejo nunca marca un pedido posterior. No se comparan relojes.
 
 sv3 no decide si el parte esta «en espera»: eso lo hace sv4 con las dos
 columnas y el plazo (`seguimiento_recalculo.py` de sv4).
+
+F-089 (R11, DA2): `documentos_del_pedido` da los partes que llevan ese
+pedido aun sin terminar; la pasada junta lineas solo en ellos y en el del
+mensaje.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 
 from infrastructure.database.orm_models import ParteDocumentOrm
 
@@ -50,6 +54,18 @@ class SqlAlchemyRecalculoSeguimiento:
                 select(ParteDocumentOrm.recalculo_pedido_id)
                 .where(ParteDocumentOrm.id == document_id)
             ).scalar_one_or_none()
+
+    def documentos_del_pedido(self, pedido: str) -> list[str]:
+        """F-089 (R11): los partes con ese `recalculo_pedido_id` que aun no
+        lo tienen en `recalculo_terminado_id`, por id."""
+        with self._session_factory.create_session() as session:
+            return list(session.scalars(
+                select(ParteDocumentOrm.id)
+                .where(ParteDocumentOrm.recalculo_pedido_id == pedido)
+                .where(or_(
+                    ParteDocumentOrm.recalculo_terminado_id.is_(None),
+                    ParteDocumentOrm.recalculo_terminado_id != pedido))
+                .order_by(ParteDocumentOrm.id)))
 
     def marcar_terminado(self, document_id: str, peticion_id: str) -> bool:
         """Copia `peticion_id` a terminado en todo documento que siga con

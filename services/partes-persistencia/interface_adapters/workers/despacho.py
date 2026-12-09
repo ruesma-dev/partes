@@ -20,6 +20,13 @@ El `document_id` del recalculo no acota la pasada: `conciliar_todos`
 recalcula siempre todo lo activo, porque la jornada se mide por trabajador
 y dia entre obras y partes.
 
+F-089 (R11, DA2): si acota la JUNTA de lineas guardadas. Con un
+`document_id` de texto, la pasada lleva una `PeticionJuntar` con ese parte
+y los que llevan su pedido aun sin terminar (`documentos_del_pedido`); si
+leer el pedido o sus partes falla, solo el del mensaje. Nunca «todos»
+(R28). Un conciliador sin el parametro `juntar` (dobles anteriores) se
+llama como siempre.
+
 Seguimiento (F-043, R27-R32): con `recalculo_seguimiento`, un recalculo
 lee ANTES de la pasada el `recalculo_pedido_id` que sv4 escribio en ese
 documento y, si la pasada acaba sin excepcion, lo marca «terminado» (el
@@ -29,12 +36,14 @@ pasada ya esta hecha y sv4 da el parte por `vencido` a los 10 min.
 """
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 from dataclasses import asdict
 from typing import Any, Callable
 
 from application.pipelines.persist_parte_pipeline import PersistParteRequest
+from application.services.juntar_lineas import PeticionJuntar
 from interface_adapters.workers.mensajes import (
     CLASE_RECALCULO,
     MensajeDesconocido,
@@ -42,6 +51,17 @@ from interface_adapters.workers.mensajes import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _acepta_juntar(funcion: Callable) -> bool:
+    """F-089: si `conciliar_todos` admite `juntar` (los dobles anteriores
+    a F-089 no lo admiten y se llaman como siempre)."""
+    try:
+        parametros = inspect.signature(funcion).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == "juntar" or p.kind is p.VAR_KEYWORD
+               for p in parametros)
 
 
 def construir_handler(
@@ -83,7 +103,12 @@ def construir_handler(
                 "document_id=%s por=%s)", motivo, document_id, por)
             return
         pedido = _pedido_leido(document_id)
-        res = recurso_conciliador.conciliar_todos()
+        peticion = _peticion(document_id, pedido, por)
+        conciliar = recurso_conciliador.conciliar_todos
+        if peticion is not None and _acepta_juntar(conciliar):
+            res = conciliar(juntar=peticion)
+        else:
+            res = conciliar()
         logger.info("[sv3-worker] recalculo motivo=%s document_id=%s por=%s "
                     "-> %s", motivo, document_id, por, res)
         if pedido is not None:
@@ -102,6 +127,25 @@ def construir_handler(
                 "document_id=%s (%s): se recalcula sin marcar terminado.",
                 document_id, type(exc).__name__)
             return None
+
+    def _peticion(document_id: Any, pedido: str | None,
+                  por: Any) -> PeticionJuntar | None:
+        """F-089 (R11): el parte del mensaje y los de su pedido aun sin
+        terminar; sin `document_id` de texto, ninguna peticion."""
+        if not isinstance(document_id, str) or not document_id:
+            return None
+        documentos = {document_id}
+        leer = getattr(recalculo_seguimiento, "documentos_del_pedido", None)
+        if pedido is not None and leer is not None:
+            try:
+                documentos.update(leer(pedido))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "[sv3-worker] F-089 no se pudieron leer los partes del "
+                    "pedido de document_id=%s (%s): se junta solo en el "
+                    "del mensaje.", document_id, type(exc).__name__)
+        return PeticionJuntar(documentos=frozenset(documentos),
+                              actor=por if isinstance(por, str) else None)
 
     def _marcar_terminado(document_id: str, pedido: str) -> None:
         """R28/R30: marca el pedido leido; si falla, WARNING y se
