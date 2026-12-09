@@ -139,6 +139,12 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-089 · in_progress, ciclo 1 (líder): pasada 1 CHANGES_REQUESTED (`progress/review_F-089.md`):
+C-1 deshacer pierde horas de una superviviente partida (reproducido), C-2 log con el nombre del
+trabajador. Se piden también O3 (doble de `escribir_pasada`) y O5 (bloqueo en `_separar_juntas`).
+El arreglo de C-1 puede añadir `horas_orig` a la entrada de junta: detalle técnico dentro de D4,
+sin consulta al humano. Pasada 2: incremental desde 61129cd salvo `undo_last` y `_separar_una`.
+
 ## F-089 · in_review 2026-12-09 (líder): implementer terminado en 8fac68e (T1–T17, T21; init.sh en
 verde, cobertura 99,1 % de 431 líneas; azure-apps 838c2e1 sin push). Reviewer pasada 1, `critico`, `xhigh`.
 
