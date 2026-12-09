@@ -188,7 +188,9 @@ def test_f061_r7_endpoints_responden_409_con_el_motivo() -> None:
 def test_f061_r7_sin_choque_los_endpoints_siguen_igual() -> None:
     fabrica, repo, ids = _retirado([{}])
     r = _cliente(repo).post(f"/api/registro/{ids[0]}/restore")
-    assert (r.status_code, r.json()) == (200, {"ok": True})
+    # F-089 (R17, R18): restaurar pide recálculo y responde `recalculo`.
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert set(r.json()) == {"ok", "recalculo"}
     assert _doc(fabrica).is_active is True
 
 

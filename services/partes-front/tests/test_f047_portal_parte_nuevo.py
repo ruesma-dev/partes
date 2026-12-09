@@ -197,7 +197,8 @@ HUELLAS = {
     "restaurarVista": "8c08766cae4315b102499dd1e49fbcfe56eb1a4ac4026708a268b8eb37e98c46",
     "accionPorEstado": "5303520519220e3f15d38f241144c84c4a8d21cf7243351acd5ea74e01e050fe",
     "estadoRecalculo": "429dfdedbe7c0140c5859405f6230f07d72c58966cee419ed2fc9f1fca3d27c3",
-    "wireUndo": "ea984a5f54843ba7f3daaf7109d79a82453bf8157668fd8d6927fe38a8263533",
+    # F-089 (R25, design §7): `wireUndo` saca el aviso de `avisoDeshacer`.
+    "wireUndo": "e65c4ac5c13b20f95d58b4ea2cd1105368d4b96f8771ce88e2873bfad6a80072",
     "marcarEspera": "26b6e7232b637dc71cc9441ac27056c0739469d84477e6ecfe49ff2ba03ca276",
     "vistaRestaurable": "025c76ad623a79addbd5bb04061e03b0a7e2c281e09cdb9fb36674d64f29e381",
     "wireFechaInput": "d3ef172dc5c5ce2812a39d6d4e7f845ffa4cb35e6ac1a763169b93299c593ae3",
@@ -232,6 +233,10 @@ F088_CONFLICTOS = ("decisionesConflictos",)
 #: código al cargar la vista (R10). Se descuenta como `F052_PANEL`.
 F086_FUNCIONES = ("corregirClaseVista",)
 
+#: Función que añade F-089 (T14, design §7): el aviso de «Deshacer» con las
+#: líneas separadas (R25). Se descuenta como `F052_PANEL`.
+F089_FUNCIONES = ("avisoDeshacer",)
+
 @pytest.mark.parametrize("nombre", sorted(HUELLAS))
 def test_f047_r23_lo_de_f043_no_cambia(nombre) -> None:
     texto = _funcion(_js(), nombre)
@@ -257,8 +262,11 @@ def test_f047_r23_ninguna_funcion_nueva_y_una_sola_variable() -> None:
         F088_CONFLICTOS)
     assert sorted(n for n in nombres if n in F086_FUNCIONES) == sorted(
         F086_FUNCIONES)
+    assert sorted(n for n in nombres if n in F089_FUNCIONES) == sorted(
+        F089_FUNCIONES)
     assert len(nombres) - len(F052_PANEL) - len(F068_CONCILIAR) - len(
-        F084_PROBLEMAS) - len(F088_CONFLICTOS) - len(F086_FUNCIONES) == 301
+        F084_PROBLEMAS) - len(F088_CONFLICTOS) - len(F086_FUNCIONES) - len(
+        F089_FUNCIONES) == 301
     variables = [l for l in js.split("\n") if l.startswith("  var recalculo")]
     assert variables == [
         "  var recalculoVigilados = {};        // document_id -> fecha (ISO)",

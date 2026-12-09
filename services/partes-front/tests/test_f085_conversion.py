@@ -492,6 +492,8 @@ def test_f085_r9_r11_convertir_responde_y_pide_recalculo(portal) -> None:
 
 
 def test_f085_r9_sin_cambio_de_clase_no_pide_recalculo(portal) -> None:
+    """Adaptado por F-089 (R16): sin cambio de clase ya no es «sin
+    recálculo», sino uno SUELTO con `cambio_codigo_hora` (no el de F-085)."""
     cliente, _f, ids, cola = portal(_base)
     r = _patch(cliente, ids[0], "HEOF")
     assert r.status_code == 200, r.text
@@ -499,8 +501,8 @@ def test_f085_r9_sin_cambio_de_clase_no_pide_recalculo(portal) -> None:
     assert (cuerpo["tipo_hora"], cuerpo["es_incidencia"],
             cuerpo["incidencia_codigo"], cuerpo["clase_cambiada"]) == (
         "extra", False, None, False)
-    assert cuerpo.get("recalculo") is None
-    assert _recalculos(cola) == []
+    assert cuerpo.get("recalculo") == "pedido"
+    assert [m["motivo"] for m in _recalculos(cola)] == ["cambio_codigo_hora"]
 
 
 def test_f085_r9_respuesta_sin_codigo_como_f066(portal) -> None:
@@ -682,12 +684,14 @@ def test_f085_r10_r11_deshacer_por_el_endpoint(portal) -> None:
 
 
 def test_f085_r11_deshacer_registro_hora_no_pide(portal) -> None:
+    """Adaptado por F-089 (R16, R24): ni el cambio sin clase ni su
+    deshacer piden el recálculo de F-085; piden los de F-089."""
     cliente, _f, ids, cola = portal(_base)
     assert _patch(cliente, ids[0], "HEOF").status_code == 200
     r = cliente.post("/api/undo")
     assert r.json()["action"] == "registro_hora"
-    assert "recalculo" not in r.json()
-    assert _recalculos(cola) == []
+    assert [m["motivo"] for m in _recalculos(cola)] == [
+        "cambio_codigo_hora", "deshacer_edicion"]
 
 
 def test_f085_r11_constantes_de_motivo() -> None:
