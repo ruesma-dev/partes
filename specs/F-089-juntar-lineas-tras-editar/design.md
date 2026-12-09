@@ -93,12 +93,9 @@ reparto en `aplicando` de `reparto_pendiente`, leídos en `leer_pasada` haya o n
 columnas de la fila tal como estaba>]}]}`; `description` «Juntar líneas (automático) · N». Lo
 fija `tests/fixtures/f089_entrada_junta.json`, que usan los tests de sv3 y de sv4.
 
-> **Enmienda 2026-12-09 (ciclo 1, C-1).** La `superviviente` de la entrada guarda también sus
-> `horas` y `horas_orig` de antes de la junta: `{"id", "trabajado", "horas", "horas_orig",
-> "horas_extra_leidas", "partida_match_method", "hora_match_method"}`. Sin ellos, deshacer una
-> acción cuyo snapshot guardó la superviviente partida (`registro_partida`, `parte_fecha`,
-> `parte_obra`) le devolvía la pieza ordinaria como lo trabajado y se perdían sus extras. La
-> fixture y `azure-apps/partes.md` §4.5 van al día. Detalle técnico dentro de D4, sin consulta.
+> **Enmienda 2026-12-09 (ciclo 1, C-1).** La `superviviente` guarda también sus `horas` y
+> `horas_orig` previos; sin ellos, deshacer una acción cuyo snapshot la guardó partida le
+> devolvía la pieza ordinaria y perdía sus extras. Fixture y `azure-apps/partes.md` al día.
 
 ## 5. Despacho y seguimiento (sv3)
 

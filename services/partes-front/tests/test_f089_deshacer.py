@@ -570,6 +570,25 @@ def test_f089_c1_lo_trabajado_no_cambia_tras_accion_junta_y_deshacer(
             ParteRegistroOrm.extra_auto.is_(True))).scalars())
 
 
+def test_f089_c1_entrada_sin_horas_vuelve_a_lo_trabajado(montaje) -> None:
+    """Una entrada de antes del ciclo 1 (sin `horas` ni `horas_orig` en la
+    superviviente) se sigue separando: la superviviente vuelve a lo
+    trabajado, sin partir."""
+    fabrica, repo, (a, b, _c) = montaje
+    _cambiar_partida(repo, b)
+    eid = _juntar(fabrica, a, [b])
+    with fabrica.create_session() as s:
+        e = s.get(UndoLogOrm, eid)
+        p = json.loads(e.payload)
+        del p["juntas"][0]["superviviente"]["horas"]
+        del p["juntas"][0]["superviviente"]["horas_orig"]
+        e.payload = json.dumps(p)
+        s.commit()
+    assert repo.undo_last(actor=ACTOR)["lineas_separadas"] == 1
+    assert (_reg(fabrica, a).horas, _reg(fabrica, a).horas_orig) == (4.0, None)
+    assert _trabajado_parte(fabrica, "doc-a") == 8.0
+
+
 def test_f089_c1_reproduccion_del_reviewer(montaje) -> None:
     """A: 6 h partidas en 4 + 2; B: 4 h. Partida de A, junta y deshacer:
     el parte suma 10 h, no 8."""
