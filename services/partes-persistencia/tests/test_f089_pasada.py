@@ -60,6 +60,15 @@ def test_f089_r15_entrada_superviviente_con_su_trabajado() -> None:
     assert ej.estado_superviviente(sin_orig)["trabajado"] == 2.5
 
 
+def test_f089_c1_entrada_superviviente_dice_si_estaba_partida() -> None:
+    """Ciclo 1, C-1: la entrada guarda `horas` y `horas_orig` previos de la
+    superviviente para que sv4 la deje sin partir DESPUES del snapshot."""
+    partida = ej.estado_superviviente(_reg(id=101, horas=3.0, horas_orig=4.0))
+    assert (partida["horas"], partida["horas_orig"]) == (3.0, 4.0)
+    entera = ej.estado_superviviente(_reg(id=101, horas=2.5, horas_orig=None))
+    assert (entera["horas"], entera["horas_orig"]) == (2.5, None)
+
+
 def test_f089_r15_entrada_payload_con_la_forma_de_la_fixture() -> None:
     sup = _reg(id=101, horas=3.0, horas_orig=4.0, horas_extra_leidas=None,
                partida_match_method="parte", hora_match_method="recurso")
@@ -566,6 +575,7 @@ def test_f089_r15_una_entrada_por_parte_con_el_estado_previo() -> None:
     payload = json.loads(e.payload)
     assert payload == {"documento": "doc-1", "juntas": [{
         "superviviente": {"id": a, "trabajado": 9.0,
+                          "horas": 8.0, "horas_orig": 9.0,
                           "horas_extra_leidas": None,
                           "partida_match_method": None,
                           "hora_match_method": None},
@@ -597,3 +607,19 @@ def test_f089_r15_doc_inactivo_no_se_junta() -> None:
         s.commit()
     res = _conciliador(fabrica).conciliar_todos(juntar=PET)
     assert res["juntas"] == 0 and _entradas(fabrica) == []
+
+
+# ============ ciclo 1 · O3: el doble admite los argumentos ============== #
+
+def test_f089_o3_repositorio_fake_admite_juntas_y_actor() -> None:
+    """Si el doble no los admitiera, R12 se tragaria el `TypeError` como
+    «sin juntar» y un test daria verde en falso."""
+    from application.services.pareja_extra import LecturaPasada
+    from tests.dobles import RepositorioFake
+
+    repo = RepositorioFake([])
+    junta = object()
+    res = repo.escribir_pasada(LecturaPasada(registros=[], huellas={}), [],
+                               [], juntas=[junta], actor=ACTOR)
+    assert res.actualizados == 0
+    assert repo.juntas == [junta] and repo.actores == [ACTOR]

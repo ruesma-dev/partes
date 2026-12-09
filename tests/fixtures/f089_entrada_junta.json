@@ -9,6 +9,8 @@
         "superviviente": {
           "id": 101,
           "trabajado": 4.0,
+          "horas": 3.0,
+          "horas_orig": 4.0,
           "horas_extra_leidas": null,
           "partida_match_method": "parte",
           "hora_match_method": "recurso"

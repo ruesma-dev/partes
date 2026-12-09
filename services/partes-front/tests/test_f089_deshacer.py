@@ -13,13 +13,15 @@ Repositorio real sobre SQLite, sin red. Datos sinteticos.
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 from config.settings import Settings
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
+from sqlalchemy.dialects import postgresql
 from infrastructure.database.orm_models import (
     ParteDocumentOrm,
     ParteRegistroOrm,
@@ -58,6 +60,7 @@ def _juntar(fabrica, sup_id: int, abs_ids: list[int], *,
         sup = s.get(ParteRegistroOrm, sup_id)
         absorbidas = [s.get(ParteRegistroOrm, i) for i in abs_ids]
         estado = {"id": sup.id, "trabajado": _trabajado(sup),
+                  "horas": sup.horas, "horas_orig": sup.horas_orig,
                   "horas_extra_leidas": sup.horas_extra_leidas,
                   "partida_match_method": sup.partida_match_method,
                   "hora_match_method": sup.hora_match_method}
@@ -492,3 +495,138 @@ def test_f089_r27_guardar_sobre_una_absorbida(montaje, portal) -> None:
     assert r.status_code == 409, r.text
     assert _reg(fabrica, a).horas == 8.0 and _reg(fabrica, b) is None
     assert cola.enviados == []
+
+
+# ============== ciclo 1 · C-1: lo trabajado no cambia al deshacer ======= #
+
+def _trabajado_parte(fabrica, doc: str) -> float:
+    """Lo trabajado del parte: cada linea viva que no es extra automatica
+    cuenta `horas_orig` si esta partida; si no, `horas`."""
+    with fabrica.create_session() as s:
+        return round(sum(_trabajado(r) for r in s.execute(
+            select(ParteRegistroOrm)
+            .where(ParteRegistroOrm.document_id == doc)
+            .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+            .where(ParteRegistroOrm.extra_auto.is_(False))).scalars()), 2)
+
+
+def _partir(fabrica, rid: int, ordinaria: float, extra: float) -> int:
+    """La linea queda partida por sv3 (F-045): `horas` = la ordinaria,
+    `horas_orig` = lo trabajado y su `extra_auto` con la misma clave."""
+    with fabrica.create_session() as s:
+        base = s.get(ParteRegistroOrm, rid)
+        base.horas_orig = ordinaria + extra
+        base.horas = ordinaria
+        x = ParteRegistroOrm(**{c: getattr(base, c) for c in COLUMNAS
+                                if c != "id"})
+        x.tipo_hora, x.horas, x.horas_orig, x.extra_auto = (
+            "extra", extra, None, True)
+        s.add(x)
+        s.commit()
+        return x.id
+
+
+ACCIONES_C1 = ["partida_superviviente_partida", "fecha_superviviente_partida",
+               "obra_superviviente_partida", "edicion_superviviente_entera"]
+
+
+@pytest.mark.parametrize("accion", ACCIONES_C1)
+def test_f089_c1_lo_trabajado_no_cambia_tras_accion_junta_y_deshacer(
+        montaje, accion) -> None:
+    """Invariante (ciclo 1, C-1): accion + junta + deshacer deja lo
+    trabajado del parte como antes de la accion, con el snapshot de una
+    linea (partida, edicion) y con el del parte (fecha, obra)."""
+    fabrica, repo, (a, b, _c) = montaje
+    if accion != "edicion_superviviente_entera":
+        _partir(fabrica, a, 4.0, 2.0)              # A: 6 h = 4 + 2 extra
+    antes = _trabajado_parte(fabrica, "doc-a")
+    if accion == "partida_superviviente_partida":
+        assert repo.set_registro_partida(registro_id=a, partida_ide=8,
+                                         partida_cod="02.02",
+                                         partida_res=None,
+                                         partida_capitulo=None)
+    elif accion == "fecha_superviviente_partida":
+        assert repo.update_parte_fecha(document_id="doc-a",
+                                       fecha_iso="2026-03-05",
+                                       fecha_int=20260305)
+    elif accion == "obra_superviviente_partida":
+        assert repo.update_parte_obra(document_id="doc-a", obra_ide=30,
+                                      obra_codigo="0300",
+                                      obra_nombre="Obra Tres") is not None
+    else:
+        assert repo.update_registro(registro_id=a, tipo_hora="normal",
+                                    horas=5.0)
+    _juntar(fabrica, a, [b])
+    res = repo.undo_last(actor=ACTOR)
+    assert res["lineas_separadas"] == 1 and res["omitidos"] == 0
+    assert _trabajado_parte(fabrica, "doc-a") == antes
+    sup = _reg(fabrica, a)
+    if accion == "edicion_superviviente_entera":
+        assert (sup.horas, sup.horas_orig) == (4.0, None)  # su snapshot
+    else:
+        assert (sup.horas, sup.horas_orig) == (6.0, None)  # sin partir
+    with fabrica.create_session() as s:
+        assert not list(s.execute(select(ParteRegistroOrm).where(
+            ParteRegistroOrm.extra_auto.is_(True))).scalars())
+
+
+def test_f089_c1_reproduccion_del_reviewer(montaje) -> None:
+    """A: 6 h partidas en 4 + 2; B: 4 h. Partida de A, junta y deshacer:
+    el parte suma 10 h, no 8."""
+    fabrica, repo, (a, b, _c) = montaje
+    _partir(fabrica, a, 4.0, 2.0)
+    assert repo.set_registro_partida(registro_id=a, partida_ide=8,
+                                     partida_cod="02.02", partida_res=None,
+                                     partida_capitulo=None)
+    _juntar(fabrica, a, [b])
+    repo.undo_last(actor=ACTOR)
+    assert _trabajado_parte(fabrica, "doc-a") == 10.0
+
+
+# ================= ciclo 1 · C-2: el log no lleva nombres =============== #
+
+def test_f089_c2_log_de_separar_sin_nombres(montaje, caplog) -> None:
+    fabrica, repo, (a, b, _c) = montaje
+    _cambiar_partida(repo, b)
+    _juntar(fabrica, a, [b])
+    nombre = _reg(fabrica, a).empleado_nombre
+    with caplog.at_level(logging.INFO):
+        res = repo.undo_last(actor=ACTOR)
+    linea = [r.getMessage() for r in caplog.records
+             if "F-089 juntas separadas" in r.getMessage()]
+    assert len(linea) == 1
+    assert nombre and nombre not in linea[0]
+    assert res["description"] not in linea[0]
+    assert "accion=registro_partida" in linea[0]
+
+
+# ========== ciclo 1 · O5: deshacer bloquea las lineas de sus partes ====== #
+
+def test_f089_o5_bloqueo_de_lineas_es_for_update() -> None:
+    sql = str(ParteReviewRepository._sql_bloqueo_registros(["b", "a"])
+              .compile(dialect=postgresql.dialect()))
+    assert "FOR UPDATE" in sql and "parte_registros" in sql
+
+
+def test_f089_o5_bloquea_antes_de_buscar_las_juntas(montaje) -> None:
+    """Un deshacer que empieza mientras sv3 escribe espera a sus filas y,
+    al leer las juntas, ya ve la nueva."""
+    fabrica, repo, (a, b, _c) = montaje
+    _cambiar_partida(repo, b)
+    _juntar(fabrica, a, [b])
+    sentencias: list[str] = []
+
+    def apuntar(_c, _cur, sql, *_a):
+        sentencias.append(" ".join(sql.split()))
+    event.listen(fabrica.engine, "before_cursor_execute", apuntar)
+    try:
+        repo.undo_last(actor=ACTOR)
+    finally:
+        event.remove(fabrica.engine, "before_cursor_execute", apuntar)
+    bloqueo = next(i for i, q in enumerate(sentencias)
+                   if q.startswith("SELECT parte_registros.id FROM "
+                                   "parte_registros WHERE "
+                                   "parte_registros.document_id IN"))
+    juntas = next(i for i, q in enumerate(sentencias)
+                  if "FROM undo_log" in q and "undo_log.id >" in q)
+    assert bloqueo < juntas
