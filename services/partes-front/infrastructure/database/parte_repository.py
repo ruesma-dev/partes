@@ -4187,10 +4187,11 @@ class ParteReviewRepository:
             session.commit()
             remaining = self._pendientes_de_deshacer(session)
         if separadas or juntas_omitidas:
+            # Ciclo 1, C-2: la accion, no su `description` (lleva el nombre).
             logger.info(
                 "[undo] F-089 juntas separadas: lineas=%s documentos=%s "
-                "omitidas=%s (%s)", separadas, docs_separados,
-                juntas_omitidas, description)
+                "omitidas=%s accion=%s", separadas, docs_separados,
+                juntas_omitidas, action)
         if omitidos:
             logger.info(
                 "[undo] %s fila(s) omitidas por congelacion (%s)",
@@ -4278,6 +4279,18 @@ class ParteReviewRepository:
             doc.is_active = False
 
     @staticmethod
+    def _sql_bloqueo_registros(documentos):
+        """Ciclo 1, O5: `SELECT id ... FOR UPDATE` de las lineas de esos
+        partes, por `id` ascendente (el orden del paso 1 de sv3). En SQLite
+        el `FOR UPDATE` desaparece al compilar."""
+        return (
+            select(ParteRegistroOrm.id)
+            .where(ParteRegistroOrm.document_id.in_(sorted(documentos)))
+            .order_by(ParteRegistroOrm.id)
+            .with_for_update()
+        )
+
+    @staticmethod
     def _juntas_ligadas(session, entrada: UndoLogOrm,
                         payload: dict) -> list[tuple[UndoLogOrm, dict]]:
         """F-089 (R20, DA6): las entradas de junta no deshechas posteriores
@@ -4295,11 +4308,19 @@ class ParteReviewRepository:
         ids.discard(None)
         docs = {s.get("id") for s in payload.get("documents") or []}
         docs.update(payload.get("reactivados") or [])
-        for rid in ids:
-            reg = session.get(ParteRegistroOrm, rid)
-            if reg is not None:
-                docs.add(reg.document_id)
+        if ids:
+            # Solo columnas: ninguna linea entra aun en la sesion, asi que
+            # nada queda viejo tras esperar el bloqueo de abajo.
+            docs.update(session.scalars(
+                select(ParteRegistroOrm.document_id)
+                .where(ParteRegistroOrm.id.in_(sorted(ids)))))
         docs.discard(None)
+        if docs:
+            # Ciclo 1, O5: las lineas de esos partes, FOR UPDATE, ANTES de
+            # leer las juntas: si sv3 esta escribiendo una, se espera a su
+            # commit y la lectura de abajo ya la ve.
+            session.execute(
+                ParteReviewRepository._sql_bloqueo_registros(docs)).all()
         candidatas = [(e, _payload_de(e)) for e in session.execute(
             select(UndoLogOrm)
             .where(UndoLogOrm.undone.is_(False))
@@ -4325,8 +4346,9 @@ class ParteReviewRepository:
                         ) -> tuple[int, list[str], int, set[int]]:
         """F-089 (R20, R21): separa cada junta, de la mas nueva a la mas
         vieja, con sus partes bloqueados. Devuelve `(lineas reinsertadas,
-        partes separados, juntas omitidas, ids reinsertados)`. Toda entrada
-        queda deshecha, tambien la omitida."""
+        partes separados, juntas omitidas, ids a dejar sin partir)`: las
+        absorbidas y las supervivientes. Toda entrada queda deshecha,
+        tambien la omitida."""
         if not ligadas:
             return 0, [], 0, set()
         self._bloquear_documentos(
@@ -4340,7 +4362,7 @@ class ParteReviewRepository:
                 if ids is None:
                     omitidas += 1
                     continue
-                lineas += len(ids)
+                lineas += len(ids) - 1
                 reinsertadas.update(ids)
                 documentos.append(payload.get("documento"))
             entrada.undone = True
@@ -4349,12 +4371,15 @@ class ParteReviewRepository:
 
     @staticmethod
     def _separar_una(session, junta: dict) -> list[int] | None:
-        """F-089 (R20, R21): una junta. La superviviente vuelve a lo que
-        trabajaba, sin partir, con sus `horas_extra_leidas` y sus marcas, y
-        pierde sus `extra_auto`; cada absorbida vuelve con todas sus
-        columnas y su id. None (nada se toca) si la superviviente no
-        existe, esta en la papelera o congelada (tambien por su pareja) o
-        el id de una absorbida ya existe."""
+        """F-089 (R20, R21): una junta. La superviviente vuelve a sus
+        `horas` y `horas_orig` de antes de la junta (ciclo 1, C-1; una
+        entrada sin ellas: a lo trabajado, sin partir), con sus
+        `horas_extra_leidas` y sus marcas, y pierde sus `extra_auto`; cada
+        absorbida vuelve con todas sus columnas y su id. `_sin_partir` las
+        deja a todas sin partir DESPUES de los snapshots de la accion.
+        Devuelve `[superviviente, absorbidas...]`; None (nada se toca) si
+        la superviviente no existe, esta en la papelera o congelada
+        (tambien por su pareja) o el id de una absorbida ya existe."""
         estado = junta.get("superviviente") or {}
         absorbidas = [a for a in junta.get("absorbidas") or []
                       if isinstance(a, dict) and a.get("id") is not None]
@@ -4379,8 +4404,12 @@ class ParteReviewRepository:
         if any(session.get(ParteRegistroOrm, a["id"]) is not None
                for a in absorbidas):
             return None
-        sup.horas = estado.get("trabajado")
-        sup.horas_orig = None
+        if "horas" in estado:
+            sup.horas = estado.get("horas")
+            sup.horas_orig = estado.get("horas_orig")
+        else:
+            sup.horas = estado.get("trabajado")
+            sup.horas_orig = None
         sup.horas_extra_leidas = estado.get("horas_extra_leidas")
         sup.partida_match_method = estado.get("partida_match_method")
         sup.hora_match_method = estado.get("hora_match_method")
@@ -4391,13 +4420,15 @@ class ParteReviewRepository:
             session.add(ParteRegistroOrm(**{
                 c: fila[c] for c in _COLUMNAS_REGISTRO if c in fila}))
         session.flush()
-        return [a["id"] for a in absorbidas]
+        return [sup.id] + [a["id"] for a in absorbidas]
 
     @staticmethod
     def _sin_partir(session, ids: set[int]) -> None:
-        """F-089 (R20): la absorbida reinsertada queda sin partir: `horas` =
-        lo trabajado. Va DESPUES de los snapshots de la accion, que pueden
-        devolverle unas `horas` de cuando estaba partida."""
+        """F-089 (R20, ciclo 1 C-1): absorbidas y supervivientes quedan sin
+        partir: `horas` = lo trabajado. Va DESPUES de los snapshots de la
+        accion, que pueden devolverles las `horas` de cuando estaban
+        partidas (la pieza ordinaria); con `horas_orig` aun puesto, lo
+        trabajado no se pierde."""
         for rid in sorted(ids):
             reg = session.get(ParteRegistroOrm, rid)
             if reg is None:

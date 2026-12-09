@@ -610,9 +610,13 @@ def test_f089_o5_bloqueo_de_lineas_es_for_update() -> None:
 
 def test_f089_o5_bloquea_antes_de_buscar_las_juntas(montaje) -> None:
     """Un deshacer que empieza mientras sv3 escribe espera a sus filas y,
-    al leer las juntas, ya ve la nueva."""
+    al leer las juntas, ya ve la nueva. (Si sv3 ya confirmo, la junta ya
+    se ve sin esperar: por eso aqui la accion es sobre la superviviente,
+    que sigue existiendo y da el parte que bloquear.)"""
     fabrica, repo, (a, b, _c) = montaje
-    _cambiar_partida(repo, b)
+    assert repo.set_registro_partida(registro_id=a, partida_ide=8,
+                                     partida_cod="02.02", partida_res=None,
+                                     partida_capitulo=None)
     _juntar(fabrica, a, [b])
     sentencias: list[str] = []
 

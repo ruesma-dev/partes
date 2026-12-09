@@ -35,11 +35,16 @@ def fila_completa(reg: ParteRegistroOrm) -> dict[str, Any]:
 
 def estado_superviviente(reg: ParteRegistroOrm) -> dict[str, Any]:
     """El estado previo de la superviviente: lo trabajado (`horas_orig` si
-    lo tiene; si no, `horas`), sus `horas_extra_leidas` y sus marcas."""
+    lo tiene; si no, `horas`), sus `horas` y `horas_orig` tal cual (ciclo
+    1, C-1: sv4 sabe si estaba partida y la deja sin partir DESPUES del
+    snapshot de la accion que deshace), sus `horas_extra_leidas` y sus
+    marcas."""
     return {
         "id": reg.id,
         "trabajado": reg.horas_orig if reg.horas_orig is not None
         else reg.horas,
+        "horas": reg.horas,
+        "horas_orig": reg.horas_orig,
         "horas_extra_leidas": reg.horas_extra_leidas,
         "partida_match_method": reg.partida_match_method,
         "hora_match_method": reg.hora_match_method,
