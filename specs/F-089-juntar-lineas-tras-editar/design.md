@@ -136,10 +136,11 @@ Todas responden `recalculo` (R18); su JS no cambia. Con clase cambiada, `…/hor
   None, `extra_auto` = False; la superviviente vuelve a `horas` = su `trabajado`, `horas_orig` =
   None, sus `horas_extra_leidas` y marcas; borra sus `extra_auto` no congeladas. *Enmienda
   2026-12-09 (ciclo 1, C-1):* la superviviente vuelve a sus `horas` y `horas_orig` de la
-  entrada, y absorbidas y supervivientes se dejan sin partir DESPUÉS de los snapshots de U; una
-  entrada sin esos campos cae en lo de antes. *(O5)* Antes de leer las juntas, `FOR UPDATE`
-  de las líneas de los partes de U, para esperar a una escritura de sv3 en curso. Las omisiones de
-  R21 cuentan en `omitidos`. Todas se marcan `undone`.
+  entrada, y absorbidas y supervivientes quedan sin partir DESPUÉS de los snapshots de U.
+  *(Ciclo 2, C-3)* Salvo la que restaura un snapshot con marcas (`celda_edit`, `registro_clase`):
+  ya está como antes de U y coherente con su pareja. *(O5, ciclo 2 C-4)* Antes de leer las juntas,
+  `FOR UPDATE` de los partes de U y después de sus líneas (orden de F-061): espera a sv3, que solo
+  bloquea líneas. Las omisiones de R21 cuentan en `omitidos`. Todas se marcan `undone`.
 - Respuesta: `lineas_separadas` y `documentos_separados` (R23). `list_undo` y `count_undo`
   filtran `juntar_lineas` (R22).
 - `undo_apply` (app.py): si hay `documentos_separados`, los suma a la lista del recálculo que ya
