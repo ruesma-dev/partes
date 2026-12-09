@@ -93,6 +93,13 @@ reparto en `aplicando` de `reparto_pendiente`, leídos en `leer_pasada` haya o n
 columnas de la fila tal como estaba>]}]}`; `description` «Juntar líneas (automático) · N». Lo
 fija `tests/fixtures/f089_entrada_junta.json`, que usan los tests de sv3 y de sv4.
 
+> **Enmienda 2026-12-09 (ciclo 1, C-1).** La `superviviente` de la entrada guarda también sus
+> `horas` y `horas_orig` de antes de la junta: `{"id", "trabajado", "horas", "horas_orig",
+> "horas_extra_leidas", "partida_match_method", "hora_match_method"}`. Sin ellos, deshacer una
+> acción cuyo snapshot guardó la superviviente partida (`registro_partida`, `parte_fecha`,
+> `parte_obra`) le devolvía la pieza ordinaria como lo trabajado y se perdían sus extras. La
+> fixture y `azure-apps/partes.md` §4.5 van al día. Detalle técnico dentro de D4, sin consulta.
+
 ## 5. Despacho y seguimiento (sv3)
 
 - `SqlAlchemyRecalculoSeguimiento.documentos_del_pedido(pedido) -> list[str]`: partes con ese
@@ -130,7 +137,11 @@ Todas responden `recalculo` (R18); su JS no cambia. Con clase cambiada, `…/hor
   sus `id` está en los snapshots de U: la absorbida no existe hasta que se reinserta. Con los
   partes bloqueados y de la más nueva a la más vieja, separa cada una (R20): reinserta cada absorbida con sus columnas y `horas` = lo trabajado, `horas_orig` =
   None, `extra_auto` = False; la superviviente vuelve a `horas` = su `trabajado`, `horas_orig` =
-  None, sus `horas_extra_leidas` y marcas; borra sus `extra_auto` no congeladas. Las omisiones de
+  None, sus `horas_extra_leidas` y marcas; borra sus `extra_auto` no congeladas. *Enmienda
+  2026-12-09 (ciclo 1, C-1):* la superviviente vuelve a sus `horas` y `horas_orig` de la
+  entrada, y absorbidas y supervivientes se dejan sin partir DESPUÉS de los snapshots de U; una
+  entrada sin esos campos cae en lo de antes. *(O5)* Antes de leer las juntas, `FOR UPDATE`
+  de las líneas de los partes de U, para esperar a una escritura de sv3 en curso. Las omisiones de
   R21 cuentan en `omitidos`. Todas se marcan `undone`.
 - Respuesta: `lineas_separadas` y `documentos_separados` (R23). `list_undo` y `count_undo`
   filtran `juntar_lineas` (R22).
