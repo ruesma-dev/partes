@@ -1,0 +1,920 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-089",
+ "sha": "a4a8d2f656db76ae30b1b483a361ac5474937c08",
+ "nivel": "critico",
+ "regla": {
+  "por_linea": true,
+  "fraccion": 0.6,
+  "suelo": 100,
+  "techo": 300,
+  "origen": "nivel"
+ },
+ "semilla": 20261030,
+ "generados": 255,
+ "candidatos": 165,
+ "evaluados": [
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 789,
+   "col": 22,
+   "operador": "ternario",
+   "original": "return payload if isinstance(payload, dict) else {}",
+   "mutado": "return payload if not isinstance(payload, dict) else {}",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 797,
+   "col": 44,
+   "operador": "logico",
+   "original": "ids.add((junta.get(\"superviviente\") or {}).get(\"id\"))",
+   "mutado": "ids.add((junta.get(\"superviviente\") and {}).get(\"id\"))",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 798,
+   "col": 64,
+   "operador": "logico",
+   "original": "ids.update(a.get(\"id\") for a in junta.get(\"absorbidas\") or []",
+   "mutado": "ids.update(a.get(\"id\") for a in junta.get(\"absorbidas\") and []",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 806,
+   "col": 59,
+   "operador": "comparacion",
+   "original": "return columna.is_(None) if valor is None else columna == valor",
+   "mutado": "return columna.is_(None) if valor is None else columna != valor",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4094,
+   "col": 37,
+   "operador": "comparacion",
+   "original": ".where(UndoLogOrm.action != ACCION_JUNTAR_LINEAS)).all()))",
+   "mutado": ".where(UndoLogOrm.action == ACCION_JUNTAR_LINEAS)).all()))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4134,
+   "col": 41,
+   "operador": "comparacion",
+   "original": ".where(UndoLogOrm.action != ACCION_JUNTAR_LINEAS)   # F-089",
+   "mutado": ".where(UndoLogOrm.action == ACCION_JUNTAR_LINEAS)   # F-089",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4173,
+   "col": 25,
+   "operador": "comparacion",
+   "original": "if any(f in snap for f in _REG_UNDO_MARCAS):",
+   "mutado": "if any(f not in snap for f in _REG_UNDO_MARCAS):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4187,
+   "col": 51,
+   "operador": "aritmetico",
+   "original": "self._sin_partir(session, reinsertadas - con_marcas)",
+   "mutado": "self._sin_partir(session, reinsertadas + con_marcas)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4195,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if separadas or juntas_omitidas:",
+   "mutado": "if not (separadas or juntas_omitidas):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4215,
+   "col": 18,
+   "operador": "comparacion",
+   "original": "if action in ACCIONES_DESHACER_EDICION:",
+   "mutado": "if action not in ACCIONES_DESHACER_EDICION:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4219,
+   "col": 36,
+   "operador": "aritmetico",
+   "original": "res[\"document_ids\"] + partes_empleado))",
+   "mutado": "res[\"document_ids\"] - partes_empleado))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4312,
+   "col": 61,
+   "operador": "logico",
+   "original": "ids = {s.get(\"id\") for s in payload.get(\"registros\") or []}",
+   "mutado": "ids = {s.get(\"id\") for s in payload.get(\"registros\") and []}",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4315,
+   "col": 62,
+   "operador": "logico",
+   "original": "docs = {s.get(\"id\") for s in payload.get(\"documents\") or []}",
+   "mutado": "docs = {s.get(\"id\") for s in payload.get(\"documents\") and []}",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4324,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if docs:",
+   "mutado": "if not docs:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4337,
+   "col": 41,
+   "operador": "booleano",
+   "original": ".where(UndoLogOrm.undone.is_(False))",
+   "mutado": ".where(UndoLogOrm.undone.is_(True))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4338,
+   "col": 37,
+   "operador": "comparacion",
+   "original": ".where(UndoLogOrm.action == ACCION_JUNTAR_LINEAS)",
+   "mutado": ".where(UndoLogOrm.action != ACCION_JUNTAR_LINEAS)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4343,
+   "col": 14,
+   "operador": "negacion",
+   "original": "while cambio:",
+   "mutado": "while not cambio:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4344,
+   "col": 21,
+   "operador": "booleano",
+   "original": "cambio = False",
+   "mutado": "cambio = True",
+   "veredicto": "timeout"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4348,
+   "col": 43,
+   "operador": "logico",
+   "original": "or propios & ids):",
+   "mutado": "and propios & ids):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4354,
+   "col": 54,
+   "operador": "comparacion",
+   "original": "return [(e, p) for e, p in candidatas if e.id in ligadas]",
+   "mutado": "return [(e, p) for e, p in candidatas if e.id not in ligadas]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4364,
+   "col": 19,
+   "operador": "entero",
+   "original": "return 0, [], 0, set()",
+   "mutado": "return 1, [], 0, set()",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4371,
+   "col": 47,
+   "operador": "logico",
+   "original": "for junta in payload.get(\"juntas\") or []:",
+   "mutado": "for junta in payload.get(\"juntas\") and []:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4374,
+   "col": 29,
+   "operador": "aritmetico",
+   "original": "omitidas += 1",
+   "mutado": "omitidas -= 1",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4376,
+   "col": 23,
+   "operador": "aritmetico",
+   "original": "lineas += len(ids) - 1",
+   "mutado": "lineas -= len(ids) - 1",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4379,
+   "col": 29,
+   "operador": "booleano",
+   "original": "entrada.undone = True",
+   "mutado": "entrada.undone = False",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4394,
+   "col": 44,
+   "operador": "logico",
+   "original": "estado = junta.get(\"superviviente\") or {}",
+   "mutado": "estado = junta.get(\"superviviente\") and {}",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4395,
+   "col": 57,
+   "operador": "logico",
+   "original": "absorbidas = [a for a in junta.get(\"absorbidas\") or []",
+   "mutado": "absorbidas = [a for a in junta.get(\"absorbidas\") and []",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4398,
+   "col": 35,
+   "operador": "comparacion",
+   "original": "if estado.get(\"id\") is not None else None)",
+   "mutado": "if estado.get(\"id\") is None else None)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4411,
+   "col": 54,
+   "operador": "logico",
+   "original": "miembros = [r for r in pareja if r.extra_auto or (",
+   "mutado": "miembros = [r for r in pareja if r.extra_auto and (",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4412,
+   "col": 48,
+   "operador": "comparacion",
+   "original": "(r.tipo_hora or \"\").strip().lower() in (\"\", \"normal\"))]",
+   "mutado": "(r.tipo_hora or \"\").strip().lower() not in (\"\", \"normal\"))]",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4418,
+   "col": 19,
+   "operador": "comparacion",
+   "original": "if \"horas\" in estado:",
+   "mutado": "if \"horas\" not in estado:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4436,
+   "col": 24,
+   "operador": "aritmetico",
+   "original": "return [sup.id] + [a[\"id\"] for a in absorbidas]",
+   "mutado": "return [sup.id] - [a[\"id\"] for a in absorbidas]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4449,
+   "col": 15,
+   "operador": "veracidad",
+   "original": "if reg is None:",
+   "mutado": "if not reg:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4454,
+   "col": 29,
+   "operador": "booleano",
+   "original": "reg.extra_auto = False",
+   "mutado": "reg.extra_auto = True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 4478,
+   "col": 36,
+   "operador": "veracidad",
+   "original": "return r.document_id if r is not None else None",
+   "mutado": "return r.document_id if r else None",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6262,
+   "col": 43,
+   "operador": "ternario",
+   "original": "\"document_ids\": tocados if lineas else []}",
+   "mutado": "\"document_ids\": tocados if not lineas else []}",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 1828,
+   "col": 45,
+   "operador": "logico",
+   "original": "list(res.get(\"document_ids\") or [])",
+   "mutado": "list(res.get(\"document_ids\") and [])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 1830,
+   "col": 16,
+   "operador": "aritmetico",
+   "original": "+ [a[\"document_id\"] for a in res.get(\"afectadas\") or []])",
+   "mutado": "- [a[\"document_id\"] for a in res.get(\"afectadas\") or []])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 1851,
+   "col": 16,
+   "operador": "logico",
+   "original": "and _con_separados(res.get(\"document_ids\"))):",
+   "mutado": "or _con_separados(res.get(\"document_ids\"))):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2565,
+   "col": 15,
+   "operador": "ternario",
+   "original": "if documento else None)",
+   "mutado": "if not documento else None)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 2566,
+   "col": 35,
+   "operador": "booleano",
+   "original": "return JSONResponse({\"ok\": True, \"id\": nuevo_id,",
+   "mutado": "return JSONResponse({\"ok\": False, \"id\": nuevo_id,",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4167,
+   "col": 13,
+   "operador": "negacion",
+   "original": "elif res.document_id:",
+   "mutado": "elif not res.document_id:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4282,
+   "col": 22,
+   "operador": "booleano",
+   "original": "return {\"ok\": True, \"registro_id\": registro_id,",
+   "mutado": "return {\"ok\": False, \"registro_id\": registro_id,",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4363,
+   "col": 24,
+   "operador": "ternario",
+   "original": "if ok else None)",
+   "mutado": "if not ok else None)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4629,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if ok and documentos:",
+   "mutado": "if not (ok and documentos):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4634,
+   "col": 31,
+   "operador": "ternario",
+   "original": "status_code=200 if ok else 400",
+   "mutado": "status_code=200 if not ok else 400",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 82,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if partida_ide:",
+   "mutado": "if not partida_ide:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 93,
+   "col": 16,
+   "operador": "not",
+   "original": "and not (fila.get(\"sigrid_estado\") or \"\").strip()",
+   "mutado": "and (fila.get(\"sigrid_estado\") or \"\").strip()",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 95,
+   "col": 16,
+   "operador": "not",
+   "original": "and not fila.get(\"extra_auto\")",
+   "mutado": "and fila.get(\"extra_auto\")",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 96,
+   "col": 12,
+   "operador": "logico",
+   "original": "and not fila.get(\"congelada_por_pareja\"))",
+   "mutado": "or not fila.get(\"congelada_por_pareja\"))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 108,
+   "col": 22,
+   "operador": "comparacion",
+   "original": "return rec if rec is not None else fila.get(\"empleado_reside\")",
+   "mutado": "return rec if rec is None else fila.get(\"empleado_reside\")",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 115,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if not pendiente(fila) or fila.get(\"es_incidencia\"):",
+   "mutado": "if not (not pendiente(fila) or fila.get(\"es_incidencia\")):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 119,
+   "col": 47,
+   "operador": "comparacion",
+   "original": "if (tipo not in TIPOS_JUNTABLES or recurso is None",
+   "mutado": "if (tipo not in TIPOS_JUNTABLES or recurso is not None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 120,
+   "col": 36,
+   "operador": "comparacion",
+   "original": "or fila.get(\"hora_ide\") is None or fila.get(\"obra_ide\") is None",
+   "mutado": "or fila.get(\"hora_ide\") is not None or fila.get(\"obra_ide\") is None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 121,
+   "col": 12,
+   "operador": "logico",
+   "original": "or fila.get(\"horas\") is None):",
+   "mutado": "and fila.get(\"horas\") is None):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 129,
+   "col": 18,
+   "operador": "booleano",
+   "original": "@dataclass(frozen=True)",
+   "mutado": "@dataclass(frozen=False)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 138,
+   "col": 18,
+   "operador": "booleano",
+   "original": "@dataclass(frozen=True)",
+   "mutado": "@dataclass(frozen=False)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 159,
+   "col": 30,
+   "operador": "logico",
+   "original": "return metodo == \"manual\" or metodo in MARCAS_ENTRADA",
+   "mutado": "return metodo == \"manual\" and metodo in MARCAS_ENTRADA",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 166,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if fija(m.get(campo)):",
+   "mutado": "if not fija(m.get(campo)):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 174,
+   "col": 16,
+   "operador": "entero",
+   "original": "if total == 0:",
+   "mutado": "if total == 1:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 176,
+   "col": 53,
+   "operador": "entero",
+   "original": "extra = round(sum(m.get(\"horas_extra_leidas\") or 0 for m in miembros), 2)",
+   "mutado": "extra = round(sum(m.get(\"horas_extra_leidas\") or 1 for m in miembros), 2)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 180,
+   "col": 31,
+   "operador": "entero",
+   "original": "superviviente=miembros[0][\"registro_id\"],",
+   "mutado": "superviviente=miembros[1][\"registro_id\"],",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 181,
+   "col": 60,
+   "operador": "entero",
+   "original": "absorbidas=tuple(m[\"registro_id\"] for m in miembros[1:]),",
+   "mutado": "absorbidas=tuple(m[\"registro_id\"] for m in miembros[2:]),",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 183,
+   "col": 33,
+   "operador": "logico",
+   "original": "horas_extra_leidas=extra or None,",
+   "mutado": "horas_extra_leidas=extra and None,",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 187,
+   "col": 45,
+   "operador": "comparacion",
+   "original": "lambda v: v == HORA_MANUAL),",
+   "mutado": "lambda v: v != HORA_MANUAL),",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 201,
+   "col": 32,
+   "operador": "comparacion",
+   "original": "if f.get(\"document_id\") not in peticion.documentos:",
+   "mutado": "if f.get(\"document_id\") in peticion.documentos:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 213,
+   "col": 11,
+   "operador": "veracidad",
+   "original": "if j is not None:",
+   "mutado": "if j:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/juntar_lineas.py",
+   "linea": 236,
+   "col": 13,
+   "operador": "comparacion",
+   "original": "if j is not None:",
+   "mutado": "if j is None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 183,
+   "col": 33,
+   "operador": "booleano",
+   "original": "juntar_guardadas: bool = False,",
+   "mutado": "juntar_guardadas: bool = True,",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 596,
+   "col": 11,
+   "operador": "veracidad",
+   "original": "if peticion is not None:",
+   "mutado": "if peticion:",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 598,
+   "col": 67,
+   "operador": "entero",
+   "original": "resultado[\"juntas\"] = int(getattr(escritura, \"juntas\", 0))",
+   "mutado": "resultado[\"juntas\"] = int(getattr(escritura, \"juntas\", 1))",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 599,
+   "col": 75,
+   "operador": "entero",
+   "original": "resultado[\"absorbidas\"] = int(getattr(escritura, \"absorbidas\", 0))",
+   "mutado": "resultado[\"absorbidas\"] = int(getattr(escritura, \"absorbidas\", 1))",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 607,
+   "col": 70,
+   "operador": "entero",
+   "original": "\"repartos_propuestos\": int(guardado.get(\"propuestos\", 0)),",
+   "mutado": "\"repartos_propuestos\": int(guardado.get(\"propuestos\", 1)),",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 609,
+   "col": 58,
+   "operador": "entero",
+   "original": "materializacion.get(\"materializados\", 0)),",
+   "mutado": "materializacion.get(\"materializados\", 1)),",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 610,
+   "col": 70,
+   "operador": "entero",
+   "original": "\"repartos_mantenidos\": int(guardado.get(\"mantenidos\", 0)),",
+   "mutado": "\"repartos_mantenidos\": int(guardado.get(\"mantenidos\", 1)),",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 629,
+   "col": 65,
+   "operador": "ternario",
+   "original": "registros = (vista_juntada(lectura.registros, juntas) if juntas",
+   "mutado": "registros = (vista_juntada(lectura.registros, juntas) if not juntas",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/recurso_conciliador.py",
+   "linea": 698,
+   "col": 40,
+   "operador": "veracidad",
+   "original": "actor=peticion.actor if peticion is not None else None)",
+   "mutado": "actor=peticion.actor if peticion else None)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/config/settings.py",
+   "linea": 155,
+   "col": 35,
+   "operador": "booleano",
+   "original": "juntar_guardadas: bool = Field(True, alias=\"JUNTAR_GUARDADAS\")",
+   "mutado": "juntar_guardadas: bool = Field(False, alias=\"JUNTAR_GUARDADAS\")",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/entrada_junta.py",
+   "linea": 44,
+   "col": 39,
+   "operador": "veracidad",
+   "original": "\"trabajado\": reg.horas_orig if reg.horas_orig is not None",
+   "mutado": "\"trabajado\": reg.horas_orig if reg.horas_orig",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/entrada_junta.py",
+   "linea": 76,
+   "col": 15,
+   "operador": "booleano",
+   "original": "undone=False, actor=actor,",
+   "mutado": "undone=True, actor=actor,",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/recalculo_seguimiento.py",
+   "linea": 64,
+   "col": 60,
+   "operador": "comparacion",
+   "original": ".where(ParteDocumentOrm.recalculo_pedido_id == pedido)",
+   "mutado": ".where(ParteDocumentOrm.recalculo_pedido_id != pedido)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/recalculo_seguimiento.py",
+   "linea": 67,
+   "col": 60,
+   "operador": "comparacion",
+   "original": "ParteDocumentOrm.recalculo_terminado_id != pedido))",
+   "mutado": "ParteDocumentOrm.recalculo_terminado_id == pedido))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 171,
+   "col": 50,
+   "operador": "booleano",
+   "original": "for fila, pareja in zip(vista, quedan, strict=True):",
+   "mutado": "for fila, pareja in zip(vista, quedan, strict=False):",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 174,
+   "col": 12,
+   "operador": "logico",
+   "original": "and not pareja.congelada",
+   "mutado": "or not pareja.congelada",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 534,
+   "col": 50,
+   "operador": "comparacion",
+   "original": ".where(RepartoPendienteOrm.estado == REPARTO_APLICANDO)",
+   "mutado": ".where(RepartoPendienteOrm.estado != REPARTO_APLICANDO)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 623,
+   "col": 69,
+   "operador": "logico",
+   "original": "updates or [], splits or [],",
+   "mutado": "updates or [], splits and [],",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 624,
+   "col": 59,
+   "operador": "logico",
+   "original": "list(juntas or ()), actor)",
+   "mutado": "list(juntas and ()), actor)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 639,
+   "col": 24,
+   "operador": "logico",
+   "original": "juntas = juntas or []",
+   "mutado": "juntas = juntas and []",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 694,
+   "col": 25,
+   "operador": "ternario",
+   "original": "if previas else 0)",
+   "mutado": "if not previas else 0)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 744,
+   "col": 11,
+   "operador": "not",
+   "original": "if not juntas:",
+   "mutado": "if juntas:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 751,
+   "col": 49,
+   "operador": "ternario",
+   "original": "for f in (lectura.registros if lectura else [])}",
+   "mutado": "for f in (lectura.registros if not lectura else [])}",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 763,
+   "col": 14,
+   "operador": "booleano",
+   "original": "while True:",
+   "mutado": "while False:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 765,
+   "col": 40,
+   "operador": "logico",
+   "original": "if j not in nuevas or _claves(j) & cambiadas]",
+   "mutado": "if j not in nuevas and _claves(j) & cambiadas]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 766,
+   "col": 15,
+   "operador": "not",
+   "original": "if not fuera:",
+   "mutado": "if fuera:",
+   "veredicto": "timeout"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 785,
+   "col": 21,
+   "operador": "entero",
+   "original": "absorbidas = 0",
+   "mutado": "absorbidas = 1",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 795,
+   "col": 23,
+   "operador": "aritmetico",
+   "original": "absorbidas += len(j.absorbidas)",
+   "mutado": "absorbidas -= len(j.absorbidas)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py",
+   "linea": 805,
+   "col": 50,
+   "operador": "logico",
+   "original": "actor=actor or \"sv3\", ahora=ahora))",
+   "mutado": "actor=actor and \"sv3\", ahora=ahora))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/interface_adapters/workers/despacho.py",
+   "linea": 62,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/interface_adapters/workers/despacho.py",
+   "linea": 63,
+   "col": 44,
+   "operador": "comparacion",
+   "original": "return any(p.name == \"juntar\" or p.kind is p.VAR_KEYWORD",
+   "mutado": "return any(p.name == \"juntar\" or p.kind is not p.VAR_KEYWORD",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/interface_adapters/workers/despacho.py",
+   "linea": 139,
+   "col": 34,
+   "operador": "veracidad",
+   "original": "if pedido is not None and leer is not None:",
+   "mutado": "if pedido is not None and leer:",
+   "veredicto": "superviviente"
+  }
+ ]
+}

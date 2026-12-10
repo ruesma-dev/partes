@@ -3,8 +3,8 @@
 
 Rama `feature/F-089-juntar-lineas-tras-editar`, copia `partes-wt-f089`. Spec aprobada por el
 humano el 2026-12-09 (DA1–DA7 «1ok», barrido quitado). Tareas T1–T17 y T21 hechas, un commit por
-tarea (`F-089 Tn: …`); T18 (mutación) va en la pasada de campaña; T19–T20 (M1, M0) son MANUAL
-del humano/líder y quedan abiertas.
+tarea (`F-089 Tn: …`); T18 (mutación) hecha en la pasada de campaña; T19–T20 (M1, M0) son
+MANUAL del humano/líder y quedan abiertas.
 
 ## Qué cambió
 
@@ -176,28 +176,22 @@ E       assert 4 < 2
 
 ## Verificación
 
-`bash harness/init.sh` (tal cual) sobre el código final (`dd50522`; después solo cambian este
-informe y `current.md`): **exit 0, «ENTORNO LISTO. Puedes trabajar.»** Líneas reales:
-- `2565 passed, 50 skipped in 2430.94s` (raíz); sv4 `4574 passed, 1 skipped, 2 warnings in 2101.29s`;
-  sv1, sv2, sv3 y sv5 `pytest en verde (caché: ni el servicio ni sus dependencias han cambiado …)`.
-- `[OK] PUERTA COBERTURA: 99.1% de 441 líneas cambiadas cubiertas (437/441, umbral 90% (del nivel critico), …)`
-- `[OK] PUERTA TAMAÑO: F-089 dentro de los topes (requirements 124/150, design 250/250, impl 219/220, review 139/140)`
-- `[OK] PUERTA CARRIL: N/A (F-089 es de nivel critico: no declara límites)` y
-  `[OK] CAPA E2E: N/A (ningún servicio declara el bloque e2e)`.
+`bash harness/init.sh` (tal cual) sobre `258c8ee` (código final y tests de T18), lanzado por el
+líder: **exit 0, «ENTORNO LISTO. Puedes trabajar.»** Líneas reales:
+- raíz `2565 passed, 50 skipped in 1818.63s`; sv4 `4578 passed, 1 skipped, 2 warnings in 1385.16s`;
+  sv1, sv2, sv3 y sv5 en verde por caché (sv3, la del 2026-12-10 10:00: `3143 passed, 2 skipped`).
+- `[OK] PUERTA COBERTURA: 99.1% de 441 líneas cambiadas cubiertas (437/441 …)`
+- `[OK] PUERTA TAMAÑO: … (requirements 124/150, design 250/250, impl 215/220, review 136/140)`
+- `PUERTA CARRIL` y `CAPA E2E`: N/A. Aviso: ruff con 1335 avisos (deuda previa, no bloquea).
 
 Las 4 líneas sin cubrir son defensivas: `_payload_de` con JSON ilegible (2), `_sin_partir` de un id
-que ya no existe (1) y `_recalculo_suelto_de_linea` sin parte (1). Además: sv4
-`-k "undo or deshacer or f089 or f049 or f061 or f084 or f085 or f068 or f004"`, 898 passed;
-guardianes de gemelos de la raíz en verde; `node --check static/app.js`, OK. El `test_f059_r9` del
-arnés (timeout de 3 s) falló una vez en el ciclo 1 por la carga de la máquina; aquí pasa.
+que ya no existe (1) y `_recalculo_suelto_de_linea` sin parte (1). El `test_f059_r9` del arnés
+(timeout de 3 s) falló una vez en el ciclo 1 por carga de la máquina; en las siguientes, pasa.
 
 ## Pendiente
 
-- **T18** (pasada de campaña, tras el APPROVED): mutación de rigor crítico sobre `juntar_lineas.py`,
-  `entrada_junta.py`, pasos 3 bis/5 bis, despacho y `undo_last`, con el análisis de cada
-  superviviente en `progress/mutacion_F-089.md`.
 - **T19 = M1** (humano, tras desplegar sv3 y luego sv4, obra 0404, sin aprobar) y **T20 = M0**
-  (líder, solo lectura): MANUAL, abiertas.
+  (líder, solo lectura): MANUAL, abiertas. T18 (mutación) hecha: ver Evidencias.
 - **Push** (humano): la rama de la feature y, en `azure-apps`, `838c2e1`, `f0bd9a8` y `555ef44`
   (`git -C C:\Users\pgris\PycharmProjects\azure-apps pull` y después `push`). Ojo: en `main` de
   azure-apps hay además `0acccac` (F-026, de otro proyecto), que no es de esta feature.
@@ -205,11 +199,11 @@ arnés (timeout de 3 s) falló una vez en el ciclo 1 por la carga de la máquina
 
 ## Evidencias
 
-| Evidencia | Valor real (`init.sh` sobre `dd50522`) |
+| Evidencia | Valor real (`init.sh` sobre `258c8ee`) |
 |---|---|
-| Tests ejecutados | raíz 2565 passed / 50 skipped; sv4 4574 passed / 1 skipped; sv3 3140 passed / 2 skipped (verde en caché del mismo código); sv1, sv2 y sv5 en verde por caché |
-| Tests nuevos de F-089 | sv3 131 (`test_f089_planificar`, `_pasada`, `_despacho`); sv4 112 (`test_f089_rutas`, `_deshacer`, `_deshacer_js`, `_invariante_deshacer`); raíz 10 (contrato de motivos) |
+| Tests ejecutados | raíz 2565 passed / 50 skipped; sv4 4578 passed / 1 skipped; sv3 3143 passed / 2 skipped (caché del mismo código); sv1, sv2 y sv5 en verde por caché |
+| Tests nuevos de F-089 | sv3 134 (`test_f089_planificar`, `_pasada`, `_despacho`); sv4 116 (`test_f089_rutas`, `_deshacer`, `_deshacer_js`, `_invariante_deshacer`); raíz 10 (contrato de motivos) |
 | Cobertura de líneas cambiadas | 99,1 % (437/441), umbral 90 % del nivel `critico` |
-| Mutación | **no lanzada**: va en la pasada de campaña, tras el APPROVED (T18 abierta) |
-| Tiempo de la suite | raíz 2431 s y sv4 2101 s, en una máquina compartida con otras suites |
+| Mutación (T18) | sobre `a4a8d2f`, semilla 20261030, 3 workers: 255 generados, 165 candidatos, **100 evaluados: 82 muertos, 16 supervivientes, 2 timeouts**, 0 sin veredicto, 25795 s. Supervivientes: 9 huecos cerrados con tests (`258c8ee`) y 7 equivalentes con demostración; timeouts: 2 bucles infinitos. Todo reproducido a mano en una copia, sin relanzar la campaña: `progress/mutacion_F-089.md` |
+| Tiempo de la suite | raíz 1819 s y sv4 1385 s, en una máquina compartida con otras suites |
 | Capa e2e | N/A (`CAPA E2E: N/A`, ningún servicio declara el bloque e2e) |
