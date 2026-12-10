@@ -155,7 +155,10 @@ Feature activa: ninguna. Última cerrada: **F-089** (2026-12-10, OK del humano: 
 
 - sv3 y sv4 `r20261210121455`, sanas. Esquema inicializado en las dos; sv4 con 100 % del tráfico; sv3
   ingirió 10 partes por correo tras desplegar, sin errores en Log Analytics.
-- M0 de F-089 (solo lectura): 0 grupos pendientes por juntar. Falta M1 (humano, obra 0404, sin aprobar).
+- M0 de F-089 (solo lectura): 0 grupos pendientes por juntar.
+- M1 de F-089 (líder, a petición del humano; obra 0404, recurso de pruebas, 14-dic, sin aprobar): el cambio
+  de partida (undo 538) provoca la junta 539, una línea de 8 h; «Deshacer» separa en dos de 4 h con los mismos
+  ids y el recálculo `deshacer_edicion` no vuelve a juntar. Sin errores en sv3. Parte 1c33b9e5 en la papelera.
 
 ## F-089 · done 2026-12-10 (OK del humano: «ok»; copia `partes-wt-f089`; sin desplegar: sv3 y sv4)
 

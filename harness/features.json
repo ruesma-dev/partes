@@ -1398,7 +1398,7 @@
       "spec_aprobada": "2026-12-09",
       "ok_humano": "2026-12-10",
       "fecha_cierre": "2026-12-10",
-      "pendiente": "Desplegada el 2026-12-10 (sv3 y sv4 r20261210121455). M0 tras desplegar: 0 grupos a juntar (líder, solo lectura, 2026-12-10). Falta M1 en el portal (humano, obra 0404, sin aprobar)"
+      "pendiente": "Desplegada el 2026-12-10 (sv3 y sv4 r20261210121455). M0 tras desplegar: 0 grupos a juntar (líder, solo lectura, 2026-12-10). M1 hecha el 2026-12-10 por el líder a petición del humano (portal, obra 0404, recurso de pruebas, día 14-dic, sin aprobar): junta 539 tras el cambio de partida 538 (una línea de 8 h); «Deshacer» separa (dos líneas de 4 h, mismos ids) y el recálculo `deshacer_edicion` no las vuelve a juntar; parte 1c33b9e5 a la papelera. Nada pendiente"
     }
   ]
 }
