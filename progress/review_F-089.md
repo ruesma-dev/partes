@@ -1,136 +1,124 @@
-Revisión incremental desde 92fe70b (pasada 3), sobre HEAD 662bf5b (código hasta 6e56b85); `undo_last`, `_separar_una`, `_sin_partir` y `_juntas_ligadas`, enteros.
+Revisión de evidencias desde a4a8d2f (APPROVED de la pasada principal 3), sobre HEAD 9ae663f; delta: solo tests, `progress/` y `tasks.md`.
 
-# F-089 · Review (pasada principal, 3)
+# F-089 · Review
 
-**Veredicto: APPROVED.** El ciclo 2 cierra C-3, C-4, C-5 y O7. No veo ningún caso nuevo en no normalizar las
-líneas restauradas con marcas. El invariante cubre de verdad las 9 acciones de `undo_log`, con un simulador fiel
-en lo que importa para las horas. El portero termina en verde sin caché. Pendiente de la pasada de evidencias:
-mutación, RM1-RM7 y supervivientes.
-- Pasadas anteriores: P1 CHANGES_REQUESTED (C-1 pérdida de horas, C-2 log con nombre) y P2 CHANGES_REQUESTED
-  (C-3 extra duplicada al deshacer una celda, C-4 orden de bloqueo, C-5 informe). Todo cerrado.
+**Veredicto: APPROVED.** La campaña cumple la regla de `critico`. Recalculé el alcance, los mutantes y la
+muestra, y coinciden mutante a mutante. Los 16 supervivientes y los 2 timeouts tienen su veredicto. Reproduje a
+mano 5 huecos, 2 equivalentes y 2 mutaciones de orden (RM7). Queda 0 sin justificar.
+- **Pasada principal 3: APPROVED** sobre a4a8d2f (C-3, C-4, C-5 y O7 cerrados; invariante de deshacer en las 9
+  acciones). P1 y P2 dieron CHANGES_REQUESTED (C-1 a C-5), todo cerrado. Su detalle está en el historial de git
+  de este fichero (`git show a4a8d2f:progress/review_F-089.md`).
 
 ## Nivel de rigor
-`critico`, declarado: fase RED, cobertura ≥ 90 %, mutación 60 % en [100, 300] con semilla 20261030 y e2e
-informativa. El diff no toca `harness/rigor.local.json`. Tope del informe: 140 líneas.
+`critico`, declarado: fase RED, cobertura ≥ 90 %, mutación con uno por línea, el 60 % de los candidatos acotado a
+[100, 300] y semilla 20261030. La e2e es informativa. El diff no toca `harness/rigor.local.json`. Tope: 140 líneas.
 
-## C1 · Portero: `ARNES_SIN_CACHE=1 bash harness/init.sh`, tal cual (lanzado antes de escribir nada)
-- **exit 0, `ENTORNO LISTO`.** Suites:
-  - raíz: 2565 passed, 50 skipped (1837 s).
-  - sv1 74; sv2 579/1 skip; sv3 3140/2 skip (81 s); **sv4 4574/1 skip (1579 s)**; sv5 2024/1 skip.
-- `[OK] PUERTA COBERTURA: 99.1% de 441 líneas cambiadas cubiertas (437/441, umbral 90% (del nivel critico)…)`.
-- `[OK] PUERTA TAMAÑO: … (requirements 124/150, design 250/250, impl 215/220, review 139/140)` (el de la pasada 2).
-- `PUERTA CARRIL: N/A` y `CAPA E2E: N/A`.
-- Avisos: ruff con 1335. Son 6 más que en la pasada 2, por los tests nuevos (UP037, I001…). `infra` no tiene tests.
-
-## C-3, cerrado: las líneas con snapshot con marcas no se normalizan
-- **Cómo.** `undo_last` apunta en `con_marcas` (l. 4155, 4173-4174) las líneas restauradas por un snapshot que
-  lleva `_REG_UNDO_MARCAS`, y `_sin_partir` recibe `reinsertadas - con_marcas` (4187). Ese snapshot es el estado
-  previo completo: `horas`, `horas_orig` y `extra_auto`, coherente con su pareja.
-- **Mis reproducciones, sobre este código:**
-  - La de la pasada 2 (`scratchpad\repro_f089\test_repro_celda_extra_auto.py`): 3 PASS. X vuelve con
-    `extra_auto` True y 2 h, y el parte queda en **7.0**, sin junta, con X superviviente y con X absorbida.
-  - Las de la pasada 1: 3 PASS (10 h).
-- **La pregunta del líder.** ¿Qué pasa con una línea con marcas que era superviviente y absorbió horas, si el
-  snapshot no lleva lo absorbido?
-  - Lo absorbido vuelve a su dueña: `_separar_una` la reinserta con su `fila_completa`, sus propias horas.
-  - La suma de la superviviente se pisa dos veces: primero con la entrada y después con su snapshot (lo de antes
-    de U). No hay doble cuenta.
-  - Lo fijan `celda_edit-sup-False` y `celda_edit-sup-True` del invariante.
-- **Otros casos que miré, sin hallazgo:**
-  - Línea con marcas restaurada partida (4/6) cuya `extra_auto` borró la separación o sv3: lo trabajado cuenta
-    por `horas_orig` y el recálculo R24 la vuelve a crear.
-  - `registro_clase` sobre la `extra_auto`: la extra vuelve automática por el snapshot, y la base, que es de la
-    junta y no lleva marcas, se normaliza (`registro_clase-sup/abs-True`).
-  - Snapshot omitido por congelación: no entra en `con_marcas`, y su junta ya se omite en `_separar_una`.
-  - `celda_edit` con líneas creadas: F-049 solo crea una línea si en la celda no hay ninguna de su tipo
-    (`edicion_celda.py:195-198`), así que en el momento de U una creada no tiene con quién juntarse.
-- **Design §7**, enmienda fechada «ciclo 2, C-3».
-
-## El invariante nuevo (`tests/test_f089_invariante_deshacer.py`, 39 tests)
-- **Cobertura.** Las 9 acciones salen de las 12 llamadas a `self._record_undo` de `parte_repository.py`:
-  - `empleado` tiene 4 llamadas, con el mismo `_reg_snapshot`.
-  - `registro_hora` y `registro_clase` comparten una.
-  - Casos: 9 acciones × {superviviente, absorbida} × {con, sin `extra_auto`} son 36, más 2 de la extra
-    materializada y la reproducción.
-  - Lo ejecuté con `test_f089_deshacer.py`: 72 passed.
-- **Qué comprueba**, línea a línea:
-  - cada línea viva no automática vuelve con su tipo, su incidencia y lo trabajado;
-  - ninguna automática vuelve manual;
-  - no aparece ninguna automática nueva.
-  - Es más fuerte que la suma del parte.
-  - RED real: fallaron justo los 5 de C-3 (`extra automatica vuelta manual`).
-- **Fidelidad de `_juntar_como_sv3`** frente a `planificar_juntas` y al paso 5 bis.
-  - La clave es la de `clave_guardada`.
-  - Junta todos los grupos del parte en UNA entrada, como `nueva_entrada` por documento.
-  - El estado y las filas salen de ANTES del revert, como `previas` en el 3 bis.
-  - Las `extra_auto` de la absorbida se borran (los `sobran` del paso 6) y la superviviente reutiliza las suyas.
-  - Diferencias, sin efecto en las horas:
-    - fuerza el papel de la tocada, que en la realidad es posible con otro `line_index`;
-    - no aplica las marcas de R6 ni la suma de `horas_extra_leidas`;
-    - no filtra parte aprobado ni `congelada_por_pareja`;
-    - la rama «sin» de la partida usa `partida` y no `partida_leida`, aunque todas tienen `partida_ide`.
-  - Deshacer pisa la superviviente desde la entrada, así que su reparto tras la junta no cuenta. Las marcas y
-    los filtros ya los fijan los tests de sv3 (R3, R5, R6, R15).
-- **«Imposible» en `registro_clase`: válido.**
-  - Tras la acción, la línea es incidencia o tiene `horas` None (`_aplicar_clase`, l. 861-878; D3), y
-    `clave_guardada` excluye las dos (`juntar_lineas.py:115-122`). `corregir_clase` lo hace igual.
-  - Una acción posterior que le devuelva horas se deshace antes (la pila es LIFO).
-  - Se prueba con la tocada fuera de la junta y la junta ligada por el parte, en las 4 combinaciones.
-
-## C-4, cerrado: el parte antes que sus líneas
-- **Orden.** `_juntas_ligadas` bloquea los partes (`_sql_bloqueo_documentos`, l. 4328) antes que sus líneas
-  (4334), y después lee las juntas.
-  - Es el orden de F-061 (`borrar_linea`, restaurar), así que un deshacer ya no se cruza con ellos.
-  - Los partes que añade el cierre transitivo los bloquea después `_separar_juntas`, pero solo cada uno el suyo:
-    no forman ciclo.
-- **Frente a sv3.** sv3 bloquea solo `parte_registros` (`FOR UPDATE OF`, `sqlalchemy_parte_repository.py:844`) y
-  no escribe `parte_documents`. El deshacer toma los partes sin esperar y espera a sv3 en las líneas, así que la
-  ventana de O5 sigue cerrada y no hay ciclo.
-- **Test con dientes.** `test_f089_c4_bloquea_el_parte_antes_que_sus_lineas` falló en RED con `assert 4 < 2`.
-  El de O5 sigue en verde.
-- **Frontera.** azure-apps `555ef44`: solo `partes.md` §4.5, commit aparte y sin push. `main` va 6 por delante,
-  con commits de otros proyectos (F-026, F-070) que el push del humano también llevará.
-
-## C-5 y O7, cerrados
-- **C-5.** «Verificación» y «Evidencias» citan la misma ejecución (sobre `dd50522`, exit 0) y cuadran entre sí y
-  con «Ciclo 2»: cobertura 99,1 % (437/441), sv4 4574 passed, los mismos tamaños y 112 tests nuevos en sv4
-  (72 + 39 + 1).
-- **O7.** El comentario de la rama sin `horas` (l. 4422-4423) dice que esas entradas no existen en producción.
+## Pasada de evidencias
+- **Delta** (`git diff --stat a4a8d2f..HEAD`): `test_f089_deshacer.py` (+76), `_rutas.py` (+1), `_despacho.py`
+  (+5/-1), `_pasada.py` (+58), `progress/` y `tasks.md` (T18 `[x]`). **Ningún fichero de producción.** Nada de lo
+  aprobado queda invalidado.
+- **Portero.** No lo relancé. Leí el log del líder (`init_f089_t18.log`, sobre 258c8ee): `ENTORNO LISTO`.
+  - Raíz: 2565 passed, 50 skipped. sv4: 4578 passed, 1 skipped.
+  - `PUERTA COBERTURA` 99.1 % (437/441). `PUERTA TAMAÑO`: impl 215/220, review 136/140.
+  - Desde 258c8ee solo cambian `progress/` y `tasks.md`.
+- **Regla del nivel (cabecera del informe, log y JSON).** 255 generados, 165 candidatos (uno por línea) y tope
+  `min(300, max(100, ceil(0,6 × 165) = 99))` = **100**. Semilla `20261030`, `fiable: true`, 0 sin veredicto.
+  Base en verde en los 3 workers. Ni cabecera «CAMPAÑA NO VÁLIDA» ni ningún `PENDIENTE`.
+- **Recálculo independiente.**
+  - `alcance_de_feature("F-089")` da 15 ficheros y 1087 líneas.
+  - `generar_mutantes` sobre las fuentes de a4a8d2f da 255 mutantes, con el mismo reparto por fichero.
+  - `seleccionar(..., ReglaMuestreo(True, 0.6, 100, 300), 20261030)` da C = 165, tope 100. **Los 100 coinciden
+    con los del JSON**: diferencia simétrica 0 en (fichero, línea, operador, original, mutado).
+  - Veredictos del JSON: 82, 16 y 2.
+  - La campaña duró 25795 s (más de 60 s), así que no la reejecuté: me quedé en el recálculo puro más RM1-RM7.
+- **Ficheros sin mutantes (6). Prueba de control** sobre el fichero entero, sin exclusión de alcance:
+  - `orm_models.py` ×2: 218 mutantes; `recalculo_publisher.py`: 3; `persist_parte_pipeline.py`: 159;
+    `pareja_extra.py`: 37; `api/app.py`: 55.
+  - El generador funciona, así que los ceros son legítimos. Las 6 declaraciones (docstring, constantes de texto,
+    import con llamada, argumento de cableado) se sostienen.
+- **RM1.** El informe midió `a4a8d2f656db…`. HEAD difiere solo en tests y papeles, así que el alcance medido es el
+  revisado.
+- **RM2.** Línea base: sv4 1200 s y sv3 68 s. La media por mutante juzgado con la suite entera es 548,7 s; es más
+  baja que la base porque se corre con `-x` y mueren el 82 %. 100 × 548,7 / 3 workers ≈ 18,3 ks, más la base
+  (~1,3 ks) y el repaso en serie (~0,7 ks de base y 2 timeouts de 1306 s), cuadra con los 25,8 ks. No hay salto
+  de orden de magnitud.
+- **RM3.** Repasé los muertos de los operadores con más riesgo de equivalencia (veracidad, booleano, entero y
+  ternario: 26). Ninguno es equivalente:
+  - `frozen=True→False` quita el `__hash__`.
+  - Los `get(..., 0→1)` de 607-610 se alcanzan con dobles que devuelven un dict parcial.
+  - El `while True→False` de 763 deja la función sin retorno.
+- **RM4: 5 huecos reproducidos a mano** en una copia aislada (`git archive HEAD` en el scratchpad,
+  `rev089ev\copia`). El mutante sale de `generar_mutantes` + `aplicar_mutante`, y lo corro con
+  `sys.executable -m pytest`. Primero con el mutante y después sin él:
+  - `parte_repository.py:797` (`or {}`→`and {}`): `…t18_liga_por_el_id_de_la_superviviente` **1 failed / 1 passed**.
+  - `:4315` (`or []`→`and []`): `…t18_liga_por_el_snapshot_de_documento` **1 failed / 1 passed**.
+  - `:4412` (`in`→`not in`): los dos `…t18_r21_*` **2 failed / 2 passed**.
+  - `sqlalchemy_parte_repository.py:751` (ternario): `…t18_r10_pareja_leida_…` **1 failed / 1 passed**.
+  - `despacho.py:62` (`False`→`True`): `…r11_firma_ilegible_…` **1 failed / 1 passed**.
+- **RM5: equivalentes.** Reproduje la demostración de todos:
+  - `ParteRegistroOrm`, `Junta` y `PeticionJuntar` dan `__bool__`/`__len__` False False, y
+    `bool(PeticionJuntar(frozenset()))` es True.
+  - Con lupa, los dos que pidió el líder:
+    - **`despacho.py:139`**: `leer` sale de `getattr(..., None)`, así que es `None` o un método enlazado
+      (`SqlAlchemyRecalculoSeguimiento.documentos_del_pedido`, l. 58), siempre verdadero. Lo apliqué en la copia:
+      `test_f089_despacho.py` **29 passed**. Equivalente.
+    - **`sqlalchemy_parte_repository.py:171`**: `vista_revertida` (`pareja_extra.py:142-161`) y `quedan` filtran
+      la MISMA lista `crudas` con la MISMA condición (`registro_id not in borrar`) y en el mismo orden, así que
+      las longitudes son siempre iguales y `strict` nunca actúa. En la copia: `test_f089_pasada.py` **45 passed**
+      con y sin el mutante. Equivalente.
+  - 4449, 4478, `juntar_lineas.py:213` y `recurso_conciliador.py:596` y `:698`: mismo argumento (`None` o un
+    objeto sin `__bool__`). Se sostiene.
+- **RM6** N/A: no se quitó ninguna guarda. Los 9 huecos se cierran con tests y los equivalentes no tocan código.
+- **RM7.** No hay ningún requisito central de orden, pero sí el orden de bloqueo de C-4 y O5. Lo bajé un paso por
+  colaborador, en la copia:
+  - (a) partes tras líneas: cae `test_f089_c4_bloquea_el_parte_antes_que_sus_lineas`.
+  - (b) líneas tras leer las juntas: cae `test_f089_o5_bloquea_antes_de_buscar_las_juntas`.
+  - Los dos son de la propia feature: 1 failed, 36 passed.
+- **Timeouts (2), bucles de verdad:**
+  - `parte_repository.py:4344`: `cambio = True` dentro de `while cambio:` no termina nunca.
+  - `sqlalchemy_parte_repository.py:766`: con `if fuera:` el `while True` de `_confirmar_juntas` no retorna con
+    `fuera` vacío.
+  - Los dos siguieron en timeout en el repaso en serie, sin contención (base de 653 s y tope de 1306 s). No es
+    lentitud: son mutantes detectados.
+- **Tests nuevos.** Prueban comportamiento observable (qué juntas se ligan, `lineas_separadas`/`omitidos`, la
+  pareja leída de un miembro absorbido entre leer y escribir, los kwargs de la llamada), no la forma del código.
+  - `_ligadas` llama a `_juntas_ligadas` directamente; es aceptable, porque es la regla de design §7.
+  - Usan SQLite en memoria y dobles: ni red ni base real.
+- **Papeles.** «Verificación» y «Evidencias» de `impl_F-089.md` citan el mismo init (258c8ee) con las cifras del
+  log, y la mutación con los totales del informe. «Pendiente» deja solo T19-T20 (MANUAL) y el push.
+  - Los tests nuevos cuadran: sv4 112 + 4 `t18_*` = 116 (de 4574 a 4578 en la suite) y sv3 131 + 3 = 134.
 
 ## Checkpoints
-- **C1** [x] El portero entero sin caché: exit 0 y todas las suites en verde (arriba).
-- **C2** [x] Una sola feature activa, `in_review`. [x] Su rama. [x] `current.md` al día. [x] `history.md` intacto.
-- **C3**
-  - [x] Hexagonal sin cambios de capa. [x] Primera línea con la ruta. [x] Sin `print` ni secretos.
-  - [x] Logs sin nombres. [x] Ningún gemelo tocado.
+- **C1** [x] Portero en verde: sin caché en la pasada 3, y el del líder sobre 258c8ee.
+- **C2** [x] Una sola feature activa (`in_review`), en su rama, con `current.md` al día y `history.md` intacto.
+- **C3** [x] Hexagonal. [x] Ruta en la primera línea. [x] Sin `print`, secretos ni nombres en los logs.
+  [x] Ningún gemelo tocado.
 - **C3 bis / C3 ter** N/A: no entra ningún documento de fuera ni se registra ninguna conversación.
 - **C3 quater** [x] azure-apps `838c2e1`, `f0bd9a8` y `555ef44`: solo `partes.md`, en commits aparte y sin push.
-- **C4**
-  - [x] R1-R30 con tests trazables y en verde; R20 y R21 ya incluyen el invariante de las 9 acciones.
-  - [x] Sin red ni base real. [x] Los dobles imitan al real (O3, pasada 2).
+- **C4** [x] R1-R30 con tests trazables y en verde (el invariante cubre las 9 acciones). [x] Sin red ni base
+  real. [x] Los dobles imitan al real.
 - **C4 bis**
-  - [x] `critico`. [x] RED con salida real en P1, en el ciclo 1 y en el ciclo 2.
-  - [x] Cobertura del 99,1 %. [x] «Evidencias» completas y coherentes.
-  - Pendiente de la pasada de evidencias: mutación (T18), RM1-RM7 y supervivientes. Para RM7, el orden de
-    bloqueo lo fijan los tests o5 y c4. La e2e es N/A.
+  - [x] `critico`. [x] RED real (P1, ciclos 1 y 2). [x] Cobertura del 99,1 %. [x] «Evidencias» completas.
+  - [x] Mutación con la regla del nivel, recalculada. [x] 0 supervivientes sin justificar: 9 huecos cerrados y
+    7 equivalentes demostrados.
+  - [x] RM1-RM7 (arriba). [x] Ficheros sin mutantes con declaración y prueba de control.
+  - Capa e2e N/A: ningún servicio declara el bloque e2e.
 - **C4 ter** N/A: `init.sh` no señala rutas sensibles.
-- **C5** [x] T1-T17 y T21 con su commit, y los ciclos 1 y 2 en commits `F-089 ciclo N: …`. [x] Árbol limpio.
-  - T18 va en la campaña. T19-T20 (M1, M0) son MANUAL, tras desplegar.
+- **C5** [x] T1-T18 y T21 con sus commits `F-089 Tn: …`. [x] Árbol limpio. T19-T20 (M1, M0) son MANUAL, tras
+  desplegar.
 
 ## Requisitos → tests
-- **De la pasada 1:** cada R1-R29 tiene sus `test_f089_rN_*`, y R30 los guardianes de gemelos.
-- **Ciclo 1:** `test_f089_c1_*`, `c2_*` y `o5_*` en sv4; `c1_entrada_superviviente_…` y `o3_*` en sv3.
-- **Ciclo 2:** `test_f089_c3_invariante_accion_junta_y_deshacer` (38 casos), `c3_reproduccion_del_reviewer_…`
-  y `c4_bloquea_el_parte_antes_que_sus_lineas`.
+- R1-R29: `test_f089_rN_*`. R30: los guardianes de gemelos.
+- Ciclos: `c1_*`, `c2_*`, `o5_*` y `c3_*` (invariante, 38 casos), y `c4_*`.
+- T18: `t18_*` (sv4 ×4, sv3 ×3), `r16_editar_linea_…` y `r11_firma_ilegible_…` reforzados.
 
 ## Observaciones (no bloquean)
-- **O1, O4, O6 y O8**, como en las pasadas 1 y 2: log de omitidas con `description` (anterior a F-089), carga
-  de DA3 (a mirar en M1), nombres de los guardianes adaptados y lotes de 1000 partes en sv3.
-- **O2.** ruff sube a 1335 avisos: 6 nuevos, de los tests del ciclo 2. Se arreglan solos con `--fix`.
-- **O9.** `design.md` está justo en su tope (250/250). Una enmienda más tendrá que recortar algo.
+- **O1, O4, O6 y O8**, como en las pasadas 1-3. O2: ruff, 1335 avisos. O9: `design.md` en 250/250.
+- **O10.** El 60 % de 165 da 99 y el suelo lo sube a 100: la muestra es el 61 % de los candidatos. Es lo correcto
+  según la regla.
 
 ## Automejora (propuesta, no aplicada)
-- La de la pasada 2 se confirma: `CHECKPOINTS.md` C4 debería pedir el invariante de deshacer sobre TODAS las
-  acciones de `undo_log`. Aquí cerró C-3 y deja fijado el caso para siempre.
-- `reviewer.md`: cuando un arreglo se salta un paso para cierto tipo de snapshot o fila, pedir la lista de
-  tipos con su caso o con el motivo escrito de «imposible», como hizo aquí el implementer.
+- Las de la pasada 3 siguen en pie: el invariante de deshacer sobre TODAS las acciones de `undo_log` en C4, y la
+  lista de tipos con caso o con motivo de «imposible».
+- `reviewer.md`, RM5: cuando haya varios equivalentes del mismo patrón (`x is not None` → `x` con `x` de tipo sin
+  `__bool__`), basta con una demostración de tipo por clase. Reproducirla vale para todo el grupo.
