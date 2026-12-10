@@ -3,13 +3,11 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **83 features**, 17 abiertas y 66 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 66 en Done.
+Resumen: **83 features**, 16 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 67 en Done.
 
 ## Review
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-089 | Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados | humano | specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto) | 1 | critico | `feature/F-089-juntar-lineas-tras-editar` |
+_Nada esperando revisión._
 
 ## Blocked
 
@@ -54,6 +52,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-089 | Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados | 2026-12-10 | 2026-12-10 | Desplegar sv3 y después sv4 (lo hace el humano; el sv3 lleva también F-080). Tras desplegar: M1 en el portal (humano, obra 0404, sin aprobar) y M0 de solo lectura (líder); si M0 da más de 0 grupos, se enseña al humano y se decide aparte | 1 | critico |
 | F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida | 2026-12-09 | 2026-12-09 | Desplegar sv3 (lo hace el humano). O2 queda como está. Juntar fuera de la ingesta (ediciones del portal, partes ya guardados) es F-089 | 2 | estandar |
 | F-086 | El portal mantiene el tipo de la línea coherente con su código de hora, deja añadir incidencias, edita la casilla de 0 h y «Aprobar» también reaprueba | 2026-12-07 | 2026-12-07 | Desplegada el 2026-12-07 (sv4 r20261207210452). Falta M1-M4 de design.md §8 en la obra 0404, con permiso del humano (M1 con OK expreso para el UPDATE; M4 escribe en Sigrid en modo pruebas) | 1 | estandar |
 | F-088 | Al registrar en Sigrid, un conflicto se puede pisar, dejar o añadir como segunda línea | 2026-12-03 | 2026-12-03 | Desplegada el 2026-12-03 (sv5 y sv4 r20261203175557). M1-M3 hechas el 2026-12-04 en local y modo pruebas (progress/manual_F-088.md): OK; Sigrid limpia. Abierto: el texto esperado al reaprobar L2 en design §7 M1 («ya estaban registradas») no se da porque el portal no reenvía líneas registrado (422 «ya registrada(s)»); corregir §7 o no, lo decide el humano | 2 | critico |
@@ -124,14 +123,6 @@ _Ninguna feature en implementación._
 Express cerradas por mes: 2026-11: 1
 
 ## Detalle
-
-### F-089 · Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados
-
-estado **en revisión humana** · spec aprobada el 2026-12-09 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-089-juntar-lineas-tras-editar`
-
-**Spec**: specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto)
-
-Pedida por el humano el 2026-12-09. Regla («se juntan si la partida obra dia, etc. coincide. 2 partidas son 2 lineas», F-080): mismo recurso, día, obra, tipo (normal/extra), código de hora y MISMA partida (casada igual o, sin casar, la misma leída normalizada) ⇒ una sola línea. F-080 solo la aplica en la ingesta de sv3 (un parte que llega por correo). El humano pide («el 2 deberia hacerse ya») que se cumpla también tras cualquier cambio en el portal (alta manual, editar la celda o la línea, cambiar la fecha, casar partida o trabajador a mano, recuperar un parte, deshacer) y en los partes ya guardados. DECIDIDO POR EL HUMANO el 2026-12-09 («d4 b, a lo demas»): D1 (a) se junta en sv3, en la pasada de recálculo que sv4 ya pide tras sus ediciones (la regla de F-080 en un solo sitio, sin copiarla a sv4); sv4 solo pide recálculo donde hoy no lo pide. D2 (a) nunca se tocan líneas registradas en Sigrid, aprobadas o congeladas: solo se juntan las pendientes. D3: barrido quitado por el humano el 2026-12-09 («quitalo»; M0 de ese día: 0 grupos a juntar entre 231 líneas pendientes de 104 partes); M0 tras desplegar (solo lectura, el líder). D4 (b) «Deshacer» de una acción que acabó juntando líneas también las separa (la línea absorbida se guarda en `undo_log`). D5 (a) va antes que F-081. FUERA: dos partes distintos en la misma celda (no se juntan entre documentos). A ESTUDIAR EN LA SPEC: qué acciones de sv4 no piden hoy recálculo; un deshacer posterior que apunte a una línea ya absorbida; una línea abierta en el editor mientras sv3 la junta (409 o «recalculando»); líneas casadas a mano; el efecto en el reparto de extras de la misma pasada. Servicios: sv3 (juntar en el recálculo) y sv4 (pedir recálculo, deshacer). Rigor crítico: borra (deja de lado) líneas guardadas.
 
 ### F-081 · Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0)
 
@@ -262,6 +253,16 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-089 · Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados
+
+estado **terminada** · cerrada el 2026-12-10 · spec aprobada el 2026-12-09 · OK del humano el 2026-12-10 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-089-juntar-lineas-tras-editar`
+
+**Spec**: specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto)
+
+**Pendiente**: Desplegar sv3 y después sv4 (lo hace el humano; el sv3 lleva también F-080). Tras desplegar: M1 en el portal (humano, obra 0404, sin aprobar) y M0 de solo lectura (líder); si M0 da más de 0 grupos, se enseña al humano y se decide aparte
+
+Pedida por el humano el 2026-12-09. Regla («se juntan si la partida obra dia, etc. coincide. 2 partidas son 2 lineas», F-080): mismo recurso, día, obra, tipo (normal/extra), código de hora y MISMA partida (casada igual o, sin casar, la misma leída normalizada) ⇒ una sola línea. F-080 solo la aplica en la ingesta de sv3 (un parte que llega por correo). El humano pide («el 2 deberia hacerse ya») que se cumpla también tras cualquier cambio en el portal (alta manual, editar la celda o la línea, cambiar la fecha, casar partida o trabajador a mano, recuperar un parte, deshacer) y en los partes ya guardados. DECIDIDO POR EL HUMANO el 2026-12-09 («d4 b, a lo demas»): D1 (a) se junta en sv3, en la pasada de recálculo que sv4 ya pide tras sus ediciones (la regla de F-080 en un solo sitio, sin copiarla a sv4); sv4 solo pide recálculo donde hoy no lo pide. D2 (a) nunca se tocan líneas registradas en Sigrid, aprobadas o congeladas: solo se juntan las pendientes. D3: barrido quitado por el humano el 2026-12-09 («quitalo»; M0 de ese día: 0 grupos a juntar entre 231 líneas pendientes de 104 partes); M0 tras desplegar (solo lectura, el líder). D4 (b) «Deshacer» de una acción que acabó juntando líneas también las separa (la línea absorbida se guarda en `undo_log`). D5 (a) va antes que F-081. FUERA: dos partes distintos en la misma celda (no se juntan entre documentos). A ESTUDIAR EN LA SPEC: qué acciones de sv4 no piden hoy recálculo; un deshacer posterior que apunte a una línea ya absorbida; una línea abierta en el editor mientras sv3 la junta (409 o «recalculando»); líneas casadas a mano; el efecto en el reparto de extras de la misma pasada. Servicios: sv3 (juntar en el recálculo) y sv4 (pedir recálculo, deshacer). Rigor crítico: borra (deja de lado) líneas guardadas.
 
 ### F-080 · sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida
 
