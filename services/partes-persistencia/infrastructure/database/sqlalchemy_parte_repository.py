@@ -18,8 +18,14 @@ from domain.models.parte_records import (
     ExistingParte,
     ParteDocumento,
 )
+from infrastructure.database.entrada_junta import (
+    estado_superviviente,
+    fila_completa,
+    nueva_entrada,
+)
 from infrastructure.database.orm_models import (
     REPARTO_APLICADO,
+    REPARTO_APLICANDO,
     REPARTO_MANTENIDO,
     REPARTO_MATERIALIZADO,
     REPARTO_OBSOLETO,
@@ -34,6 +40,11 @@ from infrastructure.database.orm_models import (
 )
 from infrastructure.database.session_factory import SessionFactory
 from application.services import text_match as tm
+from application.services.juntar_lineas import (
+    Junta,
+    PeticionJuntar,
+    planificar_juntas,
+)
 from application.services.pareja_extra import (
     FilaPareja,
     LecturaPasada,
@@ -97,6 +108,8 @@ class ResumenEscritura:
     borradas (duplicadas de F-037 y las que su pareja ya no necesita).
     `parejas_cambiadas`: parejas que sv4 cambio entre la lectura y la
     escritura y que esta pasada no toca (R13).
+
+    F-089: `juntas` aplicadas y lineas `absorbidas` (borradas) por ellas.
     """
 
     actualizados: int = 0
@@ -105,6 +118,8 @@ class ResumenEscritura:
     reutilizadas: int = 0
     borradas: int = 0
     parejas_cambiadas: int = 0
+    juntas: int = 0
+    absorbidas: int = 0
 
 
 def _lotes(valores: list, n: int = LOTE_IN):
@@ -125,6 +140,40 @@ def _fila_huella(reg: ParteRegistroOrm, aprobado, activo) -> dict:
         "deleted_at_utc": reg.deleted_at_utc,
         "doc_approved": bool(aprobado), "doc_activo": bool(activo),
     }
+
+
+def _fila_junta(reg: ParteRegistroOrm, aprobado, activo) -> dict:
+    """F-089 (R10): una fila bloqueada con lo que piden la huella, la
+    pareja y `planificar_juntas` (la forma de `fetch_registros_para_recurso`
+    mas `doc_activo`)."""
+    fila = _fila_huella(reg, aprobado, activo)
+    fila.update({
+        "recurso_ide": reg.recurso_ide,
+        "empleado_reside": reg.empleado_reside,
+        "obra_ide": reg.obra_ide, "hora_ide": reg.hora_ide,
+        "es_incidencia": bool(reg.es_incidencia),
+        "partida_ide": reg.partida_ide, "partida_leida": reg.partida,
+        "partida_match_method": reg.partida_match_method,
+        "hora_match_method": reg.hora_match_method,
+        "horas_extra_leidas": reg.horas_extra_leidas,
+    })
+    return fila
+
+
+def _vista_de(crudas: list[dict], plan: PlanRevert) -> list[dict]:
+    """F-069/F-089: `vista_revertida` con `congelada_por_pareja` recalculada
+    sobre lo que queda, como `leer_pasada`."""
+    borrar = set(plan.borrar)
+    vista = vista_revertida(crudas, plan)
+    quedan = [_pareja_de_fila(f) for f in crudas
+              if f["registro_id"] not in borrar]
+    congeladas = claves_congeladas(quedan)
+    for fila, pareja in zip(vista, quedan, strict=True):
+        fila["congelada_por_pareja"] = (
+            pareja.miembro and pareja.clave in congeladas
+            and not pareja.congelada
+        )
+    return vista
 
 
 def _parejas_cambiadas(lectura: LecturaPasada | None,
@@ -343,7 +392,11 @@ class SqlAlchemyParteRepository:
         `empleado_line_no`) para medir el reparto ideal de lo congelado.
 
         F-085 (R17): y `hora_match_method`, para que el casado de recurso
-        no pise el codigo de hora elegido a mano (`manual`)."""
+        no pise el codigo de hora elegido a mano (`manual`).
+
+        F-089 (R1-R6): y `es_incidencia`, la partida (`partida_ide`, la
+        leida como `partida_leida` y su `partida_match_method`) y
+        `horas_extra_leidas`, para juntar lo guardado."""
         with self._session_factory.create_session() as session:
             stmt = (
                 select(
@@ -379,6 +432,12 @@ class SqlAlchemyParteRepository:
                     ParteRegistroOrm.deleted_at_utc,
                     # F-085 (R17): el codigo de hora puesto a mano.
                     ParteRegistroOrm.hora_match_method,
+                    # F-089 (R1-R6): lo que decide la junta de lo guardado.
+                    ParteRegistroOrm.es_incidencia,
+                    ParteRegistroOrm.partida_ide,
+                    ParteRegistroOrm.partida,
+                    ParteRegistroOrm.partida_match_method,
+                    ParteRegistroOrm.horas_extra_leidas,
                 )
                 .join(
                     ParteDocumentOrm,
@@ -391,8 +450,9 @@ class SqlAlchemyParteRepository:
             for (rid, doc_id, obra_ide, emp_ide, reside, dni, fint, tipo_hora,
                  hora_ide, hora_codigo, categoria, horas, sigrid_estado,
                  aprobado, recurso_ide, empresa, line_index, eln,
-                 extra_auto, horas_orig, borrada, hora_metodo
-                 ) in session.execute(stmt).all():
+                 extra_auto, horas_orig, borrada, hora_metodo,
+                 es_incidencia, partida_ide, partida_leida, partida_metodo,
+                 extra_leidas) in session.execute(stmt).all():
                 parejas.append(_fila_pareja(
                     registro_id=rid, document_id=doc_id,
                     line_index=line_index, empleado_line_no=eln,
@@ -423,6 +483,11 @@ class SqlAlchemyParteRepository:
                     "line_index": line_index,
                     "empleado_line_no": eln,
                     "hora_match_method": hora_metodo,
+                    "es_incidencia": bool(es_incidencia),
+                    "partida_ide": partida_ide,
+                    "partida_leida": partida_leida,
+                    "partida_match_method": partida_metodo,
+                    "horas_extra_leidas": extra_leidas,
                 })
             congeladas = claves_congeladas(parejas)
             for fila, pareja in zip(out, parejas):
@@ -443,6 +508,9 @@ class SqlAlchemyParteRepository:
         recalcula sobre la vista, como la lectura de despues del revert.
         Devuelve esa vista y las huellas del estado CRUDO (R13); todas sus
         filas son de partes activos (`doc_activo` True en la huella).
+
+        F-089 (R7): y los (recurso, fecha) con un reparto en `aplicando`,
+        haya o no reajuste.
         """
         crudas = self.fetch_registros_para_recurso()
         parejas = [_pareja_de_fila(f) for f in crudas]
@@ -451,16 +519,20 @@ class SqlAlchemyParteRepository:
             if f["extra_auto"] or f["horas_orig"] is not None
         )
         huellas = huellas_por_clave(dict(f, doc_activo=True) for f in crudas)
-        borrar = set(plan.borrar)
-        quedan = [p for p in parejas if p.registro_id not in borrar]
-        vista = vista_revertida(crudas, plan)
-        congeladas = claves_congeladas(quedan)
-        for fila, pareja in zip(vista, quedan, strict=True):
-            fila["congelada_por_pareja"] = (
-                pareja.miembro and pareja.clave in congeladas
-                and not pareja.congelada
-            )
-        return LecturaPasada(registros=vista, huellas=huellas)
+        with self._session_factory.create_session() as session:
+            aplicando = self._aplicando(session)
+        return LecturaPasada(registros=_vista_de(crudas, plan),
+                             huellas=huellas, aplicando=aplicando)
+
+    @staticmethod
+    def _aplicando(session) -> frozenset:
+        """F-089 (R7): (recurso, fecha) con un reparto en `aplicando`."""
+        return frozenset(
+            (r, f) for r, f in session.execute(
+                select(RepartoPendienteOrm.recurso_ide,
+                       RepartoPendienteOrm.fecha_int)
+                .where(RepartoPendienteOrm.estado == REPARTO_APLICANDO)
+            ).all())
 
     def marcar_review_required(self, document_ids) -> int:
         """Sube `review_required` a True en esos partes; nunca lo baja.
@@ -528,7 +600,9 @@ class SqlAlchemyParteRepository:
 
     def escribir_pasada(self, lectura: LecturaPasada | None,
                         updates: list[dict],
-                        splits: list[dict]) -> ResumenEscritura:
+                        splits: list[dict], *,
+                        juntas=(), actor: str | None = None
+                        ) -> ResumenEscritura:
         """F-069 (R8-R16): revert, casados de recurso y splits en UNA
         transaccion y un unico commit, sin red.
 
@@ -536,11 +610,18 @@ class SqlAlchemyParteRepository:
         desde entonces no se toca (R13, R14). Sin ella (envoltorios de
         R18) no se comprueba nada. Si algo lanza: rollback y se propaga
         (R16).
+
+        F-089 (R8-R10, R15): con `juntas` (las de `planificar_juntas` sobre
+        esa `lectura`), en la misma transaccion: las que siguen identicas
+        con las filas bloqueadas se aplican y dejan su entrada de junta
+        (`actor`, o `sv3`); las demas se descartan sin tocar las parejas de
+        ninguno de sus miembros.
         """
         with self._session_factory.create_session() as session:
             try:
                 resumen, plan = self._escribir(session, lectura,
-                                               updates or [], splits or [])
+                                               updates or [], splits or [],
+                                               list(juntas or ()), actor)
                 session.commit()
             except Exception:
                 session.rollback()
@@ -549,12 +630,16 @@ class SqlAlchemyParteRepository:
         return resumen
 
     def _escribir(self, session, lectura: LecturaPasada | None,
-                  updates: list[dict], splits: list[dict]
+                  updates: list[dict], splits: list[dict],
+                  juntas: list[Junta] | None = None,
+                  actor: str | None = None
                   ) -> tuple[ResumenEscritura, PlanRevert]:
-        """Los pasos 1-6 de `escribir_pasada` (design §4.2) en `session`."""
-        filas = self._bloquear_documentos(session, updates, splits)
+        """Los pasos 1-6 de `escribir_pasada` (design §4.2) en `session`,
+        con los 3 bis y 5 bis de F-089 (design §4)."""
+        juntas = juntas or []
+        filas = self._bloquear_documentos(session, updates, splits, juntas)
         por_id = {reg.id: reg for reg, _, _ in filas}
-        crudas = [_fila_huella(reg, aprobado, activo)
+        crudas = [_fila_junta(reg, aprobado, activo)
                   for reg, aprobado, activo in filas]
         parejas = {f["registro_id"]: _pareja_de_fila(f) for f in crudas}
         # 2. Plan fresco, sobre las filas que consulta el revert (F-037).
@@ -564,6 +649,13 @@ class SqlAlchemyParteRepository:
         )
         # 3. Parejas cambiadas desde la lectura (R13, R14).
         cambiadas = _parejas_cambiadas(lectura, crudas)
+        # 3 bis. F-089 (R10): las juntas que siguen identicas con las filas
+        # bloqueadas; las demas, fuera, con las parejas de sus miembros.
+        confirmadas = self._confirmar_juntas(
+            session, lectura, juntas, crudas, plan, parejas, cambiadas)
+        previas = [(j, estado_superviviente(por_id[j.superviviente]),
+                    [fila_completa(por_id[a]) for a in j.absorbidas])
+                   for j in confirmadas]
 
         def _tocable(rid) -> bool:
             p = parejas.get(rid)
@@ -596,6 +688,10 @@ class SqlAlchemyParteRepository:
             if _tocable(rid):
                 session.delete(por_id[rid])
                 borradas += 1
+        # 5 bis. F-089 (R8, R9, R15): la superviviente con lo trabajado del
+        # grupo y las absorbidas fuera (sus `extra_auto` sobran en el 6).
+        absorbidas = (self._aplicar_juntas(session, previas, por_id, actor)
+                      if previas else 0)
         # 6. Splits por pareja, reutilizando sus extras (R2-R5).
         candidatas: dict = defaultdict(list)
         for rid in plan.borrar:
@@ -630,23 +726,102 @@ class SqlAlchemyParteRepository:
         return ResumenEscritura(
             actualizados=actualizados, aplicados=nuevas + reutilizadas,
             nuevas=nuevas, reutilizadas=reutilizadas, borradas=borradas,
-            parejas_cambiadas=len(cambiadas),
+            parejas_cambiadas=len(cambiadas), juntas=len(previas),
+            absorbidas=absorbidas,
         ), plan
+
+    def _confirmar_juntas(self, session, lectura: LecturaPasada | None,
+                          juntas: list[Junta], crudas: list[dict],
+                          plan: PlanRevert, parejas: dict,
+                          cambiadas: set) -> list[Junta]:
+        """Paso 3 bis (R10): replanifica sobre la vista de las filas
+        BLOQUEADAS (la de `leer_pasada`: revert en memoria y
+        `congelada_por_pareja`) y con los repartos en `aplicando` de ahora.
+        Una junta que no sale identica (miembros, superviviente, clave,
+        horas y marcas), o con un miembro de una pareja cambiada (R13), se
+        descarta: las claves de pareja de todos sus miembros pasan a
+        `cambiadas` (hasta que no cambia nada). Devuelve las confirmadas."""
+        if not juntas:
+            return []
+        docs = frozenset(j.documento for j in juntas)
+        nuevas = set(planificar_juntas(
+            _vista_de(crudas, plan), PeticionJuntar(documentos=docs),
+            self._aplicando(session)))
+        leidas = {f["registro_id"]: clave_pareja(f)
+                  for f in (lectura.registros if lectura else [])}
+
+        def _claves(j: Junta) -> set:
+            claves: set = set()
+            for rid in (j.superviviente, *j.absorbidas):
+                if rid in leidas:
+                    claves.add(leidas[rid])
+                if rid in parejas:
+                    claves.add(parejas[rid].clave)
+            return claves
+
+        confirmadas = list(juntas)
+        while True:
+            fuera = [j for j in confirmadas
+                     if j not in nuevas or _claves(j) & cambiadas]
+            if not fuera:
+                return confirmadas
+            for j in fuera:
+                confirmadas.remove(j)
+                cambiadas.update(_claves(j))
+                logger.warning(
+                    "[repo] F-089 junta descartada (cambio durante la "
+                    "pasada): documento=%s superviviente=%s; se junta en la "
+                    "siguiente.", j.documento, j.superviviente)
+
+    @staticmethod
+    def _aplicar_juntas(session, previas: list[tuple], por_id: dict,
+                        actor: str | None) -> int:
+        """Paso 5 bis (R8, R9, R14, R15): por junta confirmada, la
+        superviviente toma `horas` = lo trabajado del grupo, `horas_orig`
+        None, `horas_extra_leidas` y las marcas; las absorbidas se borran
+        (sin papelera, DA4). Una entrada de junta por parte. Devuelve las
+        absorbidas."""
+        por_doc: dict[str, list[tuple]] = defaultdict(list)
+        absorbidas = 0
+        for j, sup_previa, filas_abs in previas:
+            sup = por_id[j.superviviente]
+            sup.horas = j.horas
+            sup.horas_orig = None
+            sup.horas_extra_leidas = j.horas_extra_leidas
+            sup.partida_match_method = j.partida_match_method
+            sup.hora_match_method = j.hora_match_method
+            for rid in j.absorbidas:
+                session.delete(por_id[rid])
+            absorbidas += len(j.absorbidas)
+            por_doc[j.documento].append((sup_previa, filas_abs))
+            logger.info(
+                "[repo] F-089 junta documento=%s superviviente=%s "
+                "absorbidas=%s fecha=%s tipo=%s horas=%s",
+                j.documento, j.superviviente, list(j.absorbidas),
+                j.fecha_int, j.tipo, j.horas)
+        ahora = datetime.now(timezone.utc).isoformat()
+        for documento, juntas_doc in sorted(por_doc.items()):
+            session.add(nueva_entrada(documento, juntas_doc,
+                                      actor=actor or "sv3", ahora=ahora))
+        return absorbidas
 
     @staticmethod
     def _bloquear_documentos(session, updates: list[dict],
-                             splits: list[dict]) -> list[tuple]:
+                             splits: list[dict],
+                             juntas: list[Junta] | None = None
+                             ) -> list[tuple]:
         """Paso 1 (R15, DA6): todas las filas de los partes afectados, con
         `approved` e `is_active`, por `id` y, en PostgreSQL, `FOR UPDATE`.
 
         Afectados: los de las filas candidatas al revert (la consulta de
         siempre de `revert_extras_auto`), los de las bases de los splits y
-        los de las filas de los casados.
+        los de las filas de los casados. F-089: y los de las juntas.
         """
         docs = set(session.scalars(
             select(ParteRegistroOrm.document_id).where(
                 ParteRegistroOrm.extra_auto.is_(True)
                 | ParteRegistroOrm.horas_orig.isnot(None))))
+        docs.update(j.documento for j in juntas or ())
         ids = sorted({int(sp["normal_id"]) for sp in splits}
                      | {int(u["registro_id"]) for u in updates
                         if u.get("registro_id") is not None})

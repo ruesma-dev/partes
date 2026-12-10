@@ -4,7 +4,44 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-080** (2026-12-09, OK del humano: «ok f80»; sin desplegar: sv3). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-089** (2026-12-10, OK del humano: «ok»; sin desplegar: sv3 y sv4). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; sin desplegar: sv3). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+
+## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)
+
+- **Ciclo 2** (review pasada 2): C-3 arreglado (deshacer no deja sin partir la línea que restaura un
+  snapshot con marcas: la extra automática juntada vuelve automática); invariante de deshacer en las
+  nueve acciones (`test_f089_invariante_deshacer.py`, 39 tests; `registro_clase` con la tocada fuera
+  de la junta, por R4). C-4 (partes antes que líneas), O7 (comentario), C-5 (informe con una sola
+  Verificación). Design §7 con enmienda fechada; azure-apps `555ef44` (sin push).
+
+- **Ciclo 1** (review pasada 1): C-1 arreglado (la entrada de junta guarda `horas`/`horas_orig` de la
+  superviviente; deshacer la deja sin partir DESPUÉS del snapshot; test de invariante con snapshot
+  de línea y de parte), C-2 (log sin `description`), O3 (`RepositorioFake` admite `juntas`/`actor`)
+  y O5 (`FOR UPDATE` de las líneas antes de leer las juntas). Design §4/§7 con enmienda fechada;
+  azure-apps `f0bd9a8` (sin push). Desviación 7 del informe corregida. Commits `e2ab9c3`…
+
+- Hechas T1–T17 y T21 (un commit por tarea, `F-089 Tn: …`); `init.sh` en verde (cobertura 99,1 %
+  de 431 líneas). azure-apps `partes.md` en commit aparte `838c2e1` (sin push). T18 (mutación) va
+  en la pasada de campaña; T19–T20 (M1, M0) son del humano/líder. Informe en `progress/impl_F-089.md`.
+- Desviaciones (justificadas en el informe): `Junta.clave` (identidad de R10); `get_registro_documento`
+  en sv4 en vez de cambiar el retorno de `set_registro_partida`/`update_registro` (un test de F-024
+  fija `is True`); relación de juntas ligadas cerrada transitivamente (R20, dos juntas encadenadas);
+  la absorbida se normaliza «sin partir» después del snapshot de la acción; guardianes ajenos
+  ajustados (F-037 claves, F-069 resumen, F-017 recuento de `_actor`, dos de F-042 de deshacer).
+
+## F-089 · spec enmendada (spec-author, 2026-12-09)
+
+- DA1–DA7 decididas por el humano («1ok») como se recomendaban; barrido quitado («quitalo»): M0
+  del 2026-12-09 dio 0 grupos (231 líneas pendientes, 104 partes). M0 se repite tras desplegar
+  (líder, solo lectura). Spec sin barrido, 21 tareas; resumen en `progress/spec_F-089.md`.
+
+## F-089 · spec escrita (spec-author, 2026-12-09; copia `partes-wt-f089`, sin aprobar)
+
+- Spec en `specs/F-089-juntar-lineas-tras-editar/`; resumen para el líder en `progress/spec_F-089.md`.
+- Para validar con el humano: DA1–DA7 de design §10 (pendiente = `sigrid_estado` vacío; alcance
+  por pedido; recálculo suelto tras partida/código/editar línea; borrado físico de la absorbida;
+  barrido por mensaje al worker; junta unida al deshacer de su parte; sin deshacer en «+ Nuevo»).
+- Cruza la frontera solo en lo documental: `azure-apps/partes.md` (T19).
 
 ## F-086 · implementer 2026-12-07 (copia `partes-wt-f086`, rama `feature/F-086-tipo-coherente-con-el-codigo`)
 
@@ -113,6 +150,44 @@ Feature activa: ninguna. Última cerrada: **F-080** (2026-12-09, OK del humano: 
 - Decisiones abiertas para el humano: D1–D7 (`design.md` §11), todas recomendadas en (a). La de
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
+
+## F-089 · done 2026-12-10 (OK del humano: «ok»; copia `partes-wt-f089`; sin desplegar: sv3 y sv4)
+
+- Mergeada en `dev` con `--no-ff`. Falta que el humano despliegue sv3 y después sv4 (el sv3 lleva
+  también F-080). Tras desplegar: M1 (humano, portal, obra 0404, sin aprobar) y M0 (líder, solo lectura).
+- Siguiente: F-081 (decisiones D2 y D9-D14 pendientes del humano; integrar `dev` en su rama).
+
+## F-089 · human_review 2026-12-10 (líder): pasada 3 APPROVED (a4a8d2f); campaña 100 mutantes, 82
+muertos, 16 supervivientes (9 huecos cerrados con tests en 258c8ee, 7 equivalentes), 2 timeouts por bucle;
+evidencias APPROVED (ded54af). init.sh en verde sobre 258c8ee. PARADA 2: espera el OK del humano.
+
+## F-089 · in_review 2026-12-10 (líder): ciclo 2 hecho (C-3, C-4, C-5, O7; 1a16f76..7cfc5dd; azure-apps
+555ef44 sin push). init.sh del implementer en verde sobre dd50522. Pasada 3 (la última: otro
+CHANGES_REQUESTED ⇒ `blocked`).
+
+## F-089 · in_progress, ciclo 2 (ÚLTIMO; líder): pasada 2 CHANGES_REQUESTED (87f5f91): C-3 deshacer una
+`celda_edit` deja manual una extra automática juntada (9 h en vez de 7, reproducido), C-4 orden de bloqueo
+de O5 contra F-061, C-5 informe contradictorio. El invariante de deshacer se extiende a las 9 acciones de
+`undo_log`. Un tercer CHANGES_REQUESTED ⇒ `blocked`.
+
+## F-089 · in_review 2026-12-09 (líder): ciclo 1 hecho (C-1, C-2, O3, O5; hasta 2c9e74b; azure-apps
+f0bd9a8 sin push). El último init.sh del implementer tuvo 1 KO ajeno en la raíz (`test_f059_r9`,
+timeout bajo carga; solo, en verde): lo repite el reviewer. Pasada 2.
+
+## F-089 · in_progress, ciclo 1 (líder): pasada 1 CHANGES_REQUESTED (`progress/review_F-089.md`):
+C-1 deshacer pierde horas de una superviviente partida (reproducido), C-2 log con el nombre del
+trabajador. Se piden también O3 (doble de `escribir_pasada`) y O5 (bloqueo en `_separar_juntas`).
+El arreglo de C-1 puede añadir `horas_orig` a la entrada de junta: detalle técnico dentro de D4,
+sin consulta al humano. Pasada 2: incremental desde 61129cd salvo `undo_last` y `_separar_una`.
+
+## F-089 · in_review 2026-12-09 (líder): implementer terminado en 8fac68e (T1–T17, T21; init.sh en
+verde, cobertura 99,1 % de 431 líneas; azure-apps 838c2e1 sin push). Reviewer pasada 1, `critico`, `xhigh`.
+
+## F-089 · in_progress 2026-12-09 (líder)
+
+- Spec aprobada por el humano el 2026-12-09: DA1–DA7 como se recomendaban («1ok») y barrido
+  quitado («quitalo»; M0 del líder ese día: 0 grupos a juntar en 231 líneas pendientes de 104
+  partes). M0 se repite tras desplegar. Implementer lanzado (`critico`, esfuerzo `high`).
 
 ## F-080 · done 2026-12-09 (OK del humano: «ok f80»; copia `partes-wt-f080`; sin desplegar: sv3)
 

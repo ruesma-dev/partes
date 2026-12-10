@@ -379,6 +379,8 @@ def test_f042_r9_undo_last_devuelve_la_accion_y_los_documentos(
 
 
 def test_f042_r9_otra_accion_sin_documentos(entorno) -> None:
+    """Adaptado por F-089 (R24): deshacer una edicion de linea da ahora
+    los partes de las lineas restauradas, para su recalculo."""
     fabrica = FabricaSesionSqlite()
     sembrar_parte(fabrica, [{"estado": None}])
     repo = ParteReviewRepository(fabrica)
@@ -386,7 +388,7 @@ def test_f042_r9_otra_accion_sin_documentos(entorno) -> None:
     res = repo.undo_last()
     assert res["ok"] is True
     assert res["action"] == "registro_edit"
-    assert res["document_ids"] == []
+    assert res["document_ids"] == ["doc-f004"]
 
 
 def test_f042_r9_sin_nada_que_deshacer_no_hay_accion(entorno) -> None:
@@ -440,6 +442,9 @@ def test_f042_r7_deshacer_sin_cola(montaje) -> None:
 
 
 def test_f042_r8_deshacer_otra_accion_no_publica(montaje) -> None:
+    """Adaptado por F-089 (R16, R24): editar una linea pide ahora un
+    recalculo suelto y deshacerla, uno compartido; ninguno es el de la
+    fecha (lo que este test guarda desde F-042)."""
     cliente, cola, fabrica = montaje()
     linea = _id_linea(fabrica)
     assert cliente.patch(f"/api/registros/{linea}",
@@ -448,8 +453,9 @@ def test_f042_r8_deshacer_otra_accion_no_publica(montaje) -> None:
     r = _undo(cliente)
 
     assert r.status_code == 200 and r.json()["ok"] is True
-    assert "recalculo" not in r.json()
-    assert cola.enviados == []
+    motivos = [p["motivo"] for _q, p in cola.enviados]
+    assert motivos == ["edicion_linea", "deshacer_edicion"]
+    assert not {MOTIVO_CAMBIO_FECHA, MOTIVO_DESHACER_FECHA} & set(motivos)
 
 
 def test_f042_r8_sin_nada_que_deshacer_no_publica(montaje) -> None:
@@ -686,8 +692,9 @@ def _guardar_fecha(casos: list) -> dict:
 
 def _deshacer(casos: list) -> list:
     js = _js()
+    # F-089 (R25): `wireUndo` saca el aviso de `avisoDeshacer`.
     programa = (DOM_JS + "".join(_funcion(js, f) for f in (
-        "estadoRecalculo", "wireUndo"))
+        "estadoRecalculo", "avisoDeshacer", "wireUndo"))
         + UNDO_JS % {"casos": _json.dumps(casos)})
     return _node(programa)
 

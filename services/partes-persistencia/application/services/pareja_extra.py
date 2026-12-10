@@ -217,7 +217,11 @@ class LecturaPasada:
     `registros`: la vista revertida, lo que hoy devolvia
     `fetch_registros_para_recurso` tras el revert. `huellas`: por clave,
     las del estado CRUDO leido (antes del revert en memoria).
+
+    F-089 (R7): `aplicando`, los (recurso, fecha) con un reparto F-046 en
+    `aplicando`; esos dias no se juntan.
     """
 
     registros: list[dict]
     huellas: dict[Clave, frozenset]
+    aplicando: frozenset = frozenset()

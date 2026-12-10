@@ -764,6 +764,47 @@ class ResultadoHora:
 #: F-085 (R10): accion de deshacer de un guardado con cambio de clase.
 ACCION_REGISTRO_CLASE = "registro_clase"
 
+#: F-089: la entrada de `undo_log` que escribe sv3 al juntar lineas
+#: guardadas (una por parte; formato en `tests/fixtures/
+#: f089_entrada_junta.json` de la raiz). No sale en la lista ni en el
+#: contador y nunca se deshace sola (R22): se separa al deshacer la accion
+#: anterior a la que va ligada (R20, DA6).
+ACCION_JUNTAR_LINEAS = "juntar_lineas"
+
+#: F-089 (R24): acciones que restauran lineas y hasta F-089 no pedian
+#: recalculo al deshacerse; ahora piden uno compartido de sus partes.
+ACCIONES_DESHACER_EDICION = frozenset({
+    "registro_edit", "registro_partida", "registro_hora", "parte_obra"})
+
+#: Las columnas de `parte_registros`: la absorbida vuelve entera.
+_COLUMNAS_REGISTRO = tuple(c.name for c in ParteRegistroOrm.__table__.columns)
+
+
+def _payload_de(entrada: UndoLogOrm) -> dict:
+    """El payload JSON de una entrada de deshacer; `{}` si no se lee."""
+    try:
+        payload = json.loads(entrada.payload)
+    except Exception:  # noqa: BLE001
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _ids_de_junta(payload: dict) -> set:
+    """F-089: las lineas de una entrada de junta (supervivientes y
+    absorbidas)."""
+    ids: set = set()
+    for junta in payload.get("juntas") or []:
+        ids.add((junta.get("superviviente") or {}).get("id"))
+        ids.update(a.get("id") for a in junta.get("absorbidas") or []
+                   if isinstance(a, dict))
+    ids.discard(None)
+    return ids
+
+
+def _igual(columna, valor):
+    """`columna = valor` que tambien casa NULL con NULL."""
+    return columna.is_(None) if valor is None else columna == valor
+
 
 @dataclass(frozen=True)
 class ResultadoCorreccion:
@@ -3845,6 +3886,7 @@ class ParteReviewRepository:
             stmt = (
                 select(UndoLogOrm)
                 .where(UndoLogOrm.undone.is_(False))
+                .where(UndoLogOrm.action != ACCION_JUNTAR_LINEAS)   # F-089
                 .order_by(UndoLogOrm.id.desc())
                 .limit(limit)
             )
@@ -4041,8 +4083,15 @@ class ParteReviewRepository:
 
     def count_undo(self) -> int:
         with self._session_factory.create_session() as session:
-            stmt = select(UndoLogOrm).where(UndoLogOrm.undone.is_(False))
-            return len(list(session.execute(stmt).scalars().all()))
+            return self._pendientes_de_deshacer(session)
+
+    @staticmethod
+    def _pendientes_de_deshacer(session) -> int:
+        """Entradas que se pueden deshacer; F-089 (R22): sin las juntas."""
+        return len(list(session.execute(
+            select(UndoLogOrm.id)
+            .where(UndoLogOrm.undone.is_(False))
+            .where(UndoLogOrm.action != ACCION_JUNTAR_LINEAS)).all()))
 
     def undo_last(self, *, actor: str | None = None) -> dict:
         """Deshace la accion no-deshecha mas reciente: restaura el estado
@@ -4069,11 +4118,20 @@ class ParteReviewRepository:
         F-084 (R23): en una `parte_recuperar`, ademas, cada parte de
         `reactivados` que siga activo vuelve a inactivo, salvo el hoy
         congelado (ya contado en `omitidos` por su snapshot).
+
+        F-089 (R20-R24): la entrada es la ultima que no es una junta. Antes
+        de restaurar nada se separan, en la misma transaccion y de la mas
+        nueva a la mas vieja, las juntas posteriores ligadas a ella
+        (`_juntas_ligadas`); las que no se pueden separar cuentan en
+        `omitidos`. Devuelve `lineas_separadas` y `documentos_separados`;
+        en las acciones de `ACCIONES_DESHACER_EDICION`, `document_ids` son
+        tambien los partes de las lineas restauradas.
         """
         with self._session_factory.create_session() as session:
             stmt = (
                 select(UndoLogOrm)
                 .where(UndoLogOrm.undone.is_(False))
+                .where(UndoLogOrm.action != ACCION_JUNTAR_LINEAS)   # F-089
                 .order_by(UndoLogOrm.id.desc())
                 .limit(1)
             )
@@ -4087,7 +4145,14 @@ class ParteReviewRepository:
             except Exception:  # noqa: BLE001
                 payload = {}
             omitidos = 0
+            # F-089 (R20, R21): primero se separan las juntas ligadas, para
+            # que la linea absorbida exista cuando llegue su snapshot.
+            separadas, docs_separados, juntas_omitidas, reinsertadas = (
+                self._separar_juntas(
+                    session, self._juntas_ligadas(session, row, payload)))
+            omitidos += juntas_omitidas
             restauradas: list[ParteRegistroOrm] = []
+            con_marcas: set[int] = set()
             for snap in payload.get("documents", []):
                 doc = session.get(ParteDocumentOrm, snap.get("id"))
                 if doc is None:
@@ -4105,6 +4170,8 @@ class ParteReviewRepository:
                     continue
                 _apply_reg_snapshot(reg, snap)
                 restauradas.append(reg)
+                if any(f in snap for f in _REG_UNDO_MARCAS):
+                    con_marcas.add(reg.id)
             for snap in payload.get("aliases", []):
                 self._apply_alias_snapshot(session, snap)
             celda = None
@@ -4114,15 +4181,23 @@ class ParteReviewRepository:
                 omitidos += creadas_omitidas
             if action == "parte_recuperar":
                 self._deshacer_reactivados(session, payload)
+            # Ciclo 2, C-3: la linea que vuelve con un snapshot CON marcas
+            # (`celda_edit`, `registro_clase`) ya esta como antes de la
+            # accion y coherente con su pareja: no se toca.
+            self._sin_partir(session, reinsertadas - con_marcas)
             row.undone = True
             partes_empleado = _documentos_de(restauradas)
             pares_clase = {(int(_recurso_de(r)), int(r.fecha_int))
                            for r in restauradas
                            if _recurso_de(r) and r.fecha_int}
             session.commit()
-            remaining = len(list(session.execute(
-                select(UndoLogOrm).where(UndoLogOrm.undone.is_(False))
-            ).scalars().all()))
+            remaining = self._pendientes_de_deshacer(session)
+        if separadas or juntas_omitidas:
+            # Ciclo 1, C-2: la accion, no su `description` (lleva el nombre).
+            logger.info(
+                "[undo] F-089 juntas separadas: lineas=%s documentos=%s "
+                "omitidas=%s accion=%s", separadas, docs_separados,
+                juntas_omitidas, action)
         if omitidos:
             logger.info(
                 "[undo] %s fila(s) omitidas por congelacion (%s)",
@@ -4132,9 +4207,16 @@ class ParteReviewRepository:
                "remaining": remaining, "omitidos": omitidos,
                "action": action,
                "document_ids": [snap.get("id")
-                                for snap in payload.get("documents", [])]}
+                                for snap in payload.get("documents", [])],
+               "lineas_separadas": separadas,
+               "documentos_separados": docs_separados}
         if action == "empleado":
             res["document_ids"] = partes_empleado
+        if action in ACCIONES_DESHACER_EDICION:
+            # F-089 (R24): los partes de la accion y los de las lineas
+            # restauradas, para su recalculo.
+            res["document_ids"] = list(dict.fromkeys(
+                res["document_ids"] + partes_empleado))
         if action == ACCION_REGISTRO_CLASE:
             # F-085 (R11): los partes de los dias de las lineas restauradas,
             # de cualquier obra (el grupo que sv3 reparte por dia).
@@ -4202,6 +4284,175 @@ class ParteReviewRepository:
                 continue
             doc.is_active = False
 
+    @staticmethod
+    def _sql_bloqueo_registros(documentos):
+        """Ciclo 1, O5: `SELECT id ... FOR UPDATE` de las lineas de esos
+        partes, por `id` ascendente (el orden del paso 1 de sv3). En SQLite
+        el `FOR UPDATE` desaparece al compilar."""
+        return (
+            select(ParteRegistroOrm.id)
+            .where(ParteRegistroOrm.document_id.in_(sorted(documentos)))
+            .order_by(ParteRegistroOrm.id)
+            .with_for_update()
+        )
+
+    @staticmethod
+    def _juntas_ligadas(session, entrada: UndoLogOrm,
+                        payload: dict) -> list[tuple[UndoLogOrm, dict]]:
+        """F-089 (R20, DA6): las entradas de junta no deshechas posteriores
+        a `entrada` que comparten con ella parte o linea, de la mas nueva a
+        la mas vieja.
+
+        Los partes de la accion son los de sus snapshots de documento, sus
+        `reactivados` y los de sus lineas que existen; sus lineas, las de
+        sus snapshots y sus `creadas` (una absorbida no existe hasta que se
+        reinserta: va por su id). La relacion se cierra: una junta ligada
+        aporta su parte y sus lineas, para que la que absorbio a su
+        superviviente tambien se separe."""
+        ids = {s.get("id") for s in payload.get("registros") or []}
+        ids.update(payload.get("creadas") or [])
+        ids.discard(None)
+        docs = {s.get("id") for s in payload.get("documents") or []}
+        docs.update(payload.get("reactivados") or [])
+        if ids:
+            # Solo columnas: ninguna linea entra aun en la sesion, asi que
+            # nada queda viejo tras esperar el bloqueo de abajo.
+            docs.update(session.scalars(
+                select(ParteRegistroOrm.document_id)
+                .where(ParteRegistroOrm.id.in_(sorted(ids)))))
+        docs.discard(None)
+        if docs:
+            # Ciclo 2, C-4: el parte antes que sus lineas (el orden de
+            # F-061). sv3 no bloquea partes, asi que no espera a nadie.
+            session.execute(
+                ParteReviewRepository._sql_bloqueo_documentos(docs)
+            ).scalars().all()
+            # Ciclo 1, O5: las lineas de esos partes, FOR UPDATE, ANTES de
+            # leer las juntas: si sv3 esta escribiendo una, se espera a su
+            # commit y la lectura de abajo ya la ve.
+            session.execute(
+                ParteReviewRepository._sql_bloqueo_registros(docs)).all()
+        candidatas = [(e, _payload_de(e)) for e in session.execute(
+            select(UndoLogOrm)
+            .where(UndoLogOrm.undone.is_(False))
+            .where(UndoLogOrm.action == ACCION_JUNTAR_LINEAS)
+            .where(UndoLogOrm.id > entrada.id)
+            .order_by(UndoLogOrm.id.desc())).scalars()]
+        ligadas: set[int] = set()
+        cambio = True
+        while cambio:
+            cambio = False
+            for e, p in candidatas:
+                propios = _ids_de_junta(p)
+                if e.id in ligadas or not (p.get("documento") in docs
+                                           or propios & ids):
+                    continue
+                ligadas.add(e.id)
+                docs.add(p.get("documento"))
+                ids |= propios
+                cambio = True
+        return [(e, p) for e, p in candidatas if e.id in ligadas]
+
+    def _separar_juntas(self, session, ligadas: list[tuple[UndoLogOrm, dict]]
+                        ) -> tuple[int, list[str], int, set[int]]:
+        """F-089 (R20, R21): separa cada junta, de la mas nueva a la mas
+        vieja, con sus partes bloqueados. Devuelve `(lineas reinsertadas,
+        partes separados, juntas omitidas, ids a dejar sin partir)`: las
+        absorbidas y las supervivientes. Toda entrada queda deshecha,
+        tambien la omitida."""
+        if not ligadas:
+            return 0, [], 0, set()
+        self._bloquear_documentos(
+            session, [p.get("documento") for _e, p in ligadas])
+        lineas, omitidas = 0, 0
+        documentos: list[str] = []
+        reinsertadas: set[int] = set()
+        for entrada, payload in ligadas:
+            for junta in payload.get("juntas") or []:
+                ids = self._separar_una(session, junta)
+                if ids is None:
+                    omitidas += 1
+                    continue
+                lineas += len(ids) - 1
+                reinsertadas.update(ids)
+                documentos.append(payload.get("documento"))
+            entrada.undone = True
+        return (lineas, list(dict.fromkeys(d for d in documentos if d)),
+                omitidas, reinsertadas)
+
+    @staticmethod
+    def _separar_una(session, junta: dict) -> list[int] | None:
+        """F-089 (R20, R21): una junta. La superviviente vuelve a sus
+        `horas` y `horas_orig` de antes de la junta (ciclo 1, C-1; una
+        entrada sin ellas: a lo trabajado, sin partir), con sus
+        `horas_extra_leidas` y sus marcas, y pierde sus `extra_auto`; cada
+        absorbida vuelve con todas sus columnas y su id. `_sin_partir` las
+        deja a todas sin partir DESPUES de los snapshots de la accion.
+        Devuelve `[superviviente, absorbidas...]`; None (nada se toca) si
+        la superviviente no existe, esta en la papelera o congelada
+        (tambien por su pareja) o el id de una absorbida ya existe."""
+        estado = junta.get("superviviente") or {}
+        absorbidas = [a for a in junta.get("absorbidas") or []
+                      if isinstance(a, dict) and a.get("id") is not None]
+        sup = (session.get(ParteRegistroOrm, estado["id"])
+               if estado.get("id") is not None else None)
+        if (sup is None or sup.deleted_at_utc
+                or _motivo_congelado_reg(sup) is not None):
+            return None
+        pareja = list(session.execute(
+            select(ParteRegistroOrm)
+            .where(ParteRegistroOrm.id != sup.id)
+            .where(_igual(ParteRegistroOrm.document_id, sup.document_id))
+            .where(_igual(ParteRegistroOrm.line_index, sup.line_index))
+            .where(_igual(ParteRegistroOrm.empleado_line_no,
+                          sup.empleado_line_no))
+            .where(_igual(ParteRegistroOrm.fecha_int, sup.fecha_int))
+        ).scalars())
+        miembros = [r for r in pareja if r.extra_auto or (
+            (r.tipo_hora or "").strip().lower() in ("", "normal"))]
+        if any(_motivo_congelado_reg(r) is not None for r in miembros):
+            return None
+        if any(session.get(ParteRegistroOrm, a["id"]) is not None
+               for a in absorbidas):
+            return None
+        if "horas" in estado:
+            sup.horas = estado.get("horas")
+            sup.horas_orig = estado.get("horas_orig")
+        else:
+            # Solo entradas anteriores al ciclo 1 (sin `horas`): nunca se
+            # han escrito en produccion, porque F-089 no se ha desplegado.
+            sup.horas = estado.get("trabajado")
+            sup.horas_orig = None
+        sup.horas_extra_leidas = estado.get("horas_extra_leidas")
+        sup.partida_match_method = estado.get("partida_match_method")
+        sup.hora_match_method = estado.get("hora_match_method")
+        for r in pareja:
+            if r.extra_auto:
+                session.delete(r)
+        for fila in absorbidas:
+            session.add(ParteRegistroOrm(**{
+                c: fila[c] for c in _COLUMNAS_REGISTRO if c in fila}))
+        session.flush()
+        return [sup.id] + [a["id"] for a in absorbidas]
+
+    @staticmethod
+    def _sin_partir(session, ids: set[int]) -> None:
+        """F-089 (R20, ciclo 1 C-1): absorbidas y supervivientes quedan sin
+        partir: `horas` = lo trabajado. Va DESPUES de los snapshots de la
+        accion, que pueden devolverles las `horas` de cuando estaban
+        partidas (la pieza ordinaria); con `horas_orig` aun puesto, lo
+        trabajado no se pierde. Ciclo 2, C-3: `undo_last` no le pasa las
+        restauradas por un snapshot con marcas (su `horas_orig` y su
+        `extra_auto` ya son los de antes de la accion)."""
+        for rid in sorted(ids):
+            reg = session.get(ParteRegistroOrm, rid)
+            if reg is None:
+                continue
+            if reg.horas_orig is not None:
+                reg.horas = reg.horas_orig
+            reg.horas_orig = None
+            reg.extra_auto = False
+
     def _celdas_de(self, session, regs) -> list[ParteRegistroOrm]:
         """F-049: las celdas actuales de esas líneas (normalmente una) más
         las propias líneas, para calcular sus afectadas (R26)."""
@@ -4218,6 +4469,13 @@ class ParteReviewRepository:
         with self._session_factory.create_session() as session:
             r = session.get(ParteRegistroOrm, registro_id)
             return r.recurso_ide if r is not None else None
+
+    def get_registro_documento(self, registro_id: int) -> str | None:
+        """F-089 (R16, R17): el parte de la linea, para pedir su recalculo
+        (None si la linea no existe)."""
+        with self._session_factory.create_session() as session:
+            r = session.get(ParteRegistroOrm, registro_id)
+            return r.document_id if r is not None else None
 
     def get_registro_leido(self, registro_id: int) -> str | None:
         with self._session_factory.create_session() as session:
@@ -5842,6 +6100,8 @@ class ParteReviewRepository:
         now_iso = datetime.now(timezone.utc).isoformat()
         docs_creados = 0
         lineas = 0
+        # F-089 (R17): los partes tocados, en orden, para UN recalculo.
+        tocados: list[str] = []
         # Horas e incidencia son EXCLUYENTES (lo valida tambien el endpoint).
         incidencia = (incidencia_codigo or "").strip().upper() or None
         tipos: list[tuple[str, float]] = []
@@ -5906,6 +6166,8 @@ class ParteReviewRepository:
                     session.add(doc)
                     session.flush()
                     docs_creados += 1
+                if doc.id not in tocados:
+                    tocados.append(doc.id)
 
                 maxli = session.execute(
                     select(func.max(ParteRegistroOrm.line_index)).where(
@@ -5996,7 +6258,8 @@ class ParteReviewRepository:
                     nli += 1
                     lineas += 1
             session.commit()
-        return {"documentos": docs_creados, "lineas": lineas}
+        return {"documentos": docs_creados, "lineas": lineas,
+                "document_ids": tocados if lineas else []}
 
 
 def extras_por_jornada(registros: list["RegistroView"]) -> dict:

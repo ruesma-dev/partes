@@ -56,6 +56,19 @@ MOTIVO_DESHACER_RECUPERAR = "deshacer_recuperar_parte"
 #: que pasa a incidencia o vuelve a horas) o al deshacerlo.
 MOTIVO_CODIGO_INCIDENCIA = "codigo_incidencia"
 MOTIVO_DESHACER_CODIGO_INCIDENCIA = "deshacer_codigo_incidencia"
+#: F-089 (R16, R17, R24, R29): rutas que antes no pedian recalculo (para
+#: que sv3 junte lo guardado) y deshacer que restaura lineas o separa
+#: juntas. Ninguno junta «todo lo activo» (R28): sv3 junta solo en el
+#: parte del mensaje y en los de su pedido.
+MOTIVO_CAMBIO_PARTIDA = "cambio_partida"
+MOTIVO_CAMBIO_CODIGO_HORA = "cambio_codigo_hora"
+MOTIVO_EDICION_LINEA = "edicion_linea"
+MOTIVO_CAMBIO_OBRA = "cambio_obra"
+MOTIVO_ALTA_MANUAL = "alta_manual"
+MOTIVO_NUEVA_EXTRA = "nueva_extra"
+MOTIVO_RESTAURAR_PAPELERA = "restaurar_papelera"
+MOTIVO_DESHACER_EDICION = "deshacer_edicion"
+MOTIVO_DESHACER_JUNTA = "deshacer_junta"
 
 #: Estado del recalculo en la respuesta del portal (`recalculo`).
 ESTADO_PEDIDO = "pedido"

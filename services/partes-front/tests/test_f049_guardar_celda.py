@@ -1270,6 +1270,9 @@ def test_f049_r27_deshacer_todo_congelado_pide_igual_su_documento(montaje):
 
 
 def test_f049_r28_deshacer_otra_accion_no_restaura_marcas(montaje):
+    """Adaptado por F-089 (R16, R24): editar la línea y deshacerlo piden
+    ahora su recálculo (`edicion_linea`, `deshacer_edicion`); lo que este
+    test guarda, que las marcas no se restauran, no cambia."""
     cliente, _repo, fabrica, ids, cola = montaje(_pareja)
     assert cliente.patch(f"/api/registros/{ids['base']}",
                          json={"horas": 7.0},
@@ -1281,8 +1284,9 @@ def test_f049_r28_deshacer_otra_accion_no_restaura_marcas(montaje):
     base = _fila(fabrica, ids["base"])
     assert (base.horas, base.horas_orig) == (8.0, 5.0)
     assert cuerpo["action"] == "registro_edit"
-    assert "recalculo" not in cuerpo and "afectadas" not in cuerpo
-    assert cola.enviados == []
+    assert "afectadas" not in cuerpo
+    assert [p["motivo"] for _q, p in cola.enviados] == [
+        "edicion_linea", "deshacer_edicion"]
     assert "creadas" not in json.loads(_undos(fabrica)[0].payload)
 
 

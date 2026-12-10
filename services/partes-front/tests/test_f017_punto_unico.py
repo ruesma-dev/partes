@@ -293,7 +293,11 @@ def test_f017_todos_los_puntos_de_escritura_usan_el_helper() -> None:
     el 2026-11-27): veinticinco. Y la de
     `POST /api/registros/corregir-clase` (F-086 R9: firma el
     `solicitado_por` del recalculo que pide la correccion automatica del
-    tipo; spec aprobada por el humano el 2026-12-07): veintiseis.
+    tipo; spec aprobada por el humano el 2026-12-07): veintiseis. Y las
+    siete de F-089 (R16, R17: firman el `solicitado_por` del recalculo que
+    ahora piden obra, extra de la matriz, codigo de hora sin cambio de
+    clase, partida y edicion de linea, las dos de restaurar y «+ Nuevo»;
+    spec aprobada por el humano el 2026-12-09): treinta y tres.
 
     Las nueve: aprobar documento, borrar documento, borrar linea, borrar
     obra, borrar trabajador, alta manual, preflight, aprobar sincrono y
@@ -306,4 +310,4 @@ def test_f017_todos_los_puntos_de_escritura_usan_el_helper() -> None:
     encargan los tests de R11.
     """
     fuente = _fuente(APP)
-    assert fuente.count("_actor(request)") == 26
+    assert fuente.count("_actor(request)") == 33

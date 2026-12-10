@@ -264,12 +264,13 @@ def test_f068_r19_deshacer_reasignacion_por_ids() -> None:
 
 
 def test_f068_r19_otras_acciones_como_hoy() -> None:
-    """Una edición de horas no guarda snapshots de documento: sigue
-    devolviendo `document_ids` vacío (solo `empleado` cambia)."""
+    """Una edición de horas no guarda snapshots de documento. Adaptado por
+    F-089 (R24): `document_ids` son ahora los partes de las líneas
+    restauradas, para su recálculo (`deshacer_edicion`)."""
     fabrica = FabricaSesionSqlite()
     ids = sembrar_parte(fabrica, [{"estado": None}], document_id="d-1")
     repo = ParteReviewRepository(fabrica)
     assert repo.update_registro(registro_id=ids[0], horas=3.0)
     res = repo.undo_last(actor="ana")
     assert res["action"] != "empleado"
-    assert res["document_ids"] == []
+    assert res["document_ids"] == ["d-1"]

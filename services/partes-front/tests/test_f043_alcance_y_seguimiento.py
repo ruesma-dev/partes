@@ -503,13 +503,16 @@ def test_f043_r12_deshacer_la_fecha_marca_otro_pedido(parte) -> None:
 
 
 def test_f043_r12_deshacer_otra_accion_no_marca(parte) -> None:
+    """Adaptado por F-089: editar la linea pide un recalculo SUELTO, que
+    no marca (R16, DA3); deshacerla pide uno compartido, que si (R24)."""
     cliente = _cliente(parte, cola=ColaFake())
     with parte.create_session() as s:
         reg_id = s.execute(select(ParteRegistroOrm.id)).scalar_one()
     assert cliente.patch(f"/api/registros/{reg_id}", json={"horas": 6.0},
                          headers=CABECERA).status_code == 200
-    _undo(cliente)
     assert _marca(parte) == (None, None, None, None)
+    _undo(cliente)
+    assert UUID4.match(_marca(parte)[0])
 
 
 def test_f043_r12_marcar_en_el_repositorio(parte) -> None:
@@ -660,9 +663,11 @@ def test_f043_r16_las_respuestas_y_el_mensaje_no_cambian(parte) -> None:
     cliente = _cliente(parte, cola=cola)
     assert set(_patch(cliente).json()) == {"ok", "fecha", "fecha_int",
                                            "recalculo"}
+    # F-089 (R23): deshacer gana `lineas_separadas` y `documentos_separados`.
     assert set(_undo(cliente).json()) == {
         "ok", "description", "remaining", "omitidos", "action",
-        "document_ids", "recalculo"}
+        "document_ids", "recalculo", "lineas_separadas",
+        "documentos_separados"}
     for _nombre, mensaje in cola.enviados:
         assert set(mensaje) == {"tipo", "motivo", "document_id",
                                 "solicitado_por", "solicitado_at_utc"}

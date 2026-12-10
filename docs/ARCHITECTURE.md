@@ -234,6 +234,31 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    sumando `horas` y `horas_extra_leidas`; dos partidas distintas siguen
    siendo dos líneas. Va en memoria, tras casar y antes de guardar
    (`juntar_lineas.py`, best-effort). Solo ingestas nuevas.
+   **F-089 · juntar también lo guardado**: la pasada de recálculo de sv3
+   junta con la misma regla las líneas **pendientes** (parte activo y no
+   aprobado, línea sin `sigrid_estado`, fuera de la papelera, no
+   `extra_auto` ni congelada por su pareja) del mismo parte, recurso, día,
+   obra, tipo, código de hora y partida. Alcance (DA2): solo el parte del
+   mensaje y los que llevan su pedido aún sin terminar
+   (`documentos_del_pedido`); la ingesta no junta lo guardado y **no hay
+   barrido** de toda la base. Va dentro de la transacción única de F-069,
+   antes del casado y del reparto: la superviviente es la de menor
+   (`line_index`, `id`) y se queda con la suma de lo trabajado, las
+   absorbidas se **borran** y su fila entera va a una entrada
+   `juntar_lineas` de `undo_log` (una por parte; formato en
+   `tests/fixtures/f089_entrada_junta.json`). Un día con reparto
+   `aplicando` no se junta; si sv4 cambió el grupo entre lectura y
+   escritura, esa junta se descarta (WARNING). Si planificar o aplicar
+   falla, la pasada reparte sin juntar. Interruptor `JUNTAR_GUARDADAS`
+   (sv3, encendido por defecto). Para que haya pasada, sv4 pide ahora
+   recálculo **suelto** (sin dejar el parte «recalculando») al cambiar
+   partida, código de hora sin cambio de clase, tipo u horas de una línea,
+   y **con seguimiento** al cambiar la obra, «+ Nuevo», la extra de la
+   matriz y restaurar de la papelera. Las entradas de junta no salen en
+   «Deshacer»: deshacer una acción separa antes, de la más nueva a la más
+   vieja, las juntas posteriores ligadas a ella por parte o por línea
+   (reinserta las absorbidas con su `id`, sin partir; las no separables
+   cuentan en `omitidos`) y pide el recálculo de esos partes.
    **F-046 · reajuste en Sigrid al aprobar** (interruptor `REPARTO_REAJUSTE`
    de sv3, apagado por defecto: apagado, todo es F-045). Lo congelado se
    divide en **reajustable** (`registrado`, o solo por parte aprobado) y

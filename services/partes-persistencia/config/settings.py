@@ -148,6 +148,13 @@ class Settings(BaseSettings):
     candado_espera_s: float = Field(300.0, alias="CANDADO_CONCILIAR_ESPERA_S")
 
     # ------------------------------------------------------------ #
+    # F-089 · juntar lo ya guardado en la pasada de recalculo (R13).
+    # INTERRUPTOR encendido por defecto; `false` deja la pasada como
+    # antes de F-089 (ninguna junta, ninguna entrada `juntar_lineas`).
+    # ------------------------------------------------------------ #
+    juntar_guardadas: bool = Field(True, alias="JUNTAR_GUARDADAS")
+
+    # ------------------------------------------------------------ #
     # F-051 · lectura dudosa (DA2 = C). INTERRUPTOR encendido por
     # defecto: un parte con alguna fila con horas y alguna fila con
     # trabajador sin horas ni incidencia va a revision (`tabla_dispersa`).
