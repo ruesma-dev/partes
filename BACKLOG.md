@@ -9,7 +9,7 @@ Resumen: **83 features**, 17 abiertas y 66 terminadas. Por columna: 1 en Review,
 
 | # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-089 | Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados | reviewer | specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto) | 1 | critico | `feature/F-089-juntar-lineas-tras-editar` |
+| F-089 | Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados | humano | specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto) | 1 | critico | `feature/F-089-juntar-lineas-tras-editar` |
 
 ## Blocked
 
@@ -127,7 +127,7 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-089 · Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados
 
-estado **en QA / revisión** · spec aprobada el 2026-12-09 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-089-juntar-lineas-tras-editar`
+estado **en revisión humana** · spec aprobada el 2026-12-09 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-089-juntar-lineas-tras-editar`
 
 **Spec**: specs/F-089-juntar-lineas-tras-editar/ (2026-12-09; decidido por el humano: DA1–DA7 como se recomendaban, «1ok»; barrido quitado, «quitalo»: DA5 sin objeto)
 

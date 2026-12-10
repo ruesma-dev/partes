@@ -151,6 +151,10 @@ Feature activa: **F-089** (`critico`, copia `partes-wt-f089`). Última cerrada: 
   más peso: D1 (si «añadir» se abre también a la línea enlazada). Antes de enseñarla, el líder pasa
   M0 (`design.md` §7, solo lectura en `partes`).
 
+## F-089 · human_review 2026-12-10 (líder): pasada 3 APPROVED (a4a8d2f); campaña 100 mutantes, 82
+muertos, 16 supervivientes (9 huecos cerrados con tests en 258c8ee, 7 equivalentes), 2 timeouts por bucle;
+evidencias APPROVED (ded54af). init.sh en verde sobre 258c8ee. PARADA 2: espera el OK del humano.
+
 ## F-089 · in_review 2026-12-10 (líder): ciclo 2 hecho (C-3, C-4, C-5, O7; 1a16f76..7cfc5dd; azure-apps
 555ef44 sin push). init.sh del implementer en verde sobre dd50522. Pasada 3 (la última: otro
 CHANGES_REQUESTED ⇒ `blocked`).
