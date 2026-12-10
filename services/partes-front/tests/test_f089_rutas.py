@@ -153,6 +153,7 @@ def test_f089_r16_editar_linea_pide_recalculo_suelto(portal) -> None:
     cliente, fabrica, ids, cola = portal()
     r = _editar(cliente, ids[2])
     assert r.status_code == 200 and r.json()["recalculo"] == "pedido"
+    assert r.json()["ok"] is True and r.json()["registro_id"] == ids[2]
     (m,) = _mensajes(cola)
     assert (m["motivo"], m["document_id"]) == (rp.MOTIVO_EDICION_LINEA,
                                                "doc-b")

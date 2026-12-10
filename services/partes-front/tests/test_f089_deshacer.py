@@ -675,3 +675,79 @@ def test_f089_c4_bloquea_el_parte_antes_que_sus_lineas(montaje) -> None:
     lineas = next(i for i, q in enumerate(sentencias)
                   if q.startswith(BLOQUEO_LINEAS))
     assert partes < lineas
+
+
+# ========= T18 (mutacion): las reglas de `_juntas_ligadas` y R21 ======== #
+
+def _ligadas(fabrica, payload: dict) -> list[int]:
+    """Las juntas que `_juntas_ligadas` liga a una entrada con ese payload
+    (la entrada es la de menor id: todas las juntas son posteriores)."""
+    with fabrica.create_session() as s:
+        accion = s.execute(select(UndoLogOrm).where(
+            UndoLogOrm.action != "juntar_lineas")).scalars().first()
+        return [e.id for e, _p in ParteReviewRepository._juntas_ligadas(
+            s, accion, payload)]
+
+
+def test_f089_t18_liga_por_el_snapshot_de_documento(montaje) -> None:
+    """Design §7: los partes de la accion incluyen los de sus snapshots de
+    documento, aunque ninguna de sus lineas siga existiendo."""
+    fabrica, repo, (a, b, _c) = montaje
+    _cambiar_partida(repo, b)
+    junta = _juntar(fabrica, a, [b])
+    assert _ligadas(fabrica, {"documents": [{"id": "doc-a"}]}) == [junta]
+    assert _ligadas(fabrica, {"documents": [{"id": "doc-b"}]}) == []
+
+
+def test_f089_t18_liga_por_el_id_de_la_superviviente(montaje) -> None:
+    """Design §7: una junta va con la accion si alguno de SUS ids (tambien
+    el de la superviviente) esta en los snapshots, aunque esa linea ya no
+    este y su parte no sea de la accion."""
+    fabrica, repo, (a, b, _c) = montaje
+    _cambiar_partida(repo, b)
+    junta = _juntar(fabrica, a, [b], documento="doc-otro")
+    with fabrica.create_session() as s:
+        s.delete(s.get(ParteRegistroOrm, a))
+        s.commit()
+    assert _ligadas(fabrica, {"registros": [{"id": a}]}) == [junta]
+    assert _ligadas(fabrica, {"registros": [{"id": 999}]}) == []
+
+
+def _en_la_fila_de(fabrica, rid: int, **campos) -> None:
+    """Una linea mas en la fila del parte de `rid` (misma clave de pareja:
+    parte, `line_index`, `empleado_line_no` y fecha), congelada."""
+    with fabrica.create_session() as s:
+        ref = s.get(ParteRegistroOrm, rid)
+        otra = ParteRegistroOrm(**{c: getattr(ref, c) for c in COLUMNAS
+                                   if c != "id"})
+        otra.sigrid_estado = "registrado"
+        for k, v in campos.items():
+            setattr(otra, k, v)
+        s.add(otra)
+        s.commit()
+
+
+def test_f089_t18_r21_base_congelada_en_la_pareja_no_se_separa(montaje
+                                                               ) -> None:
+    """R21 (desviacion 8): una base ordinaria congelada en la pareja de la
+    superviviente es miembro: la junta no se separa."""
+    fabrica, repo, (a, b, _c) = montaje
+    _cambiar_partida(repo, b)
+    _juntar(fabrica, a, [b])
+    _en_la_fila_de(fabrica, a, tipo_hora="normal", horas=1.0, hora_ide=9)
+    res = repo.undo_last(actor=ACTOR)
+    assert (res["lineas_separadas"], res["omitidos"]) == (0, 1)
+    assert _reg(fabrica, b) is None
+
+
+def test_f089_t18_r21_extra_manual_congelada_no_es_de_la_pareja(montaje
+                                                                ) -> None:
+    """R21 (desviacion 8): una extra MANUAL congelada en la misma fila no
+    es miembro de la pareja (F-037): la junta se separa igual."""
+    fabrica, repo, (a, b, _c) = montaje
+    _cambiar_partida(repo, b)
+    _juntar(fabrica, a, [b])
+    _en_la_fila_de(fabrica, a, tipo_hora="extra", horas=1.0, hora_ide=2)
+    res = repo.undo_last(actor=ACTOR)
+    assert (res["lineas_separadas"], res["omitidos"]) == (1, 0)
+    assert _reg(fabrica, b) is not None

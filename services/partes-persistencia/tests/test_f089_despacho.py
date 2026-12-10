@@ -243,9 +243,11 @@ class ConciliadorOpaco:
 
     def __init__(self) -> None:
         self.llamadas = 0
+        self.kwargs: list[dict] = []
 
-        def conciliar_todos(*_a, **_k):
+        def conciliar_todos(*_a, **k):
             self.llamadas += 1
+            self.kwargs.append(k)
             return {"registros": 0}
         conciliar_todos.__signature__ = "no es una firma"
         self.conciliar_todos = conciliar_todos
@@ -259,3 +261,4 @@ def test_f089_r11_conciliador_con_kwargs_recibe_la_peticion() -> None:
 def test_f089_r11_firma_ilegible_se_llama_sin_peticion() -> None:
     c = _correr(_mensaje(), conciliador=ConciliadorOpaco())
     assert c.llamadas == 1
+    assert c.kwargs == [{}]    # T18: sin `juntar`, aunque admita **kwargs

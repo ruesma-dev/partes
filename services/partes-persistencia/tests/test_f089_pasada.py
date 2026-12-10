@@ -623,3 +623,61 @@ def test_f089_o3_repositorio_fake_admite_juntas_y_actor() -> None:
                                [], juntas=[junta], actor=ACTOR)
     assert res.actualizados == 0
     assert repo.juntas == [junta] and repo.actores == [ACTOR]
+
+
+# ========== T18 (mutacion): huecos que dejo vivos la campana ============ #
+
+def test_f089_t18_entrada_trabajado_cero_es_el_de_la_junta() -> None:
+    """El `trabajado` de la entrada es el MISMO que sumo la junta
+    (`juntar_lineas.trabajado`): un `horas_orig` de 0 cuenta como valor,
+    no como «sin partir»."""
+    from application.services.juntar_lineas import trabajado
+
+    reg = _reg(id=101, horas=3.0, horas_orig=0.0)
+    estado = ej.estado_superviviente(reg)
+    assert estado["trabajado"] == 0.0
+    assert estado["trabajado"] == trabajado(ej.fila_completa(reg))
+
+
+def test_f089_t18_escritura_sin_contadores_de_junta_da_cero() -> None:
+    """R14: una escritura que no trae `juntas` ni `absorbidas` (la forma
+    anterior a F-089) cuenta 0 y 0, no inventa una junta."""
+    from types import SimpleNamespace
+
+    from tests.dobles import RepositorioFake
+
+    class RepoForma069(RepositorioFake):
+        def escribir_pasada(self, lectura, updates, splits, **_k):
+            super().escribir_pasada(lectura, updates, splits)
+            return SimpleNamespace(actualizados=0, aplicados=0, nuevas=0,
+                                   reutilizadas=0, borradas=0,
+                                   parejas_cambiadas=0)
+
+    fabrica = FabricaSesionSqlite()
+    res = _conciliador(fabrica, repo=RepoForma069([])).conciliar_todos(
+        juntar=PET)
+    assert (res["juntas"], res["absorbidas"]) == (0, 0)
+
+
+def test_f089_t18_r10_pareja_leida_de_un_miembro_que_ya_no_esta(
+        caplog) -> None:
+    """R10 (desviacion 2): la junta descartada mete en `cambiadas` las
+    parejas de TODOS sus miembros, tambien la que tenia en la LECTURA uno
+    que ya no esta (otra pasada lo absorbio entre leer y escribir). Esa
+    extra manual va sola en su fila: no es miembro de pareja y su clave no
+    cambia de huella, asi que solo la lectura la aporta."""
+    fabrica = FabricaSesionSqlite()
+    _a, _e1, e2 = sembrar(fabrica, [
+        base(4.0, li=0), extra(1.0, li=0, auto=False),
+        extra(1.0, li=1, auto=False)])
+    repo = SqlAlchemyParteRepository(fabrica)
+
+    def _absorbida_por_otra(f):
+        with f.create_session() as s:
+            s.delete(s.get(ParteRegistroOrm, e2))
+            s.commit()
+    _cambiar_tras_leer(repo, fabrica, _absorbida_por_otra)
+    with caplog.at_level(logging.INFO):
+        res = _conciliador(fabrica, repo=repo).conciliar_todos(juntar=PET)
+    assert (res["juntas"], res["absorbidas"]) == (0, 0)
+    assert "parejas_cambiadas=2" in caplog.text
