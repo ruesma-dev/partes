@@ -104,10 +104,7 @@ Revisión completa (pasada 1), contra `dev...c8844034` (merge-base `28d8d13a`). 
 
 | Req. | Test (servicio) |
 |---|---|
-| R1 | `test_f092_r1_*` (sv3): literal, literal gana a la forma, ambiguo no sigue, vacío |
-| R2–R4 | `test_f092_r2_forma_partida`, `r2_*prefijo*`, `r3_casos_medidos_casan_por_forma`, `r4_*` (sv3) |
-| R5, R6 | `test_f092_r5_*`, `r5_r6_capitulo_uno`, `r6_sin_el_uno_pegado_no_es_capitulo` (sv3) |
-| R7, R8 | `test_f092_r7_*`, `r8_norm_cod_y_clave_partida_intactos` (sv3) |
+| R1–R8 | `test_f092_r1_*` a `r8_*` en `test_f092_partida_normalizada.py` (sv3), con los casos medidos |
 | R9, R10 | `test_f092_r9_*` (incluido el repositorio sobre SQLite), `r10_*`, `r9_r10_*_de_punta_a_punta` (sv3) |
 | R11 | `test_f092_r11_*` en sv1, sv2 y sv3, con `tests/fixtures/f092_fotos.json` |
 | R12–R17 | `test_f092_r12_*` a `r17_*` en `test_f092_mime_imagen.py` (sv2) |
@@ -129,23 +126,15 @@ Revisión completa (pasada 1), contra `dev...c8844034` (merge-base `28d8d13a`). 
 
 ## Observaciones (no bloquean)
 
-- El script de secretos ahora necesita permiso de **lectura** de secretos en el Key Vault, y antes
-  bastaba con escribir, porque lee el valor anterior (design §6). Con solo permiso de escritura, se
-  para antes de subir nada («No se pudo leer el valor anterior… (HTTP 403)»). Conviene que el README lo diga.
-- `Test-FormaSecreto` valida `GRAPH-KEY` recortada (`Trim`), pero se sube tal cual se tecleó. Unos
-  blancos alrededor de un JSON no rompen `json.loads`, así que el riesgo es bajo.
-- `-Quitar` no es idempotente: `az resource delete` sobre una regla que ya no existe sale ≠ 0 y lanza.
-  R39 solo pide idempotencia para `-Aplicar`.
-- Hojas como `CI0.x` tienen la forma `('CI','0',…)`. Una lectura sin candidato literal puede casar con
-  ellas por forma («CT 0 10» con una hoja `CI0.10`, si existiera). Las hojas de M0 no lo producen y el
-  riesgo consta en design §11.
+- El script de secretos ahora necesita permiso de **lectura** en el Key Vault (lee el valor anterior):
+  con solo escritura se para sin subir nada (HTTP 403). Conviene que el README lo diga.
+- `GRAPH-KEY` se valida recortada (`Trim`) y se sube tal cual; riesgo bajo (`json.loads` tolera blancos).
+- `-Quitar` no es idempotente (`az resource delete` sobre algo que ya no existe lanza); R39 no lo pide.
+- Una hoja `CI0.x` tiene forma `('CI','0',…)`: «CT 0 10» casaría con una `CI0.10` si existiera (design §11).
 
 ## Propuesta de automejora (para el humano; no aplicada)
 
-- **Mover la regla «MANUAL en `current.md`» a una puerta de `init.sh`.** Es el cuarto rechazo seguido
-  por el mismo papeleo (F-082, F-084, F-090 y F-092): `init.sh` podría avisar cuando `tasks.md` tiene
-  tareas `MANUAL` abiertas y la sección de la feature en `current.md` no nombra su `Tn`. Así no gasta
-  un ciclo de reviewer.
-- **Que `infra` declare `comando_tests` en `harness/servicios.json`**, o que se documente que sus tests
-  viven en la raíz. `init.sh` avisa «NADIE está comprobando los tests de infra», y no es cierto para
-  F-092: `tests/test_f092_infra_*.py` corren en la suite de la raíz.
+- **«MANUAL en `current.md`» como aviso de `init.sh`** (cuarto rechazo por lo mismo: F-082, F-084, F-090,
+  F-092): avisar si `tasks.md` tiene `MANUAL` abiertas que la sección de `current.md` no nombra.
+- **`infra` en `harness/servicios.json`**: `init.sh` dice «NADIE está comprobando los tests de infra», y
+  `tests/test_f092_infra_*.py` sí corren en la suite de la raíz.
