@@ -12,8 +12,8 @@ produccion (puerta DA12, M2 y M3 de la guia de despliegue):
   - R30: marca ``INCOMPLETO`` (menos de ``--festivos-minimos`` festivos en
     el ano; por defecto el de settings o 1) y ``FALTAN DEL RESPALDO`` (le
     falta algun festivo NACIONAL del respaldo; F-090: los dias anadidos en
-    «festivos» del JSON se ven en la columna, sin marca). Con un ``FALTAN DEL RESPALDO`` no se
-    enciende; con un ``INCOMPLETO``, a RRHH.
+    «festivos» del JSON se ven en la columna, sin marca). Con un
+    ``FALTAN DEL RESPALDO`` no se enciende; con un ``INCOMPLETO``, a RRHH.
   - R32: con ``--impacto``, lee las lineas de los partes activos
     (``fetch_registros_para_recurso``), pide los festivos de cada DNI con
     el adaptador de la ingesta (``FestivosSesameHr``: DNI fuera del indice

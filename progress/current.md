@@ -12,6 +12,9 @@ Feature activa: **F-090** (in_progress desde 2026-12-11, copia `partes-wt-f090`)
   marcan a la vez los calendarios de Sesame de Madrid, Sevilla y Tomares; ni el 24 ni el 31 de diciembre.
 - Medido en producción el 2026-12-11 sobre esos cinco días: sin Sesame y sin registrar solo hay dos
   líneas, 26811 y 26812 (0678, 7-dic, 16 h). Son las que cambian.
+- Implementer 2026-12-11: T1–T3 hechas. Hallazgo: el JSON NO estaba en git (`*.json` en el `.gitignore`
+  de sv3; solo existía en la copia principal). Entra con una excepción en ese `.gitignore`. Informe en
+  `progress/impl_F-090.md`; falta la campaña de mutación (la lanza el líder).
 - F-077: M4 lanzada por el humano el 2026-12-11 (sv3 `r20261211105930`, sv4 `r20261211110056`).
 
 ## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)
