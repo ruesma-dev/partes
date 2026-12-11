@@ -21,6 +21,30 @@ Feature activa: **F-092** (in_progress desde 2026-12-11, copia `partes-wt-f092`)
 
 - Aprobada con D1 a, D5 a, D6 a, D7 (avisos solo al humano, nunca en el repo) y D9 a. Retirada la reparación (R20–R29, T1–T4, T22 y M2):
   no se recupera ni reprocesa nada de lo del 2026-12-11. Las anotaciones de abajo sobre «roto y por reparar» quedan como historia.
+- Implementer terminado (82cbd909, `init.sh` en verde, cobertura 100 % de 65 líneas); review pasada 1
+  CHANGES_REQUESTED solo por estas MANUAL (C4). Detalle de cada una en `progress/spec_F-092.md`.
+- MANUAL pendientes (ninguna la lanza un agente sin permiso expreso):
+  - **T21 · M0 repetida (líder, solo lectura)**, tras desplegar sv3 y la siguiente ingesta, en la base
+    `partes`:
+    `SELECT r.obra_codigo, r.partida, r.sigrid_estado, count(*) AS lineas FROM parte_registros r JOIN parte_documents d ON d.id = r.document_id WHERE d.is_active AND r.partida_match_method = 'sin' AND COALESCE(r.partida, '') <> '' GROUP BY 1, 2, 3 ORDER BY 1, 2;`
+    Esperado: desaparecen «C1.8» y «CT.2.8» de la 0721 si no están congeladas; las registradas de la
+    0720 («CT. 1. 8», «CT.1.8», «CT. 1. 3», «CT 0 10») siguen. Resultado en `progress/manual_F-092.md`.
+  - **T24 · M3 (humano)**, desde `infra`: `. .\00_vars_partes.ps1` y
+    `.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar`. Con el JSON bueno dice que vale; con el
+    mismo texto sin comillas lo rechaza. No sube nada.
+  - **T25 · M4 (humano)**, desde `infra`, con su correo (D7; nunca en el repo):
+    `.\add_alertas_partes.ps1 -Correos "<su correo>"` (simulación, `what-if`) y después
+    `.\add_alertas_partes.ps1 -Correos "<su correo>" -Aplicar`. Esperado: un grupo `ag-partes-avisos`
+    y tres reglas; Azure manda un correo de alta. Vuelta atrás: `.\add_alertas_partes.ps1 -Quitar`.
+  - **T26 · M5 (humano, cuando él decida; hora de poco uso, no de madrugada)**:
+    `az postgres flexible-server restart -g rg-albaranes-dev -n psql-albaranes-rs9k2`. Después,
+    `SHOW max_connections;` da 350, `SELECT datname, count(*) FROM pg_stat_activity WHERE datname IS NOT NULL GROUP BY 1 ORDER BY 2 DESC;`
+    muestra sesiones de cada base y el portal abre una obra. Vuelta atrás:
+    `az postgres flexible-server parameter set -g rg-albaranes-dev -s psql-albaranes-rs9k2 -n max_connections --value 50`
+    y otro reinicio.
+  - **T27 · M6 (humano)**, tras `.\redeploy_partes.ps1 -Solo sv2` y `-Solo sv3`: enviar al buzón una
+    foto `.jpeg` y otra `.png` de un parte de la obra 0404. Esperado: entran las dos, se ven en el
+    portal y «Abrir en SharePoint» abre cada imagen. Después, los partes a la papelera.
 
 - Incidente del 2026-12-11: GRAPH-KEY sobrescrita a las 10:05; sv1 caído de 10:34 a 12:49. El humano
   restauró la versión de junio a las 12:46 y el líder refrescó la referencia y reinició sv1, sv3 y sv4
