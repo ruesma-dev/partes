@@ -1,0 +1,38 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-090",
+ "sha": "cc63b4284bf7628f7bd6826ccfca96f865414be2",
+ "nivel": "critico",
+ "regla": {
+  "por_linea": true,
+  "fraccion": 0.6,
+  "suelo": 100,
+  "techo": 300,
+  "origen": "nivel"
+ },
+ "semilla": 20261030,
+ "generados": 3,
+ "candidatos": 2,
+ "evaluados": [
+  {
+   "fichero": "services/partes-persistencia/contrastar_festivos_sesame.py",
+   "linea": 245,
+   "col": 8,
+   "operador": "aritmetico",
+   "original": "out += [\"\", \"`FALTAN DEL RESPALDO` (algun festivo nacional): no se \"",
+   "mutado": "out -= [\"\", \"`FALTAN DEL RESPALDO` (algun festivo nacional): no se \"",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/calendario/json_calendario_laboral.py",
+   "linea": 157,
+   "col": 60,
+   "operador": "entero",
+   "original": "return fecha_iso in self._nacionales(int(fecha_iso[:4]))",
+   "mutado": "return fecha_iso in self._nacionales(int(fecha_iso[:5]))",
+   "veredicto": "muerto"
+  }
+ ]
+}
