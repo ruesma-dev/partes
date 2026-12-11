@@ -67,28 +67,31 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `return None, 1`
 - Juicio: MEDIDO
 
-#### Análisis del implementer
+#### Análisis del implementer (corregido por el líder tras la pasada de evidencias)
 
-> Por qué ningún test lo caza: es un **mutante equivalente**. `_buscar` solo
-> devuelve `vistos` para decidir si se pasa al paso siguiente, y con objetivo
-> vacío el resultado final es `(None, None)` igual: (1) en el paso `literal`,
-> `norm_cod(leida)` vacío hace parar ya (mutante) o seguir (original); pero
-> `forma_partida` parte en los mismos grupos que `norm_cod` (mismo separador
-> ASCII, mayúsculas antes, `C|`→`CI` solo con una `C` que ya es grupo), así que
-> también sale vacía, ve 0 candidatos, y `_capitulo_uno` con `norm_cod` vacío
-> da `None` → `(None, None)`. (2) En el paso `forma` el objetivo solo es vacío
-> si el literal ya lo era (caso 1). (3) En el paso `capitulo` el objetivo nunca
-> es vacío (`("CI", "1", n)`) y su `vistos` se descarta.
-> Reproducción a mano (C4 bis): un script fuera del repo (`equiv_f092.py`, en el scratchpad de la sesión)
-> sustituye `_buscar` por la versión mutada y compara `_match_codigo_leido`
-> con la original sobre todas las cadenas de hasta 3 caracteres de
-> `0123C1ILJT|.- aAxñ` más 20.000 aleatorias de 4-9 (semilla 20261211), 20
-> juegos de hojas (vacío, `cod` `None`/`""`/`-`, CI, prefijos, mixtos) y
-> `congelada` × `partida_actual`: `casos=2512800 entradas=26175
-> con_objetivo_vacio=181 diferencias=0`.
-> Decisión: **equivalente**, sin test (ningún comportamiento de la spec lo
-> distingue). Nivel `critico`: la justificación necesita la aceptación del
-> humano (PARADA 2).
+> **No es equivalente: superviviente aceptado por riesgo, pendiente de que lo acepte el humano en
+> la PARADA 2.** La primera versión de este análisis lo declaraba equivalente; el reviewer de
+> evidencias encontró un contraejemplo.
+>
+> Contraejemplo: un código leído sin ningún carácter alfanumérico ASCII pero con uno no ASCII cuya
+> mayúscula sí es ASCII (`ß`, `ı`, `ﬁ`, `ſ`). `norm_cod` parte en grupos antes de pasar a
+> mayúsculas y da vacío; `forma_partida` pasa a mayúsculas antes de partir (`ß` → `SS`) y no.
+> Con objetivo vacío, el original (`vistos` 0) sigue al paso `forma`; el mutante (`vistos` 1) se
+> para. `_match_codigo_leido('ß', [hoja 'SS'])` da `(hoja, 'forma')` en el original y
+> `(None, None)` en el mutante. Comprobado por el líder: `forma_partida` de `ß`, `ı`, `ﬁ` y `ſ`
+> no es vacía y su `norm_cod` sí.
+>
+> Por qué el riesgo es nulo en la práctica: haría falta que la IA leyera como partida un texto
+> hecho solo de esos caracteres y que la obra tuviera una hoja con ese código (`SS`, `I`, `FI`,
+> `S`). Ninguna hoja de las obras desde la 0672 tiene esa forma (M0: empiezan por `CI`, `CP`,
+> `CD`, `CI0`, `C0` o `CO`). Y el mutante deja la línea en blanco, lo prudente.
+>
+> El script de comparación (`equiv_f092.py`) no incluía esos caracteres en su alfabeto, así que
+> sus 0 diferencias no prueban la equivalencia; deja de ser evidencia.
+>
+> Opciones descartadas: (b) un test que fije que `ß` case con `SS`, que convertiría en requisito
+> un efecto que nadie ha pedido; y cambiar `forma_partida`, que es un cambio de producción y de
+> diseño. Si el humano no acepta el riesgo, la salida es esa última, propuesta aparte.
 
 ## No muertos: código de salida
 
