@@ -32,7 +32,7 @@ def _seccion(texto: str, inicio: re.Pattern[str]) -> str:
 
 def test_f092_r43_arquitectura_semantica_25() -> None:
     seccion = _seccion(_texto("docs/ARCHITECTURE.md"), re.compile(
-        r"^25\. \*\*Entrada de partes robusta \(F-092", re.M))
+        r"^25\. \*\*Entrada de partes robusta \(F-092", re.MULTILINE))
     for palabra in ("forma_partida", "norm_cod", "literal", "capitulo",
                     "congelada", "C1.8", "mime_de_imagen",
                     "application/octet-stream", ".png", "Content-Type",
@@ -42,7 +42,7 @@ def test_f092_r43_arquitectura_semantica_25() -> None:
 
 def test_f092_r43_arquitectura_infra_alertas_y_secretos() -> None:
     seccion = _seccion(_texto("docs/ARCHITECTURE.md"),
-                       re.compile(r"^## Infra y despliegue", re.M))
+                       re.compile(r"^## Infra y despliegue", re.MULTILINE))
     for palabra in ("add_alertas_partes.ps1", "alertas_partes.json",
                     "ag-partes-avisos", "add_secrets_partes.ps1",
                     "-SoloValidar", "-Correos") + REGLAS:
@@ -51,7 +51,7 @@ def test_f092_r43_arquitectura_infra_alertas_y_secretos() -> None:
 
 def test_f092_r43_readme_secretos() -> None:
     seccion = _seccion(_texto("infra/README_partes.md"),
-                       re.compile(r"^## Secretos", re.M))
+                       re.compile(r"^## Secretos", re.MULTILINE))
     for palabra in ("-Solo", "-SoloValidar", "lib_secretos_partes.ps1",
                     "API REST", "relee", "valor anterior", "reiniciar"):
         assert palabra in seccion, palabra
@@ -60,7 +60,7 @@ def test_f092_r43_readme_secretos() -> None:
 
 def test_f092_r43_readme_alertas() -> None:
     seccion = _seccion(_texto("infra/README_partes.md"),
-                       re.compile(r"^## Avisos .*\(F-092\)", re.M))
+                       re.compile(r"^## Avisos .*\(F-092\)", re.MULTILINE))
     for palabra in ("add_alertas_partes.ps1", "alertas_partes.json",
                     "-Aplicar", "-Quitar", "$ALERTA_CORREOS",
                     "00_vars_partes.local.ps1", "what-if") + REGLAS:
@@ -69,5 +69,5 @@ def test_f092_r43_readme_alertas() -> None:
 
 def test_f092_r43_readme_fotos() -> None:
     texto = _texto("infra/README_partes.md")
-    seccion = _seccion(texto, re.compile(r"^## Avisos .*\(F-092\)", re.M))
+    seccion = _seccion(texto, re.compile(r"^## Avisos .*\(F-092\)", re.MULTILINE))
     assert ".png" in seccion and "SharePoint" in seccion

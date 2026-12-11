@@ -20,7 +20,6 @@ import logging
 import time
 
 import pytest
-
 from application.services import partida_conciliador as pc
 from application.services.juntar_lineas import clave_partida
 from application.services.partida_catalog import PartidaNodo

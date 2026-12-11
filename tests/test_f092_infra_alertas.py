@@ -127,7 +127,7 @@ def test_f092_r38_tres_reglas(plantilla) -> None:
 
 def test_f092_r39_parametros_del_script() -> None:
     codigo = _codigo(SCRIPT)
-    m = re.search(r"param\s*\((.*?)\)\s*\n", codigo, re.S | re.I)
+    m = re.search(r"param\s*\((.*?)\)\s*\n", codigo, re.DOTALL | re.IGNORECASE)
     assert m
     for p in (r"\[string\]\s*\$Correos", r"\[switch\]\s*\$Aplicar",
               r"\[switch\]\s*\$Quitar"):
@@ -139,7 +139,7 @@ def test_f092_r39_simula_por_defecto_y_crea_con_aplicar() -> None:
     assert "az deployment group what-if" in codigo
     assert "az deployment group create" in codigo
     assert re.search(r"if\s*\(\$Aplicar\)\s*\{[^}]*az deployment group create",
-                     codigo, re.S)
+                     codigo, re.DOTALL)
 
 
 def test_f092_r39_quitar_borra_las_tres_y_el_grupo() -> None:
@@ -153,7 +153,7 @@ def test_f092_r39_quitar_borra_las_tres_y_el_grupo() -> None:
 
 def test_f092_r39_parametros_en_fichero_temporal_borrado() -> None:
     codigo = _codigo(SCRIPT)
-    assert re.search(r"finally\s*\{[^}]*Remove-Item\s+\$tmp", codigo, re.S)
+    assert re.search(r"finally\s*\{[^}]*Remove-Item\s+\$tmp", codigo, re.DOTALL)
     assert "UTF8Encoding($false)" in codigo
     assert '--parameters "@$tmp"' in codigo
 
@@ -197,7 +197,7 @@ def _ejecutar(tmp_path: Path, argumentos: str, previo: str = "") -> list[str]:
     r = subprocess.run(
         [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
          "Bypass", "-File", str(fichero)],
-        capture_output=True, text=True, timeout=escalar_timeout(120))
+        capture_output=True, text=True, check=False, timeout=escalar_timeout(120))
     assert r.returncode == 0, r.stderr
     return [l for l in r.stdout.splitlines() if l.strip()]
 
@@ -282,7 +282,7 @@ def test_f092_r39_sintaxis_valida(tmp_path) -> None:
         " [ref]$null, [ref]$e)\r\n'ERRORES|' + @($e).Count\r\n", encoding="utf-8")
     r = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive",
                         "-ExecutionPolicy", "Bypass", "-File", str(fichero)],
-                       capture_output=True, text=True, timeout=escalar_timeout(120))
+                       capture_output=True, text=True, check=False, timeout=escalar_timeout(120))
     assert "ERRORES|0" in r.stdout, r.stdout + r.stderr
 
 

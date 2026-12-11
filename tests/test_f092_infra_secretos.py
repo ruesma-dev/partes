@@ -72,13 +72,13 @@ def _ps(codigo: str, tmp_path: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
         [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
          "Bypass", "-File", str(fichero)],
-        capture_output=True, text=True, timeout=escalar_timeout(120))
+        capture_output=True, text=True, check=False, timeout=escalar_timeout(120))
 
 
 # ---------------------------------------------------------------- R30 -----
 
 def test_f092_r30_parametros(script) -> None:
-    m = re.search(r"param\s*\((.*?)\)\s*\n", script, re.S | re.I)
+    m = re.search(r"param\s*\((.*?)\)\s*\n", script, re.DOTALL | re.IGNORECASE)
     assert m, "sin param()"
     assert re.search(r"\[string\[\]\]\s*\$Solo\b", m.group(1))
     assert re.search(r"\[switch\]\s*\$SoloValidar\b", m.group(1))
@@ -100,7 +100,7 @@ def test_f092_r30_solo_con_nombre_desconocido_falla_sin_pedir(tmp_path) -> None:
     r = subprocess.run(
         [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
          "Bypass", "-File", str(SCRIPT), "-Solo", "GRAPH-KEY,NO-EXISTE"],
-        capture_output=True, text=True, timeout=escalar_timeout(120), cwd=tmp_path)
+        capture_output=True, text=True, check=False, timeout=escalar_timeout(120), cwd=tmp_path)
     salida = r.stdout + r.stderr
     assert r.returncode != 0
     assert "NO-EXISTE" in salida
@@ -121,7 +121,7 @@ def test_f092_r31_la_lib_define_la_regla(lib) -> None:
 
 def test_f092_r31_el_script_carga_la_lib_y_valida_antes_de_subir(script) -> None:
     assert re.search(r'^\.\s+\(?Join-Path\s+\$PSScriptRoot\s+"lib_secretos_partes\.ps1"',
-                     script, re.M)
+                     script, re.MULTILINE)
     assert script.find("Test-FormaSecreto") < script.find(
         "Publish-SecretoVerificado -")
 
@@ -201,7 +201,7 @@ def test_f092_r32_api_rest_con_bytes_utf8_y_tls12(lib, script) -> None:
 
 
 def test_f092_r33_relee_compara_y_restaura(lib) -> None:
-    m = re.search(r"function\s+Publish-SecretoVerificado\b(.*?)\n\}", lib, re.S)
+    m = re.search(r"function\s+Publish-SecretoVerificado\b(.*?)\n\}", lib, re.DOTALL)
     assert m, "sin Publish-SecretoVerificado"
     cuerpo = m.group(1)
     assert "-ceq" in cuerpo
@@ -311,7 +311,7 @@ def test_f092_r35_solo_validar_no_sube_ni_pide_token(script) -> None:
 
 def test_f092_r36_recuerda_reiniciar_sin_reiniciar(script) -> None:
     assert re.search(r"\$cambiados\.Count\s*-gt\s*0", script)
-    assert re.search(r"Write-Host[^\n]*reinici", script, re.I)
+    assert re.search(r"Write-Host[^\n]*reinici", script, re.IGNORECASE)
     assert "revision restart" not in script
     assert "containerapp" not in script
 

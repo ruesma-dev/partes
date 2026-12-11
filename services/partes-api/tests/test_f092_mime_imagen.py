@@ -90,7 +90,7 @@ def test_f092_r15_nunca_otro_mime() -> None:
 def test_f092_r13_sin_mimetypes() -> None:
     """La tabla de `mimetypes` depende del sistema: se usa una propia."""
     fuente = inspect.getsource(modulo)
-    assert not re.search(r"^\s*import mimetypes\b", fuente, re.M)
+    assert not re.search(r"^\s*import mimetypes\b", fuente, re.MULTILINE)
     assert "mimetypes." not in fuente
 
 

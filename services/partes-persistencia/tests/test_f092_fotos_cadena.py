@@ -15,7 +15,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from infrastructure.storage.sharepoint_parte_storage import SharePointParteStorage
 from tests.dobles import transporte_json
 
