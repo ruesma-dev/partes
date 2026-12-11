@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **86 features**, 19 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 67 en Done.
+Resumen: **86 features**, 19 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 2 en Spec aprobada, 5 en To do, 11 en Backlog y 67 en Done.
 
 ## Review
 
@@ -23,6 +23,7 @@ _Ninguna feature bloqueada._
 
 | # | Feature | Spec aprobada | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
+| F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) y reparación de lo que quedó roto | pendiente de tu aprobación | specs/F-092-entrada-de-partes-robusta/ (2026-12-11; sin aprobar: D1–D9 pendientes del humano) | 1 | critico | `feature/F-092-entrada-de-partes-robusta` |
 | F-065 | sv1 lee el buzón cuando llega un correo (aviso de Microsoft Graph) y no con una réplica siempre activa | pendiente de tu aprobación | aprobada 2026-10-30 (DA1 = D, DA2–DA9 = A) | 16 | estandar | `feature/F-065-buzon-por-aviso-de-graph` |
 
 ## To do
@@ -30,7 +31,6 @@ _Ninguna feature bloqueada._
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
 | F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | sin spec | 1 | critico | `feature/F-091-papelera-con-filtros` |
-| F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) y reparación de lo que quedó roto | sin spec | 1 | critico | `feature/F-092-entrada-de-partes-robusta` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
@@ -146,9 +146,9 @@ Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi
 
 ### F-092 · Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) y reparación de lo que quedó roto
 
-estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-092-entrada-de-partes-robusta`
+estado **spec lista** · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-092-entrada-de-partes-robusta`
 
-**Spec**: sin spec
+**Spec**: specs/F-092-entrada-de-partes-robusta/ (2026-12-11; sin aprobar: D1–D9 pendientes del humano)
 
 Pedida por el humano el 2026-12-11 («ok a todo», «el arreglo de lo roto tambien incluyelo», «preapra la propuesta con fable»), urgente y por delante de F-091. Ese día add_secrets_partes.ps1 sobrescribió GRAPH-KEY a las 10:05 con un valor que Graph rechazaba (hipótesis: PowerShell 5.1 quita las comillas del JSON en --value); sv1 estuvo caído de 10:34 a 12:49 sin que nadie lo supiera, y sv3 y sv4 sin acceso a SharePoint. SE PIDE: (1) que una partida leída «Cl.01.08» o «C1.01.08» case como «CI.01.08» (0726, 26-nov y 11-dic). (2) Que un .jpeg que Graph entrega como application/octet-stream se procese (8 fotos de la 0728 agotaron los reintentos: OpenAI 400, tipo no admitido; partes-api extract_parte_pipeline.py, `mime_type or guessed_mime`). (3) Reparar lo roto: los 13 partes guardados sin PDF en SharePoint (6 de la 0726, 6 de la 0728 y d04b915e de la 0730; el original está en el blob input/, que se purga a los 14 días: ANTES del 2026-12-25), el parte 9b19671c de la 0726 con fecha 2026-02-01 (hoja repetida mal fechada) y el borrado de la línea 26190 (0702) que dio 500. (4) Que add_secrets_partes.ps1 guarde GRAPH-KEY sin estropearla y la compruebe antes de darla por buena. (5) Un aviso cuando el lector del buzón se cae. (6) Conexiones a PostgreSQL: el 2026-12-11 a las 13:00 se agotaron (max_connections 50, 15 reservadas) y el portal dio un 500; el humano prefiere ampliar la capacidad del servidor a limitar (decisión suya, servidor compartido, reinicio). FUERA: el orden del parte de Delegación (es de porcentajes).
 

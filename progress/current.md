@@ -16,6 +16,17 @@ Feature activa: **F-090** (in_progress desde 2026-12-11, copia `partes-wt-f090`)
   y el borrado de la línea 26190 (0702), que dio 500 por falta de conexiones.
 - Sesame (F-077): primera lectura real correcta, 270 empleados en el índice, sin DNIs en los logs.
 
+## F-092 · spec escrita (spec-author, 2026-12-11; copia `partes-wt-f092`, sin aprobar)
+
+- Spec en `specs/F-092-entrada-de-partes-robusta/`; resumen para el líder en `progress/spec_F-092.md`.
+- Para validar con el humano: D1–D9 de `design.md` (tolerancia de la partida; MIME en sv2; foto
+  archivada con su extensión; herramienta de reparación sin reintento automático; secretos por la
+  API REST del Key Vault; alertas de Azure Monitor sin tocar sv1; destinatarios; `max_connections`
+  150; una sola feature).
+- Toca sv3, sv2 e `infra/`; sv1, sv4 y sv5 no. Cruza la frontera: alertas nuevas en `rg-partes-dev`
+  y un paso del humano sobre el servidor compartido; `azure-apps/partes.md` en T16.
+- Manuales M0–M6 con sus comandos en `progress/spec_F-092.md`; M1 (reparación) antes del 2026-12-25.
+
 ## F-090 · in_progress 2026-12-11 (sin spec; propuesta en el chat, OK del humano: «completa el respaldo»)
 
 - Decisión del humano («respeta los dias que se digan en sesame»): el respaldo solo lleva los días que
