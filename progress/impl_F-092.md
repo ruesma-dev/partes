@@ -140,7 +140,7 @@ alertas), §5.4 (script de secretos), §5.5 (scripts), §7 (avisos). **Sin push.
 
 ## Pendiente y fuera de alcance
 
-- **T19** (mutación y cobertura de campaña): en la pasada de campaña tras el APPROVED.
+- **T19** (mutación, pasada de campaña): hecha; 27/28 muertos y 1 equivalente justificado en `progress/mutacion_F-092.md`, pendiente de aceptación del humano.
 - **MANUAL** (no lanzadas): T21 (repetir M0 tras desplegar sv3), T24 (M3, `-SoloValidar`), T25
   (M4, `what-if` y `-Aplicar` con el correo del humano), T26 (M5, reinicio del servidor), T27
   (M6, una foto `.jpeg` y otra `.png` en la 0404 tras desplegar sv2 → sv3).
@@ -153,7 +153,7 @@ alertas), §5.4 (script de secretos), §5.5 (scripts), §7 (avisos). **Sin push.
 |---|---|
 | Tests ejecutados | raíz 2631 passed, 50 skipped; sv1 81; sv2 622 + 1 skipped; sv3 3304 + 2 skipped; sv4 y sv5 verdes por caché (no cambian) |
 | Cobertura de líneas cambiadas | 100,0 % (65/65; umbral 90 % de `critico`) |
-| Mutantes | no lanzada: pasada de campaña (T19), tras el APPROVED |
+| Mutantes | 52 generados, 28 evaluados (uno por línea, campaña completa), 27 muertos, 1 superviviente equivalente (`partida_conciliador.py:99`, justificado; pendiente de aceptación del humano), 0 timeouts; 792,5 s con 3 workers (`progress/mutacion_F-092.md`) |
 | Tiempo de la suite | sv3 41,9 s; sv2 17,2 s; sv1 4,8 s; raíz 1504 s (en `init.sh`, con cobertura); sv3 66 s y sv2 47 s dentro de `init.sh` |
 | Capa e2e | N/A (`CAPA E2E: N/A`, ningún servicio declara e2e) |
 

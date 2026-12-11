@@ -1,0 +1,272 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-092",
+ "sha": "fab5e0cd3a3fa3c523340b41511ad6f4580e3069",
+ "nivel": "critico",
+ "regla": {
+  "por_linea": true,
+  "fraccion": 0.6,
+  "suelo": 100,
+  "techo": 300,
+  "origen": "nivel"
+ },
+ "semilla": 20261030,
+ "generados": 52,
+ "candidatos": 28,
+ "evaluados": [
+  {
+   "fichero": "services/partes-api/application/pipelines/extract_parte_pipeline.py",
+   "linea": 80,
+   "col": 22,
+   "operador": "logico",
+   "original": "tipo = (declarado or \"\").strip().lower()",
+   "mutado": "tipo = (declarado and \"\").strip().lower()",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-api/application/pipelines/extract_parte_pipeline.py",
+   "linea": 81,
+   "col": 12,
+   "operador": "comparacion",
+   "original": "if tipo in _IMAGENES_ADMITIDAS:",
+   "mutado": "if tipo not in _IMAGENES_ADMITIDAS:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-api/application/pipelines/extract_parte_pipeline.py",
+   "linea": 83,
+   "col": 30,
+   "operador": "logico",
+   "original": "extension = Path(filename or \"\").suffix.lower()",
+   "mutado": "extension = Path(filename and \"\").suffix.lower()",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 77,
+   "col": 39,
+   "operador": "logico",
+   "original": "texto = re.sub(r\"^C\\|\", \"CI\", (cod or \"\").strip().upper())",
+   "mutado": "texto = re.sub(r\"^C\\|\", \"CI\", (cod and \"\").strip().upper())",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 79,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if grupos:",
+   "mutado": "if not grupos:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 80,
+   "col": 38,
+   "operador": "entero",
+   "original": "m = _CAPITULO_CI.match(grupos[0])",
+   "mutado": "m = _CAPITULO_CI.match(grupos[1])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 81,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if m:",
+   "mutado": "if not m:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 82,
+   "col": 44,
+   "operador": "entero",
+   "original": "grupos[:1] = [\"CI\"] + ([m.group(1)] if m.group(1) else [])",
+   "mutado": "grupos[:1] = [\"CI\"] + ([m.group(2)] if m.group(1) else [])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 99,
+   "col": 21,
+   "operador": "entero",
+   "original": "return None, 0",
+   "mutado": "return None, 1",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 100,
+   "col": 48,
+   "operador": "comparacion",
+   "original": "exactas = [h for h in hojas if clave(h.cod) == objetivo]",
+   "mutado": "exactas = [h for h in hojas if clave(h.cod) != objetivo]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 101,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if exactas:",
+   "mutado": "if not exactas:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 102,
+   "col": 46,
+   "operador": "entero",
+   "original": "return (exactas[0] if len(exactas) == 1 else None), len(exactas)",
+   "mutado": "return (exactas[0] if len(exactas) == 2 else None), len(exactas)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 103,
+   "col": 65,
+   "operador": "comparacion",
+   "original": "prefijo = [h for h in hojas if clave(h.cod)[: len(objetivo)] == objetivo]",
+   "mutado": "prefijo = [h for h in hojas if clave(h.cod)[: len(objetivo)] != objetivo]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 104,
+   "col": 20,
+   "operador": "entero",
+   "original": "return (prefijo[0] if len(prefijo) == 1 else None), len(prefijo)",
+   "mutado": "return (prefijo[1] if len(prefijo) == 1 else None), len(prefijo)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 111,
+   "col": 19,
+   "operador": "comparacion",
+   "original": "if len(grupos) == 2 and grupos[0] == \"C1\" and grupos[1].isdigit():",
+   "mutado": "if len(grupos) != 2 and grupos[0] == \"C1\" and grupos[1].isdigit():",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 112,
+   "col": 34,
+   "operador": "entero",
+   "original": "return (\"CI\", \"1\", grupos[1])",
+   "mutado": "return (\"CI\", \"1\", grupos[2])",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 118,
+   "col": 22,
+   "operador": "booleano",
+   "original": "congelada: bool = False, partida_actual: int | None = None,",
+   "mutado": "congelada: bool = True, partida_actual: int | None = None,",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 134,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if vistos:",
+   "mutado": "if not vistos:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 135,
+   "col": 41,
+   "operador": "comparacion",
+   "original": "return (nodo, \"literal\") if nodo is not None else (None, None)",
+   "mutado": "return (nodo, \"literal\") if nodo is None else (None, None)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 138,
+   "col": 7,
+   "operador": "not",
+   "original": "if not vistos:",
+   "mutado": "if vistos:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 140,
+   "col": 20,
+   "operador": "comparacion",
+   "original": "if capitulo is None:",
+   "mutado": "if capitulo is not None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 144,
+   "col": 12,
+   "operador": "comparacion",
+   "original": "if nodo is None:",
+   "mutado": "if nodo is not None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 146,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if congelada and nodo.ide != partida_actual:",
+   "mutado": "if not (congelada and nodo.ide != partida_actual):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 249,
+   "col": 47,
+   "operador": "aritmetico",
+   "original": "leida, list(cat[\"CI\"]) + list(cat[\"CD\"]),",
+   "mutado": "leida, list(cat[\"CI\"]) - list(cat[\"CD\"]),",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 253,
+   "col": 40,
+   "operador": "logico",
+   "original": "if nodo is not None and regla != \"literal\":",
+   "mutado": "if nodo is not None or regla != \"literal\":",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/storage/sharepoint_parte_storage.py",
+   "linea": 98,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if SharePointParteStorage._extension_imagen(base):",
+   "mutado": "if not SharePointParteStorage._extension_imagen(base):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/storage/sharepoint_parte_storage.py",
+   "linea": 110,
+   "col": 15,
+   "operador": "negacion",
+   "original": "if bajo.endswith(extension):",
+   "mutado": "if not bajo.endswith(extension):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/infrastructure/storage/sharepoint_parte_storage.py",
+   "linea": 118,
+   "col": 42,
+   "operador": "ternario",
+   "original": "return _TIPO_IMAGEN[extension] if extension else \"application/pdf\"",
+   "mutado": "return _TIPO_IMAGEN[extension] if not extension else \"application/pdf\"",
+   "veredicto": "muerto"
+  }
+ ]
+}
