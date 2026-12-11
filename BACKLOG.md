@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **84 features**, 17 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 67 en Done.
+Resumen: **85 features**, 18 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 5 en To do, 11 en Backlog y 67 en Done.
 
 ## Review
 
@@ -29,6 +29,7 @@ _Ninguna feature bloqueada._
 
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
+| F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | sin spec | 1 | critico | `feature/F-091-papelera-con-filtros` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
@@ -133,6 +134,14 @@ estado **en curso** · prioridad 1 · rigor `critico` · SDD no · rama `feature
 **Spec**: sin spec
 
 Pedida por el humano el 2026-12-11 («completa el respaldo», «respeta los dias que se digan en sesame»). Con Sesame encendido (F-077, M4 del 2026-12-11), un trabajador que Sesame no conoce sigue con el respaldo de sv3: nacionales fijos, Viernes Santo y config/calendario_laboral.json, que solo tiene un ejemplo. Los 15 trabajadores de Porsan (empresa 28) con partes en noviembre y diciembre están en ese caso, y el 7-dic les sale laborable (líneas 26811 y 26812 de la 0678, 16 h). SE HACE: (1) config/calendario_laboral.json: fuera el ejemplo de Andalucía (2026-02-28) y dentro los días de 2026 que los calendarios de Sesame de Madrid, Sevilla y Tomares marcan A LA VEZ y que no son nacionales: 2026-01-02, 2026-01-05, 2026-04-02, 2026-11-02 y 2026-12-07 (medido en M1 de F-077, progress/manual_F-077.md). Madrid completo se descarta: 9 de los 15 trabajan en obras de Sevilla y Tomares, cuyos calendarios no tienen el 24 ni el 31 de diciembre. (2) contrastar_festivos_sesame.py: la puerta FALTAN DEL RESPALDO no cuenta los días añadidos en «festivos» del JSON (Guadalajara no tiene el 7-dic ni Alicante el 2-nov), o el próximo contraste saldría bloqueado sin motivo; las columnas informativas no cambian. Rigor critico: disparador 1 de CHECKPOINTS.md, el calendario decide qué horas son extra y se pagan como tal. FUERA: el calendario que pinta sv4 (librería holidays), los festivos de 2027, el 24 y el 31 de diciembre de Porsan (se resuelven con su alta en Sesame) y lo ya registrado en Sigrid.
+
+### F-091 · La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve
+
+estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-091-papelera-con-filtros`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi obra» y, tras la PARADA 1, «d2 vaciar, limpia lo que haya en la vista, si esta filtrado por algo, solo vacia eso. añade filtros para otras columnas». Hoy /papelera lo enseña todo junto y «Vaciar papelera» (POST /api/papelera/vaciar, vaciar_papelera) borra definitivamente lo de todas las obras. SE HACE (solo sv4: parte_repository.py, web/app.py, papelera.html, app.js y tests): (1) filtros combinables por obra (con «Sin obra»), fecha, trabajador, tipo y quién lo borró; «mi obra» es la que se elige en el filtro, no hay obra asignada a cada usuario. (2) «Vaciar» borra solo lo que se ve: la pantalla manda los ids visibles de partes y de líneas y el servidor borra esos y ninguno más, comprobando que cada uno sigue en la papelera; lo que entre en ella después de cargar la página no se borra. El aviso dice cuántos partes y cuántas líneas se borran y con qué filtros. (3) Un filtro por una columna que una tabla no tiene (trabajador y tipo, en la de partes) deja esa tabla vacía, para que no se borren partes que el filtro no ha mirado. Un parte borrado cuenta en la obra del parte. Se conserva la regla de hoy: lo que sigue en Sigrid se omite y se cuenta (F-004 R12, F-019 R16), y el parte retirado que se queda sin filas se borra (F-061 R9), limitado a los partes de las líneas vaciadas. Rigor critico: disparador 2 de CHECKPOINTS.md, borrado definitivo en la base de producción. FUERA: permisos por usuario y cambios en restaurar o en eliminar uno a uno.
 
 ### F-081 · Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0)
 
