@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from harness.tiempos import escalar_timeout
+
 RAIZ = Path(__file__).resolve().parents[1]
 INFRA = RAIZ / "infra"
 PLANTILLA = INFRA / "alertas_partes.json"
@@ -195,7 +197,7 @@ def _ejecutar(tmp_path: Path, argumentos: str, previo: str = "") -> list[str]:
     r = subprocess.run(
         [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
          "Bypass", "-File", str(fichero)],
-        capture_output=True, text=True, timeout=120)
+        capture_output=True, text=True, timeout=escalar_timeout(120))
     assert r.returncode == 0, r.stderr
     return [l for l in r.stdout.splitlines() if l.strip()]
 
@@ -280,7 +282,7 @@ def test_f092_r39_sintaxis_valida(tmp_path) -> None:
         " [ref]$null, [ref]$e)\r\n'ERRORES|' + @($e).Count\r\n", encoding="utf-8")
     r = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive",
                         "-ExecutionPolicy", "Bypass", "-File", str(fichero)],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, timeout=escalar_timeout(120))
     assert "ERRORES|0" in r.stdout, r.stdout + r.stderr
 
 

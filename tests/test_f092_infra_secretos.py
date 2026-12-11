@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from harness.tiempos import escalar_timeout
+
 INFRA = Path(__file__).resolve().parents[1] / "infra"
 SCRIPT = INFRA / "add_secrets_partes.ps1"
 LIB = INFRA / "lib_secretos_partes.ps1"
@@ -70,7 +72,7 @@ def _ps(codigo: str, tmp_path: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
         [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
          "Bypass", "-File", str(fichero)],
-        capture_output=True, text=True, timeout=120)
+        capture_output=True, text=True, timeout=escalar_timeout(120))
 
 
 # ---------------------------------------------------------------- R30 -----
@@ -98,7 +100,7 @@ def test_f092_r30_solo_con_nombre_desconocido_falla_sin_pedir(tmp_path) -> None:
     r = subprocess.run(
         [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
          "Bypass", "-File", str(SCRIPT), "-Solo", "GRAPH-KEY,NO-EXISTE"],
-        capture_output=True, text=True, timeout=120, cwd=tmp_path)
+        capture_output=True, text=True, timeout=escalar_timeout(120), cwd=tmp_path)
     salida = r.stdout + r.stderr
     assert r.returncode != 0
     assert "NO-EXISTE" in salida
