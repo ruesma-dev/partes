@@ -1,19 +1,23 @@
 <!-- specs/F-092-entrada-de-partes-robusta/design.md -->
 # F-092 · Diseño técnico
 
-**Rigor: `critico`.** Disparador 2 de «Niveles de rigor» (`CHECKPOINTS.md`): la herramienta de
-reparación escribe en producción (`parte_documents` de la base `partes` y la biblioteca de
-SharePoint). Disparador 3: `infra/add_secrets_partes.ps1` maneja los secretos del Key Vault.
+**Rigor: `critico`.** Disparador 3 de «Niveles de rigor» (`CHECKPOINTS.md`), seguridad:
+`infra/add_secrets_partes.ps1` maneja los secretos del Key Vault `kv-partes-pt7m3`. El
+disparador 2 ya no se cita por la reparación (retirada): de él solo queda el paso de operación
+de §8 sobre el servidor compartido `psql-albaranes-rs9k2`, que no lleva código.
 
 **Enmienda del 2026-12-11.** El humano corrigió dos puntos: la partida se casa normalizando los
 dos lados (§3; sustituye a la tolerancia `L`/`1` y a la D1 anterior) y las fotos `.jpeg` y `.png`
 se leen como un PDF (R11 y prueba de la cadena, §4). D2, D3 y D8, decididas.
 
+**Aprobada el 2026-12-11 con una restricción** (el humano: «ok a todo, pero no recuperes lo que
+no se ha procesado, ya lo han hecho a mano»): no se recupera ni reprocesa nada de lo que falló.
+Salen §5, M1 y M2; se quedan la alerta `partes-sv3-sin-pdf` (avisa, no recupera) y R10.
+
 ## 1. Servicios, límite y frontera
 
 - **sv3** (`services/partes-persistencia`): el casado de partida leída (solo él casa por código
-  en la ingesta), el nombre con que se archiva una foto y la herramienta de reparación (solo él
-  archiva en SharePoint y ya tiene blob, Graph y base).
+  en la ingesta) y el nombre con que se archiva una foto (solo él archiva en SharePoint).
 - **sv2** (`services/partes-api`): el MIME de la imagen que se manda al proveedor; por él pasa
   todo adjunto, venga de sv1 o de un mensaje ya encolado. **sv1 solo gana un test** (R11).
 - **infra**: `add_secrets_partes.ps1` y las alertas. **sv4 y sv5 no se tocan.**
@@ -43,9 +47,8 @@ se leen como un PDF (R11 y prueba de la cadena, §4). D2, D3 y D8, decididas.
 - sv3 `SharePointParteStorage` añade `.pdf` a todo y sube con `application/pdf`: una foto
   quedaría `foto.jpeg.pdf`, que SharePoint no abre. La vista previa del portal elige el tipo
   por `source_filename` (`.pdf`, `.png`, `.jpg`, `.jpeg`; no `.webp`).
-- `_archive_to_sharepoint` (sv3) guarda sin URL si Graph falla y nadie reintenta. El parte guarda
-  `raw_context_json` con `transport.document_id` (lo pone sv1; sv2 lo reenvía intacto) y
-  `source_sha256` (el del fichero que está en `input/`).
+- `_archive_to_sharepoint` (sv3) guarda sin URL si Graph falla, deja el log «SharePoint fallo (se
+  guarda sin URL)» y nadie reintenta ni avisa.
 - sv1 sin correo solo escribe a DEBUG; deja «Arranque email-partes-ingestor» al arrancar y «error
   en run_once, continuando...» en cada ciclo fallido (`ContainerAppConsoleLogs_CL`, `Log_s`).
 
@@ -103,28 +106,11 @@ por la regla nueva y registrada después volvería a `'sin'`. Y una registrada y
   R18; la vista previa del portal). Límites que siguen: una foto no pasa por la conversión y el
   giro del PDF; una imagen incrustada en el cuerpo se descarta; `.heic` no se admite.
 
-## 5. Reparación (herramienta de consola de sv3)
+## 5. Reparación (retirada)
 
-- `application/services/reparacion_pdf.py` (application, puro, sin red ni base):
-  `Candidato` (dataclass: `document_id`, `obra_codigo`, `fecha`, `estado`, `source_filename`,
-  `source_sha256`, `transporte`), `transporte_de(raw_context_json) -> str | None` (R21),
-  `clasificar(c, leer_blob) -> tuple[str, bytes | None]` (R22; `leer_blob` da `None` si el blob
-  no existe) y `reparar(candidatos, *, leer_blob, subir, guardar, esperados) -> Resultado`
-  (R25–R28; `subir` y `guardar` inyectados; `guardar` devuelve si escribió la fila).
-- `reparar_pdf_sharepoint.py` (raíz de sv3, como `medir_casado_recursos.py`): `--desde`,
-  `--ejecutar`, `--esperados`; motor propio con `settings.database_url` (R29);
-  `construir_blob_cliente` y `SharePointParteStorage` con los ajustes de `build_app`; informe en
-  `logs/reparacion_pdf_<AAAAMMDD-HHMM>.md` y `.csv` (R23, R24). Sin SharePoint configurado
-  (`settings.sharepoint_enabled` falso), `--ejecutar` termina con error sin tocar nada.
-- **SQL** (solo el de la herramienta, base `partes`, tabla `parte_documents`; sin esquema nuevo
-  ni fichero `NN_*.sql`). Lectura, en transacción `READ ONLY`: `id, obra_codigo, fecha,
-  is_active, sustituido_por_id, source_filename, source_sha256, raw_context_json` donde
-  `COALESCE(sharepoint_item_id,'') = ''`, `(is_active OR sustituido_por_id IS NOT NULL)` y
-  `created_at_utc >= :desde`. Escritura, una transacción por parte: `UPDATE parte_documents SET
-  sharepoint_url, sharepoint_item_id, sharepoint_drive_id WHERE id = :id AND
-  COALESCE(sharepoint_item_id,'') = ''`.
-- Se sube a la carpeta del mes en que se repara; si se corta entre la subida y el UPDATE,
-  repetir sube el mismo nombre encima. Hace falta el `.env` de sv3 y `az login` con lectura de blobs.
+Retirada el 2026-12-11 (el humano: ya lo han hecho a mano). No hay herramienta de consola, ni
+módulo `reparacion_pdf.py`, ni SQL propio: F-092 no escribe en `parte_documents` ni en
+SharePoint fuera de la ingesta de siempre.
 
 ## 6. Secretos (`infra/`)
 
@@ -155,6 +141,8 @@ por la regla nueva y registrada después volvería a `'sin'`. Y una registrada y
   [switch]$Quitar)`. Escribe los parámetros en un fichero temporal sin BOM (sin secretos; se
   borra en `finally`) y llama a `az deployment group what-if` o `create`; `-Quitar` usa `az
   resource delete` (R39, R40). La consulta va en un fichero, no en un argumento (§6).
+- `partes-sv3-sin-pdf` avisa de que un parte se ha guardado sin su PDF y nada más: ni lo
+  recupera ni lo reintenta nadie (D4); qué hacer con ese parte lo decide el humano.
 - Logs y no latido: cubre el bucle de reinicios y un token que caduca con sv1 en marcha, sin
   tocar sv1; no cubre un sv1 colgado en silencio (D6 b). Coste sin comprobar: 1–2 €/mes por regla.
 
@@ -178,11 +166,11 @@ por la regla nueva y registrada después volvería a `'sin'`. Y una registrada y
 
 ## 9. Ficheros
 
-**Crear:** en sv3 `application/services/reparacion_pdf.py` y `reparar_pdf_sharepoint.py`; en
-`infra/` `lib_secretos_partes.ps1`, `alertas_partes.json` y `add_alertas_partes.ps1`;
-`tests/fixtures/f092_fotos.json`. Tests `test_f092_<x>.py`: en sv3 `partida_normalizada`,
-`archivo_foto`, `reparacion_pdf` y `fotos_cadena`; en sv2 `mime_imagen` y `fotos_cadena`; en sv1
-`fotos_cadena`; en la raíz `infra_secretos`, `infra_alertas` y `documentacion`.
+**Crear:** en `infra/` `lib_secretos_partes.ps1`, `alertas_partes.json` y
+`add_alertas_partes.ps1`; `tests/fixtures/f092_fotos.json`. Tests `test_f092_<x>.py`: en sv3
+`partida_normalizada`, `archivo_foto` y `fotos_cadena`; en sv2 `mime_imagen` y `fotos_cadena`;
+en sv1 `fotos_cadena`; en la raíz `infra_secretos`, `infra_alertas` y `documentacion`. Ningún
+fichero de producción nuevo en los servicios.
 
 **Modificar:** en sv3 `application/services/partida_conciliador.py`,
 `infrastructure/database/sqlalchemy_parte_repository.py` (§3) e
@@ -202,11 +190,10 @@ sin permiso expreso.
 
 - **M0** (líder, solo lectura): **hecha el 2026-12-11** (datos en §2 y R3–R7). Se repite tras
   desplegar sv3 y la siguiente ingesta: las no congeladas de R3 dejan de salir.
-- **M1** (humano, o líder con permiso; **antes del 2026-12-25**): reparación; 13 blobs y 13
-  reparables comprobados el 2026-12-11. Simulación, `--ejecutar --esperados 13` y simulación a 0.
-- **M2** (humano, portal, tras M1): parte 9b19671c de la 0726 (papelera si es la hoja repetida;
-  si no, corregir la fecha) y línea 26190 de la 0702 (repetir el borrado por su flujo normal).
-  Las 8 fotos de `q-extraccion-poison` **no se reencolan**: sus días ya entraron.
+- **M1**: retirada el 2026-12-11 (el humano: ya lo han hecho a mano).
+- **M2**: retirada como tarea el 2026-12-11. El parte 9b19671c (0726) y la línea 26190 (0702)
+  quedan a criterio del humano en el portal; las 8 fotos de `q-extraccion-poison` **no se
+  reencolan**: sus días ya entraron.
 - **M3** (humano): `add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar` con el JSON bueno
   (vale) y con el mismo texto sin comillas (se rechaza). No sube nada.
 - **M4** (humano): primera parte **hecha el 2026-12-11** (tramos de 30 min con 10, 6, 6, 6 y 4
@@ -225,13 +212,13 @@ sin permiso expreso.
   hojas con la misma forma dejan la línea en blanco.
 - No se arregla: «CJ28», «C.1.2.8», «CT 0 10», un número mal leído (1.13 por 1.10) ni elegir la
   hoja más específica cuando lo leído es prefijo de varias.
-- La reparación escribe en producción: simulación por defecto, `--esperados`, sha256
-  comprobado y UPDATE condicionado. Plazo: si el 2026-12-21 M1 no se ha hecho, el humano amplía
-  la purga a 30 días (`$DIAS` en su copia de `blob_lifecycle_partes.ps1`) y la devuelve.
-- Las alertas se basan en textos de log: R42 los ata al código. Avisan a quien diga D7.
+- Un parte que se guarde sin PDF se queda sin él: F-092 solo avisa (`partes-sv3-sin-pdf`). Lo
+  que falló el 2026-12-11 no se recupera ni se reprocesa (D4); la purga de blobs no se toca.
+- Las alertas se basan en textos de log: R42 los ata al código. Avisan solo al humano (D7).
 - Descartado: el MIME en sv1 (no arregla lo ya encolado); un reintento automático del archivo
-  en sv3 (más código en el camino crítico, y con Graph caído vuelve a fallar); aviso en el
-  portal (solo lo ve quien lo tenga abierto); un log nuevo en los tres `token_provider.py`.
+  en sv3 (más código en el camino crítico, y con Graph caído vuelve a fallar) y una herramienta
+  que lo recupere (D4, el humano); aviso en el portal (solo lo ve quien lo tenga abierto); un
+  log nuevo en los tres `token_provider.py`.
 - Fuera: `.webp` en la vista previa del portal, adjuntos sin extensión, una alerta de
   conexiones sobre el servidor compartido (es de su dueño).
 
@@ -239,12 +226,12 @@ sin permiso expreso.
 
 | Decisión | Opciones | Recomendado | Decidido |
 |---|---|---|---|
-| D1 «C1.8» se lee como `CI.1.8` (el 1 pegado a la C hace de capítulo), solo si nada más casa y sale una única hoja | (a) sí: ninguna obra tiene `CI.<número>` a secas; (b) no: queda en blanco | (a) | |
+| D1 «C1.8» se lee como `CI.1.8` (el 1 pegado a la C hace de capítulo), solo si nada más casa y sale una única hoja | (a) sí: ninguna obra tiene `CI.<número>` a secas; (b) no: queda en blanco | (a) | (a) (humano, 2026-12-11) |
 | D2 Dónde se corrige el MIME de las fotos | Ya decidida | — | sv2, y `.jpeg`, `.jpg` y `.png` se leen como un PDF (humano, 2026-12-11) |
 | D3 Foto archivada en SharePoint | Ya decidida | — | sv3 conserva la extensión de imagen (humano, 2026-12-11) |
-| D4 Partes sin PDF | (a) herramienta de consola reutilizable más la alerta `partes-sv3-sin-pdf`; (b) además, reintento automático en sv3 | (a) | |
-| D5 Cómo sube el secreto el script | (a) API REST del Key Vault: ni disco ni línea de comandos; (b) fichero temporal sin BOM y `--file`, borrado siempre | (a) | |
-| D6 Aviso de lector caído | (a) Azure Monitor sobre los logs que ya hay, sin tocar sv1; (b) lo mismo más un latido en sv1 y una regla de ausencia; (c) aviso en el portal | (a) | |
-| D7 A quién avisa | Lo decide el humano: direcciones que recibe `add_alertas_partes.ps1` por `-Correos` o por su copia local; nunca en el repositorio | — | |
+| D4 Partes sin PDF | (a) herramienta de consola reutilizable más la alerta `partes-sv3-sin-pdf`; (b) además, reintento automático en sv3 | (a) | Ninguna de las dos: no se recupera nada, ni herramienta ni reintento; solo la alerta `partes-sv3-sin-pdf` (humano, 2026-12-11: «ya lo han hecho a mano») |
+| D5 Cómo sube el secreto el script | (a) API REST del Key Vault: ni disco ni línea de comandos; (b) fichero temporal sin BOM y `--file`, borrado siempre | (a) | (a) (humano, 2026-12-11) |
+| D6 Aviso de lector caído | (a) Azure Monitor sobre los logs que ya hay, sin tocar sv1; (b) lo mismo más un latido en sv1 y una regla de ausencia; (c) aviso en el portal | (a) | (a) (humano, 2026-12-11) |
+| D7 A quién avisa | Lo decide el humano: direcciones que recibe `add_alertas_partes.ps1` por `-Correos` o por su copia local; nunca en el repositorio | — | Solo al correo del humano, pasado por `-Correos` o por la copia local; nunca escrito en el repositorio (humano, 2026-12-11) |
 | D8 `max_connections` del servidor compartido | Ya decidida | — | 350, con el servidor fijo en `Standard_B2s` (humano, 2026-12-11) |
-| D9 Una feature o dos | (a) una, con los guiones urgentes primero (reparación, secretos, alertas) y después sv2 y sv3; (b) partirla: F-092 con lo urgente y otra con partida y fotos | (a) | |
+| D9 Una feature o dos | (a) una, con los guiones urgentes primero (reparación, secretos, alertas) y después sv2 y sv3; (b) partirla: F-092 con lo urgente y otra con partida y fotos | (a) | (a) una feature (humano, 2026-12-11); sin la reparación, el orden es secretos, alertas, partida, fotos y documentación |

@@ -1,10 +1,14 @@
 <!-- specs/F-092-entrada-de-partes-robusta/requirements.md -->
 # F-092 · Requisitos
 
-Lo que falló el 2026-12-11 y lo que quedó roto. Seis puntos de la ficha: (1) partida leída que no
-casa, (2) fotos, (3) reparar los 13 partes sin PDF, (4) `add_secrets_partes.ps1`, (5) aviso de
-lector caído, (6) conexiones: sin código, paso de operación ya decidido (350, `design.md` §8).
+Lo que falló el 2026-12-11, para que no vuelva a fallar. Puntos de la ficha: (1) partida leída
+que no casa, (2) fotos, (3) retirado, (4) `add_secrets_partes.ps1`, (5) aviso de lector caído,
+(6) conexiones: sin código, paso de operación ya decidido (350, `design.md` §8).
 Fuera: el orden del parte de Delegación. Decisiones en `design.md`, «Decisiones».
+
+**Aprobada el 2026-12-11 con una restricción** (el humano: «ok a todo, pero no recuperes lo que
+no se ha procesado, ya lo han hecho a mano»): F-092 no recupera ni reprocesa nada de lo que
+falló ese día. Sale la sección C (R20–R29); los demás requisitos conservan su número.
 
 **Enmienda del 2026-12-11** (el humano corrigió la propuesta: «normalizar para casar […] mejora
 el match» y «si es jpeg o png debe poder leerlo, no solo pdfs»). La sección A sustituye a la
@@ -17,10 +21,7 @@ grupos como `norm_cod`; si el primer grupo es `C` más una de `I`, `L`, `1`, `J`
 hay nada o empieza por cifra, pasa a `CI` y lo de detrás es otro grupo (`CI1.9` → `CI`, `1`,
 `9`); y cada grupo pierde los ceros de la izquierda, también los mixtos (`03A` → `3A`).
 **Congelada**: `esta_congelado` de sv3 (parte aprobado, o `sigrid_estado` `encolado`,
-`registrado` o `dedicacion`). **Imagen admitida**: `image/jpeg`, `image/png`, `image/webp`. **Id
-de transporte**: el `document_id` que sv1 da al blob `input/<id>.pdf`, guardado en
-`raw_context_json` (`transport.document_id`). **Reparable**: parte sin PDF cuyo blob existe y
-cuyo sha256 coincide con `source_sha256`.
+`registrado` o `dedicacion`). **Imagen admitida**: `image/jpeg`, `image/png`, `image/webp`.
 
 ## A. Partida leída que no casa (sv3)
 
@@ -76,33 +77,10 @@ Las hojas de ejemplo son `CI.1.3`, `CI.1.8`, `CI.1.9` y `CI.2.8` (obras 0720 y 0
 - R19. CUANDO el nombre acaba en `.pdf` o en cualquier otra cosa, sv3 debe archivarlo como hoy
   (acabado en `.pdf`, `application/pdf`). (capa: unit)
 
-## C. Reparación de los partes sin PDF (herramienta de consola de sv3)
+## C. Reparación de los partes sin PDF (retirada)
 
-- R20. El sistema debe tomar por candidato todo parte con `sharepoint_item_id` vacío (NULL o
-  `''`), activo o sustituido (`is_active` o `sustituido_por_id` con valor) y con `created_at_utc`
-  igual o posterior a `--desde` (por defecto, hoy menos 14 días). (capa: unit)
-- R21. El sistema debe sacar el id de transporte de `raw_context_json` y aceptarlo solo si son 32
-  hexadecimales; SI falta o no lo son, ENTONCES queda `sin_transporte` y no se toca. (capa: unit)
-- R22. El sistema debe clasificar cada candidato con transporte en `reparable`, `blob_no_existe`
-  (el blob ya se purgó) o `sha_distinto` (el sha256 del blob no es su `source_sha256`); solo los
-  `reparable` se reparan. (capa: unit)
-- R23. CUANDO se lanza sin `--ejecutar`, el sistema debe solo leer (transacción `READ ONLY`,
-  descarga de blobs) y dejar en `logs/` un Markdown y un CSV (UTF-8 con BOM y `;`) con una fila
-  por candidato: id del parte, obra, fecha, estado (`activo`/`sustituido`) y categoría. (capa: unit)
-- R24. El sistema no debe poner en el informe ni en la consola nombres, DNIs, remitentes,
-  asuntos, nombres de fichero, URL ni secretos. (capa: unit)
-- R25. SI con `--ejecutar --esperados N` los reparables no son exactamente N, ENTONCES el sistema
-  debe terminar con código 2 sin subir ni escribir nada. (capa: unit)
-- R26. CUANDO repara un parte, el sistema debe subir el fichero con el adaptador de la ingesta
-  (`upload_parte_pdf`, con su `source_filename` y su `source_sha256`) y, solo si la subida acaba
-  bien, escribir `sharepoint_url`, `sharepoint_item_id` y `sharepoint_drive_id` de ese parte y
-  nada más, solo si `sharepoint_item_id` sigue vacío, en una transacción por parte. (capa: unit)
-- R27. SI la subida o la escritura de un parte falla, ENTONCES el sistema debe anotarlo como
-  `fallo` con el tipo de la excepción, seguir con los demás y salir con código ≠ 0. (capa: unit)
-- R28. CUANDO se repite la ejecución, el sistema no debe volver a subir un parte que ya tiene
-  `sharepoint_item_id`: la segunda pasada da 0 reparables. (capa: unit)
-- R29. El sistema no debe borrar ni modificar blobs, ni usar `SessionFactory` (que crea la base y
-  entra en la de administración del servidor compartido). (capa: unit)
+- R20–R29: retirados el 2026-12-11 (el humano: ya lo han hecho a mano). No hay herramienta ni
+  reintento: de un parte guardado sin PDF solo avisa la alerta `partes-sv3-sin-pdf` de R38.
 
 ## D. `infra/add_secrets_partes.ps1`
 
@@ -141,10 +119,11 @@ Las hojas de ejemplo son `CI.1.3`, `CI.1.8`, `CI.1.9` y `CI.2.8` (obras 0720 y 0
 
 ## F. Documentación y límites
 
-- R43. `docs/ARCHITECTURE.md` e `infra/README_partes.md` deben describir la herramienta de
-  reparación, las alertas, el script de secretos y el archivo de fotos; `azure-apps/partes.md`,
-  lo mismo en commit aparte (`design.md` §10). (capa: unit)
+- R43. `docs/ARCHITECTURE.md` e `infra/README_partes.md` deben describir las alertas, el script
+  de secretos y el archivo de fotos; `azure-apps/partes.md`, lo mismo en commit aparte
+  (`design.md` §10). (capa: unit)
 
 Límites, que comprueba el reviewer con `git diff --stat dev...` y no un test: no cambian sv4,
 sv5, el código de sv1 (solo gana un test), ninguna copia de `obras_agrupadas.py`, el esquema de
-la base ni la configuración de los pools de conexiones.
+la base ni la configuración de los pools de conexiones; y no se crea ninguna herramienta que
+recupere o reprocese partes (D4).

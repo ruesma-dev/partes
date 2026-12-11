@@ -3,17 +3,16 @@
 
 Rama `feature/F-092-entrada-de-partes-robusta` (desde `dev` d6c02bf), copia `partes-wt-f092`.
 Rigor crítico: fase RED por tarea de código, cobertura y campaña de mutación sobre lo tocado.
-Un commit por tarea (`F-092 Tn: …`). Primero lo urgente, que no necesita desplegar (T1–T8:
-reparación, secretos, alertas); después sv3 y sv2 (T9–T17). Tests de sv3 desde
+Un commit por tarea (`F-092 Tn: …`). Orden: secretos (T5–T6) y alertas (T7–T8), que no necesitan
+desplegar; partida (T9–T11); fotos (T12–T16); documentación (T17–T18). Tests de sv3 desde
 `services/partes-persistencia`, de sv2 desde `services/partes-api`, de sv1 desde
 `services/partes-email`, los de `infra/` desde la raíz; todos sin red ni base real (SQLite y
 dobles). Enmienda del 2026-12-11: T9–T12 (partida normalizada y cadena de fotos) sustituyen a las
-anteriores y el resto se renumera. Decididas: D2, D3 y D8; pendientes: D1, D4–D7 y D9.
+anteriores y el resto se renumera. Aprobada el 2026-12-11 con una restricción (no se recupera ni
+se reprocesa nada de lo que falló): T1–T4, T22 y T23 quedan retiradas, sin renumerar. Las
+decisiones están todas tomadas (`design.md`, «Decisiones»).
 
-- [ ] T1: Tests RED del núcleo de la reparación (R20–R22, R25–R28: candidatos, `transporte_de`, categorías, `--esperados`, orden subir→guardar, fallo de uno, segunda pasada) en `tests/test_f092_reparacion_pdf.py` de sv3  |  Verificación: `python -m pytest tests/test_f092_reparacion_pdf.py -q` falla (traza RED en el informe)
-- [ ] T2: `application/services/reparacion_pdf.py` (`Candidato`, `transporte_de`, `clasificar`, `reparar`, `Resultado`) según design §5  |  Verificación: T1 en verde
-- [ ] T3: Tests RED de la herramienta (R23, R24, R29: sin `--ejecutar` no escribe y abre `READ ONLY`; informe y CSV sin nombres, ficheros ni URL; no importa `SessionFactory`; código 2 si no coincide `--esperados`; error si SharePoint no está configurado) sobre SQLite y dobles de blob y SharePoint  |  Verificación: `python -m pytest tests/test_f092_reparacion_pdf.py -k herramienta -q` falla
-- [ ] T4: `reparar_pdf_sharepoint.py` en la raíz de sv3 (argumentos, motor propio, SELECT y UPDATE de design §5, informe en `logs/`)  |  Verificación: T3 en verde y `python reparar_pdf_sharepoint.py --help` sale con 0
+- T1–T4: retiradas el 2026-12-11 (el humano: ya lo han hecho a mano); no hay herramienta de reparación que implementar
 - [ ] T5: Tests RED de secretos en `tests/test_f092_infra_secretos.py` (R30–R37: lectura estática de `add_secrets_partes.ps1`: parámetros, sin `--value` ni fichero con el valor, sin valor en `Write-Host`/`throw`, relectura y restauración, recordatorio, CRLF sin BOM; y `Test-FormaSecreto` ejecutada con `powershell -NoProfile` si está en el PATH: JSON válido, JSON sin comillas, base64, clave vacía, blancos, comillas alrededor; análisis sintáctico de los dos `.ps1`)  |  Verificación: `python -m pytest tests/test_f092_infra_secretos.py -q` falla
 - [ ] T6: `infra/lib_secretos_partes.ps1` y `infra/add_secrets_partes.ps1` según design §6 (`-Solo`, `-SoloValidar`, API REST, relectura)  |  Verificación: T5 en verde y `python -m pytest tests/test_f077_infra_sesame.py -q` en verde
 - [ ] T7: Tests RED de alertas en `tests/test_f092_infra_alertas.py` (R38–R42: la plantilla es JSON válido con el grupo y las tres reglas, sus nombres, ventanas y umbrales por parámetro; el script simula por defecto, exige destinatarios, pasa los tags y tiene `-Quitar`; ningún correo, GUID ni IP en los ficheros de la feature; cada texto de log de las consultas está en `services/partes-email/main.py`, `…/polling_pipeline.py` o `services/partes-persistencia/…/persist_parte_pipeline.py`)  |  Verificación: `python -m pytest tests/test_f092_infra_alertas.py -q` falla
@@ -26,13 +25,13 @@ anteriores y el resto se renumera. Decididas: D2, D3 y D8; pendientes: D1, D4–
 - [ ] T14: `mime_de_imagen` y su uso en `_build_attachment` (`extract_parte_pipeline.py`), sin `mimetypes`, según design §4  |  Verificación: T13 y la cadena de sv2 en verde, y `python -m pytest tests -q` de sv2 en verde
 - [ ] T15: Tests RED del archivo de fotos (R18, R19: nombre final y Content-Type de `.jpg`, `.JPEG`, `.png`, `.webp`, `.pdf`, `.PDF` y sin extensión, con el cliente HTTP doblado) en `tests/test_f092_archivo_foto.py` de sv3  |  Verificación: `python -m pytest tests/test_f092_archivo_foto.py -q` falla
 - [ ] T16: `_safe_filename` y `_content_type` en `sharepoint_parte_storage.py` según design §4  |  Verificación: T15 y la cadena de sv3 en verde
-- [ ] T17: `tests/test_f092_documentacion.py` (R43) y los textos de `docs/ARCHITECTURE.md` («Herramientas de consola», «Infra y despliegue») e `infra/README_partes.md`  |  Verificación: `python -m pytest tests/test_f092_documentacion.py -q` en verde
+- [ ] T17: `tests/test_f092_documentacion.py` (R43) y los textos de `docs/ARCHITECTURE.md` (alertas y script de secretos en «Infra y despliegue»; archivo de fotos de sv3) e `infra/README_partes.md`  |  Verificación: `python -m pytest tests/test_f092_documentacion.py -q` en verde
 - [ ] T18: `azure-apps/partes.md` (§3.2, §3.3, §5.1, §5.4, §5.5, §7), con `git -C C:/Users/pgris/PycharmProjects/azure-apps pull --rebase` antes y commit aparte allí, sin push (conflicto ⇒ `blocked`)  |  Verificación: `git -C C:/Users/pgris/PycharmProjects/azure-apps log -1 --stat` muestra solo `partes.md`
-- [ ] T19: Cobertura de las líneas cambiadas y campaña de mutación de rigor crítico sobre `reparacion_pdf.py`, `reparar_pdf_sharepoint.py`, `partida_conciliador.py`, `fetch_registros_para_partida`, `sharepoint_parte_storage.py` y `extract_parte_pipeline.py` (pasada de campaña, tras el APPROVED del reviewer principal); cada superviviente con test o justificación (`progress/mutacion_F-092.md`)  |  Verificación: `python -m harness.mutacion --feature F-092`, informe sin `PENDIENTE`
+- [ ] T19: Cobertura de las líneas cambiadas y campaña de mutación de rigor crítico sobre `partida_conciliador.py`, `fetch_registros_para_partida`, `sharepoint_parte_storage.py` y `extract_parte_pipeline.py` (pasada de campaña, tras el APPROVED del reviewer principal); cada superviviente con test o justificación (`progress/mutacion_F-092.md`)  |  Verificación: `python -m harness.mutacion --feature F-092`, informe sin `PENDIENTE`
 - [x] T20: M0, líneas `'sin'` con partida leída y hojas de los presupuestos (líder, solo lectura): hecha el 2026-12-11, sus datos son los casos de R3–R7  |  Verificación: MANUAL (líder): hecha; resultado en `progress/spec_F-092.md` §M0
 - [ ] T21: Repetición de M0 tras desplegar sv3 y la siguiente ingesta (las no congeladas de R3 dejan de salir; las registradas siguen `'sin'`)  |  Verificación: MANUAL (líder): consulta de `progress/spec_F-092.md` §M0; resultado en `progress/manual_F-092.md`
-- [ ] T22: M1, reparación de los 13 partes sin PDF, antes del 2026-12-25  |  Verificación: MANUAL (humano, o líder con permiso): `python reparar_pdf_sharepoint.py`, `--ejecutar --esperados 13` y otra simulación con 0 reparables (`progress/spec_F-092.md` §M1)
-- [ ] T23: M2, parte 9b19671c y línea 26190 desde el portal; las 8 fotos de la cola de fallidos no se reencolan  |  Verificación: MANUAL (humano): pasos de `progress/spec_F-092.md` §M2
+- T22: retirada el 2026-12-11 (el humano: ya lo han hecho a mano); M1 no se hace
+- T23: retirada como tarea el 2026-12-11; el parte 9b19671c y la línea 26190 quedan a criterio del humano en el portal, y las 8 fotos de la cola de fallidos no se reencolan
 - [ ] T24: M3, forma de `GRAPH-KEY` sin subir nada  |  Verificación: MANUAL (humano): `.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar` con el JSON bueno y con el mismo sin comillas
 - [ ] T25: M4, alertas: la prueba de la consulta sobre el 2026-12-11 está hecha (la regla habría saltado); falta la simulación y el alta  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M4
 - [ ] T26: M5, reinicio del servidor compartido cuando lo decida el humano (el parámetro a 350 lo lanza el líder), valor en vigor y aplicaciones conectadas; vuelta atrás a 50  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M5
