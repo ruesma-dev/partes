@@ -1,131 +1,128 @@
 <!-- progress/review_F-092.md -->
-Revisión incremental desde 88a47395 (pasada 2), delta `88a47395..bb01be01`. Pasada principal.
+Revisión de evidencias desde fab5e0cd, delta `fab5e0cd..1c92321c` (T19, campaña de mutación).
 
 # F-092 · Review del reviewer
 
-- **Veredicto: APPROVED** (pasada principal). Pasada 1 (`dev...c8844034`): CHANGES_REQUESTED, ciclo 1,
-  solo por las MANUAL fuera de `current.md` (C4); el resto, aprobado y no se relee.
-- **La feature NO pasa a `human_review`**: es `critico`, la mutación es exigida y T19 (campaña) está
-  abierta, sin `progress/mutacion_F-092.md`. Siguen la pasada de campaña y la de evidencias
-  (`leader.md`, «Orden de fases en `in_review`»). Se queda en `in_review`.
-- **Nivel de rigor:** `critico`, declarado en `harness/features.json` (disparador 3, secretos del Key
-  Vault). Exige fase RED, cobertura ≥ 90 % de lo cambiado, campaña de mutación exigida (uno por línea,
-  muestreada) con cero supervivientes sin justificar, RM1–RM7 y MANUAL con su comando.
-  `rigor.local.json` no cambia en la rama.
+- **Veredicto: CHANGES_REQUESTED** (pasada de evidencias). Un solo motivo: el superviviente de
+  `partida_conciliador.py:99` se declara **equivalente y no lo es**; tengo un contraejemplo
+  reproducido (abajo). Todo lo demás de la campaña cuadra.
+- **Pasada principal** (resumen): APPROVED en fab5e0cd tras un CHANGES_REQUESTED en la pasada 1
+  (MANUAL fuera de `current.md`). Detalle: `git show fab5e0cd:progress/review_F-092.md`.
+- **Ciclos**: este es el **segundo** CHANGES_REQUESTED de F-092 (cuenta en los 2 ciclos): el líder
+  decide con el humano si va otro ciclo.
+- **Nivel de rigor:** `critico`, declarado en `harness/features.json`. Exige fase RED, cobertura ≥ 90 %,
+  mutación exigida (uno por línea, muestreada sobre el tope) con **cero supervivientes salvo
+  justificación escrita aceptada por el humano**, RM1–RM7. `rigor.local.json` no cambia en la rama.
+- F-092 **sigue en `in_review`**: no la paso a `human_review`.
 
-## Pasada 2 · el delta
+## El delta
 
-- `git diff --stat 88a47395..bb01be01`: solo `progress/current.md` (+24). Ni código ni tests.
-- `ARNES_SIN_CACHE=1 bash harness/init.sh` → **código 0**, `ENTORNO LISTO`: raíz 2631 passed / 50
-  skipped; sv1 81; sv2 622; sv3 3304; sv4 4578; sv5 2024; `PUERTA COBERTURA` [OK] 100,0 % (65/65); `PUERTA TAMAÑO` [OK].
-- **C4 · MANUAL en `current.md`** [x]. Cotejadas una a una con `progress/spec_F-092.md` §M0–§M6:
-  - T21 (M0): la consulta SQL es la de la spec, letra a letra, con el mismo esperado («C1.8» y
-    «CT.2.8» de la 0721 desaparecen si no están congeladas; las registradas de la 0720 siguen).
-  - T24 (M3): `. .\00_vars_partes.ps1` y `.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar`;
-    `-Solo` y `-SoloValidar` existen en el `param()` del script y `-SoloValidar` no sube.
-  - T25 (M4): `-Correos "<su correo>"` (`what-if`), `-Aplicar` y vuelta atrás `-Quitar`: los tres
-    parámetros existen; `ag-partes-avisos` es el `$GRUPO` del script.
-  - T26 (M5): reinicio, `SHOW max_connections;` (350), la consulta de `pg_stat_activity` y la vuelta
-    atrás con `parameter set ... --value 50`: igual que la spec.
-  - T27 (M6): `.\redeploy_partes.ps1 -Solo sv2` y `-Solo sv3` (`-Solo` existe), `.jpeg` y `.png` de
-    la 0404 y los partes a la papelera.
-- **Sin datos sensibles**: ni correos (el destinatario va como `<su correo>`, D7), ni GUID, ni
-  claves, ni IPs. `rg-albaranes-dev` y `psql-albaranes-rs9k2` ya están en ficheros versionados
-  (`infra/00_vars_partes.ps1`, la spec, `docs/referencia/partes-proyecto.md`). Barrido con regex de
-  GUID y de correo sobre `current.md`: cero.
-- Nada del delta invalida lo aprobado en la pasada 1 (no toca firmas, ficheros ni el alcance medido).
+- `git diff --stat fab5e0cd..1c92321c`: `progress/current.md`, `progress/impl_F-092.md`,
+  `progress/mutacion_F-092.{md,json}` y `tasks.md` (T19 `[x]`). **Ningún cambio de producción ni de
+  tests**: nada de lo aprobado queda invalidado.
+- `ARNES_SIN_CACHE=1 bash harness/init.sh` → **código 0**, `ENTORNO LISTO`: raíz 2631 passed / 50 skipped; sv1 81; sv2 622; sv3 3304; sv4 4578; sv5 2024; `PUERTA COBERTURA` [OK] 100,0 % (65/65); `PUERTA TAMAÑO` [OK].
 
-## Pasada 1 · lo que ejecuté (resumen)
+## Verificación de la campaña
 
-- `ARNES_SIN_CACHE=1 bash harness/init.sh` → **código 0**: raíz 2631 passed / 50 skipped; sv1 81;
-  sv2 622 (+1 skip); sv3 3304 (+2); sv4 4578 (+1); sv5 2024 (+1); `PUERTA COBERTURA` [OK] 100,0 %
-  (65/65); `PUERTA TAMAÑO` [OK]; `CAPA E2E` N/A (ningún servicio la declara); ruff 1336 (deuda previa).
-- **RM7 a mano**, en una copia de `infra/` y de los tests de mi scratchpad (nunca en el árbol), con
-  `sys.executable -m pytest`. Cada mutación baja una puerta un paso por debajo del colaborador al que
-  precede. Las cinco ponen la suite en rojo, y la base restaurada vuelve a verde (48 passed):
-  - A · destinatarios (R40) bajo `az monitor log-analytics workspace show` → 3 failed (uno dinámico con `az` doblado).
-  - B · comprobación de `-Solo` (R30) bajo `az account get-access-token` → 1 failed (el dinámico).
-  - C · `GET` del valor anterior (R33) bajo el `PUT` → 4 failed.
-  - D · `Test-FormaSecreto` bajo `Publish-SecretoVerificado` → 1 failed (estático).
-  - E · corte de `-SoloValidar` bajo la subida → 1 failed (estático).
-- **`Invoke-Kv` real contra un Key Vault falso local** (HTTP en 127.0.0.1, `powershell` 5.1): `GET` de
-  un secreto inexistente → `Codigo 404`; `PUT` → 200, con `Content-Type: application/json; charset=utf-8`,
-  `Bearer` correcto y el cuerpo en UTF-8 que decodifica al valor exacto, incluidos `ñ`, `<&>'` y `"`
-  escapada dentro de un JSON. La relectura `-ceq` da `True`. Sin red → `Codigo 0`, sin lanzar. Los
-  tests del implementer doblan `Invoke-Kv`; esto cubre el tramo que ellos no ejecutan.
+- **Totales contra el log** (`mut_f092.log` del scratchpad de la sesión): 28 evaluados, 27 muertos,
+  1 superviviente, 0 timeouts, 0 sin veredicto, 792,5 s; las 28 líneas del log coinciden con el
+  informe (operador, original → mutado). Líneas base en verde en los tres workers (sv2 ~34 s, sv3 ~61 s).
+- **Recálculo independiente** (`harness.alcance.alcance_de_feature` + `generar_mutantes`, cálculo
+  puro, árbol limpio después): base `28d8d13a`; 161 líneas en alcance (28/90/13/30) y 52 mutantes
+  (3/46/0/3) en 28 líneas distintas. Coincide fichero a fichero con el informe.
+- **Ámbito de T19**: `partida_conciliador.py`, `fetch_registros_para_partida`
+  (`sqlalchemy_parte_repository.py`), `sharepoint_parte_storage.py` y `extract_parte_pipeline.py`:
+  exactamente los cuatro ficheros del alcance.
+- **Fichero sin mutantes** (`sqlalchemy_parte_repository.py`, 13 líneas): prueba de control,
+  `generar_mutantes` sobre el fichero entero sin exclusión de alcance → 339 mutantes. El generador
+  funciona; el cero es del alcance (docstring, columnas del `select`, desempaquetado), como declara
+  el implementer. Aceptado.
+- **Campaña no reejecutada: 792,5 s según el informe** (> 60 s). Recálculo puro + RM1–RM7.
 
-## Pasada 1 · focos pedidos por el líder (resumen; detalle en `git show 88a47395:progress/review_F-092.md`)
+## Reglas RM1–RM7
 
-- **Partida (sv3)**: `_match_codigo_leido` solo normaliza con cero candidatos literales; R6 deja fuera
-  «CI.8», «Cl.8», «CT.8» y «C18»; R9/R10 respetan las congeladas (`esta_congelado`); `juntar_lineas.py` intacto.
-- **Secretos**: el valor nunca sale de memoria ni a ficheros; relectura `-ceq` y vuelta al anterior.
-- **Alertas**: los tres textos vigilados existen tal cual (R42); sin destinatarios falla antes de `az`.
-- **Fotos**: `mime_de_imagen` en sv2 y extensión y Content-Type conservados en sv3.
-- **Límites**: no toca sv4, sv5, el código de sv1 ni las copias gemelas; nada recupera ni reprocesa partes.
-- **Desviaciones 1–7 del informe**: aceptadas.
+- **RM1** [x] SHA medido `fab5e0cd…` = el aprobado; desde ahí solo cambian `progress/` y `tasks.md`:
+  el alcance medido es el que reviso.
+- **RM2** [x] Media 28,3 s por mutante con 3 workers; 28 × 28,3 ≈ 792 s = tiempo total. Media por
+  mutante con suite entera 58,7 s frente a bases de 34 y 61 s: coherente (con `-x` los muertos abortan
+  antes). Sin saltos de orden de magnitud.
+- **RM3** [x] Ninguno de los 27 muertos es equivalente: los de índice (`grupos[2]`, `prefijo[1]`,
+  `m.group(2)`) lanzan `IndexError`, `list - list` lanza `TypeError`, los `or`→`and` dan `None.strip()`
+  o cadena vacía, el `congelada=True` por defecto cambia a quien no la pasa.
+- **RM4** — no hizo falta para los muertos. Para el superviviente, ver RM5.
+- **RM5** [ ] **Reproduje el equivalente declarado y falla.** La justificación dice que
+  `forma_partida` «parte en los mismos grupos que `norm_cod`», así que con `norm_cod(leida)` vacío
+  la forma también sale vacía. Es falso para letras no ASCII cuya **mayúscula sí es ASCII**:
+  `norm_cod` parte por `[^0-9A-Za-z]` **antes** de poner mayúsculas, `forma_partida` hace `.upper()`
+  **antes** de partir por `[^0-9A-Z]`:
 
-## Checkpoints
+  | leida | `norm_cod` | `forma_partida` |
+  |---|---|---|
+  | `'ß'` | `()` | `('SS',)` |
+  | `'ı'` (i sin punto) | `()` | `('I',)` |
+  | `'ﬁ'` (ligadura) | `()` | `('FI',)` |
+  | `'ſ'` (s larga) | `()` | `('S',)` |
 
-- **C1** [x] `init.sh` sin caché, código 0 en las dos pasadas · [x] ficheros base.
-- **C2** [x] Una sola feature activa (`in_review`) · [x] prioridad 1, pedida por el humano · [x] rama
-  `feature/F-092-entrada-de-partes-robusta` · [x] `current.md` con su sección · [x] `history.md` sin cambios que pedir.
-- **C3** [x] Hexagonal: la normalización vive en `application/`, el SELECT en el repositorio y el
-  Content-Type en el adaptador de almacenamiento · [x] primera línea con ruta, como el resto de
-  `infra/` y de los tests (los JSON no admiten comentarios) · [x] sin prints, TODO, secretos ni
-  dependencias nuevas · [x] trampas de dominio: no toca recursos, incidencias ni esquema.
-- **C3 bis** N/A: no entra ningún documento de fuera en `docs/referencia/`.
-- **C3 ter** [x] Las citas del humano («ok a todo, pero no recuperes…», «normalizar para casar…»)
-  llevan fecha en la spec, en `features.json` y en `current.md`. No pude cotejarlas con el chat.
-- **C3 quater** [x] `azure-apps` `5c29945`: solo `partes.md` (+44 −1), commit aparte y citado en el
-  informe · [x] sin push (`main` ahead 9 de `origin/main`) · [x] lo que cambia (§3.2, §3.3, §5.1,
-  §5.4, §5.5 y §7) coincide con la frontera de design §1.
-- **C4** [x] Cada requisito vivo (R1–R19, R30–R43) tiene su `test_f092_rN_*` en verde (tabla abajo) ·
-  [x] sin red ni base real · [x] **MANUAL en `progress/current.md` con su comando exacto** (pasada 2,
-  bb01be01; en la pasada 1 era `[ ]`) · [x] dobles: la comprobación automática de `init.sh`, en verde.
+  Con una hoja de `cod` que case esa forma, el comportamiento observable cambia (sustituyendo
+  `_buscar` en memoria, sin tocar el árbol):
+  `_match_codigo_leido('ß', [hoja 'SS'])` → original `(hoja 7, 'forma')`, mutante `(None, None)`;
+  igual con `'ı'`/`'I.01'` y `'ﬁ'`/`'FI'`. El universo del script (`0123C1ILJT|.- aAxñ` + aleatorias)
+  no incluía ninguno de esos caracteres; la `ñ` no los delata porque su mayúscula `Ñ` tampoco es ASCII.
+- **RM6** N/A: no se quitó ninguna guarda; el delta no toca producción.
+- **RM7** [x] hecho en la pasada 1 (cinco mutaciones de orden en `infra/`, todas en rojo).
+
+Valoración del riesgo real (para el humano, no cambia el veredicto): la diferencia exige una partida
+leída **sin ningún alfanumérico ASCII** y con `ß`, `ı`, `ﬁ`, `ſ` o similares, y además una hoja cuyo
+código case esa forma. Con códigos de Sigrid tipo `03.09.01` / `CI.1.8` el riesgo es prácticamente
+nulo, y el mutante (parar con objetivo vacío) es incluso más prudente que el original. Pero en
+`critico` la PARADA 2 no puede aceptar una equivalencia que no lo es: lo que se le pide al humano
+tiene que ser cierto.
+
+## Checkpoints (pasada de evidencias)
+
+- **C1** [x] `init.sh` sin caché, código 0 (todas las suites en verde).
 - **C4 bis**
-  - [x] Rigor declarado (`critico`).
-  - [x] Fase RED con trazas reales por tarea de código (T5, T7, T9, T11, T12, T13, T15, T17), incluido
-    el `KeyError: 'congelada'` y los `('parte', 18) != ('sin', None)` de R9 antes del repositorio.
-  - [x] Cobertura [OK] 100,0 % (65/65).
-  - [x] «Evidencias» con los cuatro números y la fila «Capa e2e».
-  - Mutación, totales, RM1–RM6, supervivientes y podados: **pendiente: pasada de evidencias** (T19).
-  - RM7: [x] hecho en la pasada 1 (arriba).
-  - Capa e2e: N/A, `CAPA E2E: N/A` y ningún requisito `(capa: e2e)`.
-- **C4 ter** N/A: no existe `harness/rutas_sensibles.json`.
-- **C5** [x] T5–T18, T20 y T28 `[x]`, con commit `F-092 Tn:` por tarea. T19 es la campaña (la toca
-  ahora, tras este APPROVED) y T21 y T24–T27 son MANUAL: abiertas a propósito. T1–T4, T22 y T23, retiradas ·
-  [x] árbol limpio · [x] `features.json` en `in_review`.
-
-## Cobertura de requisitos
-
-| Req. | Test (servicio) |
-|---|---|
-| R1–R8 | `test_f092_r1_*` a `r8_*` en `test_f092_partida_normalizada.py` (sv3), con los casos medidos |
-| R9, R10 | `test_f092_r9_*` (incluido el repositorio sobre SQLite), `r10_*`, `r9_r10_*_de_punta_a_punta` (sv3) |
-| R11 | `test_f092_r11_*` en sv1, sv2 y sv3, con `tests/fixtures/f092_fotos.json` |
-| R12–R17 | `test_f092_r12_*` a `r17_*` en `test_f092_mime_imagen.py` (sv2) |
-| R18, R19 | `test_f092_r18_r19_*` en `test_f092_archivo_foto.py` (sv3) |
-| R30–R37 | `tests/test_f092_infra_secretos.py`: estáticos y ejecutados con `powershell` |
-| R38–R42 | `tests/test_f092_infra_alertas.py`: plantilla, script ejecutado con `az` doblado, R41 y R42 |
-| R43 | `tests/test_f092_documentacion.py` |
+  - [x] Rigor declarado (`critico`); fase RED, cobertura 100,0 % (65/65) y «Evidencias»: aprobados en
+    la principal; la fila «Mutantes» de `impl_F-092.md` ya trae los totales reales.
+  - [x] Informe de mutación generado por `python -m harness.mutacion`, sin `PENDIENTE`, sin
+    «⚠ CAMPAÑA NO VÁLIDA», «Sin veredicto (base rota)» = 0 y línea base corrida.
+  - [x] Totales recalculados y cotejados con el log (arriba). Campaña completa: 28 ≤ tope 100.
+  - [x] Fichero sin mutantes con declaración y prueba de control.
+  - [ ] **Supervivientes**: el único lleva una justificación de equivalencia **falsa** (RM5).
+  - [x] RM1, RM2, RM3, RM7 · N/A RM6 (sin cambios de producción).
+  - Capa e2e: N/A (`CAPA E2E: N/A`, ningún requisito `(capa: e2e)`).
+- **C5** [x] T19 `[x]` con commit `F-092 T19:`; T21 y T24–T27 MANUAL abiertas a propósito · [x]
+  árbol limpio.
 
 ## Cambios requeridos
 
-Ninguno. El único de la pasada 1 (MANUAL en `current.md`, C4) está resuelto en bb01be01.
+1. `progress/mutacion_F-092.md`, superviviente 1 (`partida_conciliador.py:99`): el análisis afirma
+   una equivalencia que no se sostiene. Elegir **una** salida y reflejarla también en la fila
+   «Mutantes» de `progress/impl_F-092.md` y en `progress/current.md`:
+   - **(a) Recomendada, sin tocar producción:** reescribir el análisis como **superviviente no
+     equivalente aceptado por riesgo**: citar el contraejemplo (`'ß'` contra una hoja `SS`, original
+     `forma`, mutante `sin`), la causa (`.upper()` antes de partir en `forma_partida`, después en
+     `norm_cod`) y por qué el riesgo es nulo en la práctica. La acepta o no el humano en la PARADA 2.
+   - **(b)** Matarlo con un test que fije el comportamiento actual (`'ß'` casa por `forma` con `SS`).
+     Desaconsejado: fija como requisito un efecto colateral que nadie ha pedido.
+   - Cambiar `forma_partida` (mayúsculas solo ASCII o partir antes de `.upper()`) es un cambio de
+     producción y de diseño: si se quiere, se propone al humano y vuelve a pasar por la principal.
+   - En cualquier caso, ampliar el script de equivalencia (o retirarlo como evidencia) con
+     caracteres cuya mayúscula cambia de clase: `ß ı ﬁ ſ`.
+
+La aceptación de cualquier superviviente en `critico`, sea equivalente o no, es del **humano en la
+PARADA 2**: el reviewer solo comprueba que lo que se le presenta es cierto.
 
 ## Observaciones (no bloquean)
 
-- El script de secretos ahora necesita permiso de **lectura** en el Key Vault (lee el valor anterior):
-  con solo escritura se para sin subir nada (HTTP 403). Conviene que el README lo diga.
-- `GRAPH-KEY` se valida recortada (`Trim`) y se sube tal cual; riesgo bajo (`json.loads` tolera blancos).
-- `-Quitar` no es idempotente (`az resource delete` sobre algo que ya no existe lanza); R39 no lo pide.
-- Una hoja `CI0.x` tiene forma `('CI','0',…)`: «CT 0 10» casaría con una `CI0.10` si existiera (design §11).
+- Las de la pasada principal siguen en pie (permiso de lectura del Key Vault en el README, `Trim` de
+  `GRAPH-KEY`, `-Quitar` no idempotente, `CI0.x` y «CT 0 10»).
 
 ## Propuesta de automejora (para el humano; no aplicada)
 
-- **«MANUAL en `current.md`» como aviso de `init.sh`** (cuarto rechazo por lo mismo: F-082, F-084, F-090,
-  F-092): avisar si `tasks.md` tiene `MANUAL` abiertas que la sección de `current.md` no nombra.
-- **El encargo de la pasada 2 pedía pasar a `human_review`** con la campaña de una feature `critico`
-  sin lanzar. Propuesta: que `init.sh` avise si una `critico` llega a `human_review` sin `mutacion_F-XXX.md`.
-- **`infra` en `harness/servicios.json`**: `init.sh` dice «NADIE está comprobando los tests de infra», y
-  `tests/test_f092_infra_*.py` sí corren en la suite de la raíz.
+- **Equivalencias de normalización de texto**: añadir a RM5 (o a `implementer.md`) que, si la
+  demostración de un equivalente recorre un universo de caracteres, ese universo incluya los que
+  cambian de clase al pasar a mayúsculas o minúsculas (`ß`, `ı`, `İ`, `ﬁ`, `ſ`). Un `.upper()` o
+  `.lower()` a un lado y no al otro de una comparación es justo lo que un muestreo ASCII no ve.
+- Las tres de la pasada principal (MANUAL en `current.md` como aviso de `init.sh`; aviso de `critico`
+  en `human_review` sin `mutacion_F-XXX.md`; `infra` en `harness/servicios.json`) siguen vigentes.
