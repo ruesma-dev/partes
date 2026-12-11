@@ -40,6 +40,22 @@ en producción. Hay que repetirla con `PG_*` de producción en el entorno de esa
 Pendiente en producción a las 10 h del 2026-12-11, del 7-dic y sin aprobar: obra 0678, 2 partes
 (24 h normales y 2 h extra); obra 0686, 1 parte (8 h normales y 1 h extra).
 
+## M2 repetida contra producción · 2026-12-11 10:14 · OK, con un hueco
+
+596 líneas de 56 personas, 0 días mixtos, 0 DNIs con error. Clases: 451 reajustables, 145 libres.
+
+- 575 son de `semana`: no cambian. Los días que cambian son lunes (2-nov, 9-nov, 7-dic) y la
+  jornada del resto de la semana solo mira los días posteriores (`es_ultimo_laborable`).
+- 21 son del propio festivo. Las 14 del 2-nov y 9-nov están congeladas y, sin ninguna libre ese
+  día, ni cambian ni generan propuesta (`REPARTO_REAJUSTE=true` en producción).
+- Las 7 libres son del 7-dic: 26807 y 26813 (0678), 27002 y 27003 (0686), y 26394–26396 (0713,
+  `omitido`/`borrado_sigrid`), que pueden volver como extra pendiente.
+
+**Hueco:** 26811 y 26812 (0678, 7-dic, 16 h) NO cambian: Sesame no encuentra a esos dos
+trabajadores por DNI y siguen con el respaldo, que no tiene el 7-dic. No encontrados (por recurso):
+2146395, 2352678, 2495744, 2558488, 2757089, 2757092, 2798044. Por aclarar (pueden ser de otro
+calendario): 2146405, 2647133, 2673769, 2777451, 2777463, 2812814, 2857773.
+
 ## M4–M6
 
 Pendientes, después de M2. Encender no recalcula solo: la fila de cada trabajador se guarda al
