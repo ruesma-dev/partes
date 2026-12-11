@@ -1,0 +1,148 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "descripcion": "F-092: aviso de lector caido. Un grupo de accion y tres reglas de Azure Monitor sobre los logs de log-partes-dev. La despliega infra/add_alertas_partes.ps1; los destinatarios llegan por parametro y nunca se versionan."
+  },
+  "parameters": {
+    "correos": {
+      "type": "string",
+      "metadata": { "description": "Direcciones separadas por comas. Las pasa add_alertas_partes.ps1 (-Correos o $ALERTA_CORREOS de la copia local)." }
+    },
+    "workspaceId": {
+      "type": "string",
+      "metadata": { "description": "Id de recurso del Log Analytics log-partes-dev." }
+    },
+    "tags": {
+      "type": "object",
+      "metadata": { "description": "Tags obligatorios ($TAGS de 00_vars_partes.ps1)." }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "umbralReinicios": { "type": "int", "defaultValue": 3 },
+    "ventanaReinicios": { "type": "string", "defaultValue": "PT30M" },
+    "umbralCiclosFallidos": { "type": "int", "defaultValue": 5 },
+    "ventanaCiclosFallidos": { "type": "string", "defaultValue": "PT15M" },
+    "umbralSinPdf": { "type": "int", "defaultValue": 1 },
+    "ventanaSinPdf": { "type": "string", "defaultValue": "PT15M" }
+  },
+  "variables": {
+    "listaCorreos": "[split(replace(parameters('correos'), ' ', ''), ',')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Insights/actionGroups",
+      "apiVersion": "2023-01-01",
+      "name": "ag-partes-avisos",
+      "location": "Global",
+      "tags": "[parameters('tags')]",
+      "properties": {
+        "groupShortName": "partesaviso",
+        "enabled": true,
+        "copy": [
+          {
+            "name": "emailReceivers",
+            "count": "[length(variables('listaCorreos'))]",
+            "input": {
+              "name": "[concat('correo-', copyIndex('emailReceivers'))]",
+              "emailAddress": "[variables('listaCorreos')[copyIndex('emailReceivers')]]",
+              "useCommonAlertSchema": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2021-08-01",
+      "name": "partes-sv1-reinicios",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "dependsOn": [ "[resourceId('Microsoft.Insights/actionGroups', 'ag-partes-avisos')]" ],
+      "properties": {
+        "displayName": "partes-sv1-reinicios",
+        "description": "sv1 (lector del buzon) arranca una y otra vez: suele ser GRAPH-KEY mal formada o caducada. Mira los logs de arranque de ca-sv1-poller.",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "[parameters('ventanaReinicios')]",
+        "scopes": [ "[parameters('workspaceId')]" ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "ContainerAppConsoleLogs_CL | where ContainerAppName_s == 'ca-sv1-poller' and Log_s has 'Arranque email-partes-ingestor'",
+              "timeAggregation": "Count",
+              "operator": "GreaterThanOrEqual",
+              "threshold": "[parameters('umbralReinicios')]",
+              "failingPeriods": { "numberOfEvaluationPeriods": 1, "minFailingPeriodsToAlert": 1 }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": { "actionGroups": [ "[resourceId('Microsoft.Insights/actionGroups', 'ag-partes-avisos')]" ] }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2021-08-01",
+      "name": "partes-sv1-ciclos-fallidos",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "dependsOn": [ "[resourceId('Microsoft.Insights/actionGroups', 'ag-partes-avisos')]" ],
+      "properties": {
+        "displayName": "partes-sv1-ciclos-fallidos",
+        "description": "sv1 sigue en marcha pero sus ciclos fallan (token de Graph caducado o buzon inaccesible): no entra ningun correo.",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "[parameters('ventanaCiclosFallidos')]",
+        "scopes": [ "[parameters('workspaceId')]" ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "ContainerAppConsoleLogs_CL | where ContainerAppName_s == 'ca-sv1-poller' and Log_s contains 'error en run_once, continuando'",
+              "timeAggregation": "Count",
+              "operator": "GreaterThanOrEqual",
+              "threshold": "[parameters('umbralCiclosFallidos')]",
+              "failingPeriods": { "numberOfEvaluationPeriods": 1, "minFailingPeriodsToAlert": 1 }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": { "actionGroups": [ "[resourceId('Microsoft.Insights/actionGroups', 'ag-partes-avisos')]" ] }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2021-08-01",
+      "name": "partes-sv3-sin-pdf",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "dependsOn": [ "[resourceId('Microsoft.Insights/actionGroups', 'ag-partes-avisos')]" ],
+      "properties": {
+        "displayName": "partes-sv3-sin-pdf",
+        "description": "sv3 ha guardado un parte sin su PDF porque SharePoint fallo. Solo avisa: nadie lo recupera ni lo reintenta; que hacer con ese parte lo decide el humano.",
+        "severity": 2,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "[parameters('ventanaSinPdf')]",
+        "scopes": [ "[parameters('workspaceId')]" ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "ContainerAppConsoleLogs_CL | where ContainerAppName_s == 'ca-sv3-persistencia' and Log_s contains 'SharePoint fallo (se guarda sin URL)'",
+              "timeAggregation": "Count",
+              "operator": "GreaterThanOrEqual",
+              "threshold": "[parameters('umbralSinPdf')]",
+              "failingPeriods": { "numberOfEvaluationPeriods": 1, "minFailingPeriodsToAlert": 1 }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": { "actionGroups": [ "[resourceId('Microsoft.Insights/actionGroups', 'ag-partes-avisos')]" ] }
+      }
+    }
+  ]
+}

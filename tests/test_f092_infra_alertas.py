@@ -176,11 +176,11 @@ def _ejecutar(tmp_path: Path, argumentos: str, previo: str = "") -> list[str]:
         "function Invoke-RestMethod { throw 'RED PROHIBIDA EN TESTS' }\r\n"
         "function az {\r\n"
         "  $linea = $args -join ' '\r\n"
-        "  Write-Output ('AZ|' + $linea)\r\n"
+        "  [Console]::Out.WriteLine('AZ|' + $linea)\r\n"
         "  $i = [array]::IndexOf($args, '--parameters')\r\n"
         "  if ($i -ge 0) {\r\n"
         "    $f = ([string]$args[$i + 1]).Substring(1)\r\n"
-        "    Write-Output ('PARAMS|' + ((Get-Content -Raw $f) -replace '\\s', ''))\r\n"
+        "    [Console]::Out.WriteLine('PARAMS|' + ((Get-Content -Raw $f) -replace '\\s', ''))\r\n"
         "  }\r\n"
         "  $global:LASTEXITCODE = 0\r\n"
         "  if ($linea -like 'monitor log-analytics workspace show*') {"
@@ -298,7 +298,9 @@ _IP_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 def test_f092_r41_sin_correos_guid_ni_ip(ruta) -> None:
     # El buzon de entrada del sistema ya estaba documentado antes de F-092 y no
     # es destinatario de ningun aviso: es la unica direccion tolerada.
+    # La version de esquema de ARM (`contentVersion`) tiene forma de IP y no lo es.
     texto = ruta.read_text(encoding="utf-8").replace(_BUZON_DE_ENTRADA, "")
+    texto = re.sub(r'contentVersion"?\s*[:=]\s*"1\.0\.0\.0"', "", texto)
     assert not _CORREO_RE.search(texto), _CORREO_RE.search(texto).group(0)
     assert not _GUID_RE.search(texto), _GUID_RE.search(texto).group(0)
     assert not _IP_RE.search(texto), _IP_RE.search(texto).group(0)
