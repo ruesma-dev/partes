@@ -1,18 +1,20 @@
 <!-- progress/review_F-090.md -->
-Revisión completa (pasada 1) · `git diff dev...HEAD` (base 740f2ef, HEAD c2f5414)
+Revisión incremental desde 25880a7 (pasada 2) · HEAD f4dec1e · la pasada 1 fue completa (`git diff dev...HEAD`, base 740f2ef, HEAD c2f5414)
 
 # Review F-090 · Calendario de respaldo de sv3 con los festivos comunes
 
-**Veredicto: CHANGES_REQUESTED** (ciclo 1 de 2).
+**Veredicto: APPROVED** (SHA aprobado **f4dec1e**; la pasada 1 fue CHANGES_REQUESTED, ciclo 1 de 2).
 
-El código, el dato y los tests están bien: no hay que tocar nada de `services/`. Falta un punto de C4
-que solo afecta a `progress/` (ver «Cambios requeridos»).
+**Pasada 2 (delta 25880a7..f4dec1e):** solo toca `progress/current.md` y `progress/impl_F-090.md`; nada de
+`services/`, así que la revisión del código y la campaña de mutación siguen valiendo. Los dos cambios pedidos
+están hechos (ver «Cambios requeridos»). `ARNES_SIN_CACHE=1 bash harness/init.sh` entero sobre f4dec1e:
+**verde, código 0**, con los mismos totales por suite que en la pasada 1 y cobertura 100 % (3/3).
 
 **Nivel de rigor: `critico`** (declarado). Exige fase RED, cobertura ≥ 90 % y mutación con 0
 supervivientes. La capa e2e es informativa. El diff no toca `harness/rigor.local.json`. La campaña ya
 estaba hecha al revisar, así que esta pasada cubre también las evidencias.
 
-## Lo que ejecuté yo
+## Lo que ejecuté yo en la pasada 1
 
 - `ARNES_SIN_CACHE=1 bash harness/init.sh` sobre c2f5414: **verde, código 0**, sin ninguna suite por
   caché. Raíz 2565 passed / 50 skipped; sv1 74; sv2 579; sv3 3164 passed / 2 skipped; sv4 4578; sv5 2024.
@@ -54,7 +56,7 @@ estaba hecha al revisar, así que esta pasada cubre también las evidencias.
 | 2 · manda la fila de Sesame | `a2_*` (2), en los dos sentidos | cubierto |
 | 3 · 8 h del 7-dic sin fila, a extra | `a3_sin_fila_las_8_h_del_puente_pasan_a_extra` | cubierto |
 | 4 · la puerta | `a4_*` (10 casos) | cubierto |
-| 5 · `init.sh` en verde y APPROVED | esta review | `init.sh` sí; falta el APPROVED |
+| 5 · `init.sh` en verde y APPROVED | esta review | cubierto |
 
 ## Checkpoints
 
@@ -72,7 +74,7 @@ estaba hecha al revisar, así que esta pasada cubre también las evidencias.
 - **C3 quater** N/A: no cruza la frontera del proyecto. `azure-apps/partes.md` nombra el JSON como
   respaldo y sigue siendo cierto.
 - **C4** [x] Cada `acceptance` con su test y en verde · [x] sin red ni PostgreSQL (SQLite en memoria) ·
-  **[ ] las verificaciones MANUAL no están en `progress/current.md`**: solo en el informe (cambio 1) ·
+  [x] las MANUAL (Ma, Mb y Mc) están en `progress/current.md` con su comando (faltaban en la pasada 1) ·
   [x] dobles: `RepoFestivos.leer_todas` existe en el repositorio real; `init.sh` en verde.
 - **C4 bis**
   - [x] Rigor declarado. [x] Fase RED: dos trazas reales, una por el JSON y otra por la puerta; reproduje la segunda
@@ -87,7 +89,7 @@ estaba hecha al revisar, así que esta pasada cubre también las evidencias.
     2 workers frente a 72,5 s de línea base, coherente. RM5 y análisis de supervivientes N/A: no hay
     ninguno. RM6 N/A: no se quitó ninguna guarda. RM7 N/A: ningún requisito es un orden entre llamadas.
     Campaña manual y podados N/A: la automática dio mutantes y la selección estaba apagada.
-  - [x] «Evidencias» presente; la fila de mutantes se quedó antigua (cambio 2).
+  - [x] «Evidencias» completa, con los mutantes y los 2 workers (al día en la pasada 2).
   - Capa e2e N/A: ningún servicio declara el bloque `e2e`.
 - **C4 ter** N/A: el repositorio no declara `harness/rutas_sensibles.json`.
 - **C5** `tasks.md` N/A (`sdd=false`) · [x] commits `F-090 T1` a `T3` y los demás con `F-090: …` ·
@@ -95,17 +97,12 @@ estaba hecha al revisar, así que esta pasada cubre también las evidencias.
 
 ## Cambios requeridos
 
-1. **`progress/current.md`, sección F-090**: añadir las verificaciones MANUAL (humano) con su comando
-   exacto. Hoy solo están en «Pendiente» de `progress/impl_F-090.md`, y C4 las pide en `current.md`
-   (mismo motivo de rechazo que en F-082 y F-084). Son tres: (a) tras fusionar y antes de desplegar, en
-   la carpeta desde la que se despliega, los `git ls-files --error-unmatch …` y `git grep -n 2026-12-07 …`
-   del informe; (b) `infra/redeploy_partes.ps1 -Solo sv3`; (c) tras la siguiente pasada de conciliación,
-   ver en el portal que las 16 h de las líneas 26811 y 26812 son extra.
-2. **`progress/impl_F-090.md`, al día con la campaña**: la fila «Mutantes» de «Evidencias» dice «sin
-   medir». Poner 3 generados, 2 evaluados, 2 muertos, 0 supervivientes y 2 workers, y quitar la campaña
-   de «Pendiente».
+Ninguno pendiente. Los de la pasada 1, resueltos en f4dec1e:
 
-Son cambios de papeleo: la pasada 2 revisa solo ese delta. Si no toca `services/`, la campaña sigue valiendo.
+1. [x] `progress/current.md` lista las tres MANUAL: Ma (JSON versionado y con el 2026-12-07 antes de
+   desplegar), Mb (desplegar sv3) y Mc (líneas 26811 y 26812 a extra en el portal).
+2. [x] `progress/impl_F-090.md`: la fila de mutantes coincide con `mutacion_F-090.md` (3 generados, 2
+   evaluados, 2 muertos, 0 supervivientes, 2 workers) y la campaña ya no figura en «Pendiente».
 
 ## Observaciones (no bloquean)
 
