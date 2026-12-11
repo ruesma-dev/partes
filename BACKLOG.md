@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **83 features**, 16 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 67 en Done.
+Resumen: **84 features**, 17 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 67 en Done.
 
 ## Review
 
@@ -15,7 +15,9 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-_Ninguna feature en implementación._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-090 | El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares | implementer | sin spec | 1 | critico | `feature/F-090-respaldo-festivos-comunes` |
 
 ## Spec aprobada
 
@@ -123,6 +125,14 @@ _Ninguna feature en implementación._
 Express cerradas por mes: 2026-11: 1
 
 ## Detalle
+
+### F-090 · El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares
+
+estado **en curso** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-090-respaldo-festivos-comunes`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-12-11 («completa el respaldo», «respeta los dias que se digan en sesame»). Con Sesame encendido (F-077, M4 del 2026-12-11), un trabajador que Sesame no conoce sigue con el respaldo de sv3: nacionales fijos, Viernes Santo y config/calendario_laboral.json, que solo tiene un ejemplo. Los 15 trabajadores de Porsan (empresa 28) con partes en noviembre y diciembre están en ese caso, y el 7-dic les sale laborable (líneas 26811 y 26812 de la 0678, 16 h). SE HACE: (1) config/calendario_laboral.json: fuera el ejemplo de Andalucía (2026-02-28) y dentro los días de 2026 que los calendarios de Sesame de Madrid, Sevilla y Tomares marcan A LA VEZ y que no son nacionales: 2026-01-02, 2026-01-05, 2026-04-02, 2026-11-02 y 2026-12-07 (medido en M1 de F-077, progress/manual_F-077.md). Madrid completo se descarta: 9 de los 15 trabajan en obras de Sevilla y Tomares, cuyos calendarios no tienen el 24 ni el 31 de diciembre. (2) contrastar_festivos_sesame.py: la puerta FALTAN DEL RESPALDO no cuenta los días añadidos en «festivos» del JSON (Guadalajara no tiene el 7-dic ni Alicante el 2-nov), o el próximo contraste saldría bloqueado sin motivo; las columnas informativas no cambian. Rigor critico: disparador 1 de CHECKPOINTS.md, el calendario decide qué horas son extra y se pagan como tal. FUERA: el calendario que pinta sv4 (librería holidays), los festivos de 2027, el 24 y el 31 de diciembre de Porsan (se resuelven con su alta en Sesame) y lo ya registrado en Sigrid.
 
 ### F-081 · Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0)
 
