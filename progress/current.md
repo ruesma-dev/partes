@@ -4,9 +4,19 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: **F-090** (human_review desde 2026-12-11, copia `partes-wt-f090`). Última cerrada: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna (sigue **F-092**). Última cerrada: **F-090** (2026-12-11, OK del humano: «ok a todo»; sin desplegar: sv3). Anterior: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
-## F-090 · in_progress 2026-12-11 (sin spec; propuesta en el chat, OK del humano: «completa el respaldo»)
+## F-092 · alta 2026-12-11 (todo; spec con Fable por petición del humano)
+
+- Incidente del 2026-12-11: GRAPH-KEY sobrescrita a las 10:05; sv1 caído de 10:34 a 12:49. El humano
+  restauró la versión de junio a las 12:46 y el líder refrescó la referencia y reinició sv1, sv3 y sv4
+  con su permiso («arreglalo ya»). Entraron los 10 correos parados.
+- Roto y por reparar: 13 partes sin PDF (límite 2026-12-25, purga del blob `input/`), 8 fotos de la
+  0728 en la cola de fallidos (sus días entraron en otro PDF), parte 9b19671c (0726, fecha 2026-02-01)
+  y el borrado de la línea 26190 (0702), que dio 500 por falta de conexiones.
+- Sesame (F-077): primera lectura real correcta, 270 empleados en el índice, sin DNIs en los logs.
+
+## F-090 · done 2026-12-11 (sin spec; propuesta en el chat, OK del humano: «completa el respaldo»)
 
 - Decisión del humano («respeta los dias que se digan en sesame»): el respaldo solo lleva los días que
   marcan a la vez los calendarios de Sesame de Madrid, Sevilla y Tomares; ni el 24 ni el 31 de diciembre.
@@ -23,7 +33,7 @@ Feature activa: **F-090** (human_review desde 2026-12-11, copia `partes-wt-f090`
   - **Mc**: ya no aplica. Las líneas 26811 y 26812 (0678, 7-dic) se registraron el 2026-12-11 a las
     11:43 con código de hora extra (HEOF). Medido ese día: no queda ninguna línea sin registrar en los
     cinco días, ni hay partes del 2025-12-31 ni del 2026-04-01 (observación O1 de la review).
-- Review: APPROVED (pasada 2, f4dec1e). Estado `human_review`: falta el OK del humano (PARADA 2).
+- Review: APPROVED (pasada 2, f4dec1e). **Cerrada el 2026-12-11** con el OK del humano («ok a todo»).
 - F-077: M4 lanzada por el humano el 2026-12-11 (sv3 `r20261211105930`, sv4 `r20261211110056`).
 
 ## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)
