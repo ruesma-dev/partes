@@ -295,8 +295,11 @@ def test_f092_r34_el_token_no_va_a_az(script) -> None:
 # ---------------------------------------------------------------- R35 -----
 
 def test_f092_r35_solo_validar_no_sube_ni_pide_token(script) -> None:
-    assert re.search(r"if\s*\(-not\s+\$SoloValidar\)\s*\{[^}]*get-access-token",
-                     script, re.S)
+    inicio = script.find("if (-not $SoloValidar) {")
+    assert inicio != -1
+    bloque = script[inicio:script.find("\n}", inicio)]
+    assert "get-access-token" in bloque
+    assert script.count("get-access-token") == 1
     pos_corte = script.find("if ($SoloValidar)")
     assert pos_corte != -1
     assert pos_corte < script.find("Publish-SecretoVerificado -")
