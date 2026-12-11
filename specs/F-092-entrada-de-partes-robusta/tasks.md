@@ -36,4 +36,4 @@ decisiones están todas tomadas (`design.md`, «Decisiones»).
 - [ ] T25: M4, alertas: la prueba de la consulta sobre el 2026-12-11 está hecha (la regla habría saltado); falta la simulación y el alta  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M4
 - [ ] T26: M5, reinicio del servidor compartido cuando lo decida el humano (el parámetro a 350 lo lanza el líder), valor en vigor y aplicaciones conectadas; vuelta atrás a 50  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M5
 - [ ] T27: M6, tras desplegar sv2 → sv3: una foto `.jpeg` y otra `.png` en la obra 0404  |  Verificación: MANUAL (humano): pasos de `progress/spec_F-092.md` §M6
-- [ ] T28: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`
+- [x] T28: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`
