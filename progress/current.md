@@ -21,8 +21,9 @@ Feature activa: **F-090** (in_progress desde 2026-12-11, copia `partes-wt-f090`)
 - Spec en `specs/F-092-entrada-de-partes-robusta/`; resumen para el líder en `progress/spec_F-092.md`.
 - Para validar con el humano: D1–D9 de `design.md` (tolerancia de la partida; MIME en sv2; foto
   archivada con su extensión; herramienta de reparación sin reintento automático; secretos por la
-  API REST del Key Vault; alertas de Azure Monitor sin tocar sv1; destinatarios; `max_connections`
-  150; una sola feature).
+  API REST del Key Vault; alertas de Azure Monitor sin tocar sv1; destinatarios; una sola
+  feature). D8 ya decidida por el humano el 2026-12-11: servidor fijo en `Standard_B2s` y
+  `max_connections` a 350; el parámetro lo lanza el líder y el reinicio lo decide el humano.
 - Toca sv3, sv2 e `infra/`; sv1, sv4 y sv5 no. Cruza la frontera: alertas nuevas en `rg-partes-dev`
   y un paso del humano sobre el servidor compartido; `azure-apps/partes.md` en T16.
 - Manuales M0–M6 con sus comandos en `progress/spec_F-092.md`; M1 (reparación) antes del 2026-12-25.

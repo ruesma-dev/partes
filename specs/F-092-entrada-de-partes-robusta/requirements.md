@@ -4,8 +4,8 @@
 Lo que falló el 2026-12-11 y lo que quedó roto. Seis puntos de la ficha: (1) partida «Cl»/«C1»
 por «CI», (2) fotos que llegan como `application/octet-stream`, (3) reparar los 13 partes sin PDF,
 (4) `add_secrets_partes.ps1`, (5) aviso de lector caído, (6) conexiones a PostgreSQL. El (6) no
-lleva código: es un paso de operación del humano (`design.md` §8). Fuera: el orden del parte de
-Delegación. D1–D9 en `design.md`, «Decisiones», sin decidir.
+lleva código: es un paso de operación, ya decidido (350 conexiones, `design.md` §8). Fuera: el orden del parte de
+Delegación. D1–D9 en `design.md`, «Decisiones»: D8 decidida, el resto sin decidir.
 
 Glosario. **Grupos** de un código: lo que devuelve `norm_cod` (`'Cl.01.08'` → `('CL','1','8')`).
 **Forma tolerante**: los mismos grupos, cambiando `L` y `1` por `I` solo en los grupos que

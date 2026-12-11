@@ -6,7 +6,7 @@ Rigor crítico: fase RED por tarea de código, cobertura y campaña de mutación
 Un commit por tarea (`F-092 Tn: …`). Primero lo urgente, que no necesita desplegar (T1–T8:
 reparación, secretos, alertas); después sv3 y sv2 (T9–T14). Tests de sv3 desde
 `services/partes-persistencia`, de sv2 desde `services/partes-api`, los de `infra/` desde la
-raíz; todos sin red ni base real (SQLite y dobles). D1–D9 de `design.md`, pendientes del humano.
+raíz; todos sin red ni base real (SQLite y dobles). D8 decidida por el humano el 2026-12-11 (350); el resto de D1–D9, pendientes.
 
 - [ ] T1: Tests RED del núcleo de la reparación (R16–R18, R21–R24: candidatos, `transporte_de`, categorías, `--esperados`, orden subir→guardar, fallo de uno, segunda pasada) en `tests/test_f092_reparacion_pdf.py` de sv3  |  Verificación: `python -m pytest tests/test_f092_reparacion_pdf.py -q` falla (traza RED en el informe)
 - [ ] T2: `application/services/reparacion_pdf.py` (`Candidato`, `transporte_de`, `clasificar`, `reparar`, `Resultado`) según design §5  |  Verificación: T1 en verde
@@ -30,6 +30,6 @@ raíz; todos sin red ni base real (SQLite y dobles). D1–D9 de `design.md`, pen
 - [ ] T20: M2, parte 9b19671c y línea 26190 desde el portal; las 8 fotos de la cola de fallidos no se reencolan  |  Verificación: MANUAL (humano): pasos de `progress/spec_F-092.md` §M2
 - [ ] T21: M3, forma de `GRAPH-KEY` sin subir nada  |  Verificación: MANUAL (humano): `.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar` con el JSON bueno y con el mismo sin comillas
 - [ ] T22: M4, alertas: prueba de la consulta sobre el 2026-12-11, simulación y alta  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M4
-- [ ] T23: M5, `max_connections` del servidor compartido, si D8 no es (d)  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M5
+- [ ] T23: M5, reinicio del servidor compartido cuando lo decida el humano (el parámetro a 350 ya lo ha lanzado el líder), valor en vigor y aplicaciones conectadas; vuelta atrás a 50  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M5
 - [ ] T24: M6, tras desplegar sv2 → sv3: foto `.jpeg` en la obra 0404 y repetición de M0  |  Verificación: MANUAL (humano): pasos de `progress/spec_F-092.md` §M6
 - [ ] T25: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`

@@ -20,10 +20,11 @@ SharePoint). Disparador 3: `infra/add_secrets_partes.ps1` maneja los secretos de
   queda como está: lo que deje en blanco lo casa sv3 en la pasada de la siguiente ingesta (R7).
 - **¿Cruza la frontera del proyecto?** **Sí.** (a) Recursos nuevos de Azure en `rg-partes-dev`:
   un grupo de acción y tres reglas de alerta sobre `log-partes-dev`. (b) Un paso de operación
-  sobre el servidor COMPARTIDO `psql-albaranes-rs9k2` (`max_connections`, §8), que decide y
-  ejecuta el humano. Ni endpoint, ni tabla, ni variable de entorno nuevos. Se actualiza
-  `azure-apps/partes.md` (§10); el documento del servidor es de otro proyecto y no se toca: el
-  resumen le propone el texto a su dueño.
+  sobre el servidor COMPARTIDO `psql-albaranes-rs9k2` (`max_connections` a 350, §8), decidido
+  por el humano el 2026-12-11: el parámetro lo cambia el líder con su orden y el reinicio lo
+  decide el humano. Ni endpoint, ni tabla, ni variable de entorno nuevos. Se actualiza
+  `azure-apps/partes.md` (§10); los documentos del servidor y del datamart son de otros
+  proyectos y no se tocan (aviso en §8).
 
 ## 2. Lo que ya existe y condiciona el diseño
 
@@ -141,23 +142,28 @@ SharePoint). Disparador 3: `infra/add_secrets_partes.ps1` maneja los secretos de
 - Coste: reglas de consulta de 5 min, del orden de uno o dos euros al mes cada una (cifra
   orientativa, sin comprobar en la factura).
 
-## 8. Conexiones (paso de operación del humano; sin código)
+## 8. Conexiones (paso de operación; sin código)
 
-- Hoy: `max_connections = 50` en un `Standard_B2s`, 15 reservadas, 35 útiles; pico diario normal
-  de 27–35 y 43 el 2026-12-11. El valor es el del `B1ms` anterior: escalar no lo subió.
-- **Recomendado: 150.** Cálculo: 15 reservadas + 105 (techo teórico de partes: sv3 5 réplicas ×
-  15 + sv4 2 × 15) + 30 (el resto del servidor, acotado por el pico normal de TODO el servidor)
-  = 150. Es un tercio de lo que Azure da por defecto a este tamaño (429). No se ha medido el
-  reparto por base: M5 lo mide antes (solo lectura).
-- Riesgo: es un parámetro estático, exige reiniciar el servidor (minutos) y corta a todas las
-  aplicaciones que lo usan (albaranes, porcentajes, facturas, datamart, dedicación, postventa…).
-  Hora de poco uso y fuera de la carga nocturna del datamart. Vuelta atrás: 50 y otro reinicio.
-- `azure-apps/datamart_seg_anual.md` («Dónde vive el dato») dice que el `B2s` es TEMPORAL. Si se
-  vuelve a `B1ms` (2 GB), 150 es demasiado: hay que volver a 50 **antes** de bajar, en el mismo
-  reinicio. Ese aviso tiene que constar en el documento del servidor (lo escribe su dueño).
-- En código, nada: limitar los pools es lo contrario de lo que pide el humano, y la pasada de
-  sv3 mantiene una conexión propia para su candado mientras abre otras, así que un pool corto
-  puede bloquearla. Con 150 no hace falta.
+- **Decidido por el humano el 2026-12-11:** el servidor se queda fijo en `Standard_B2s` y
+  `max_connections` pasa de 50 a **350** (15 reservadas: 335 útiles, frente a las 35 de hoy; el
+  pico diario normal era de 27–35 y hubo 43 el 2026-12-11). No es una decisión abierta.
+- El cambio del parámetro lo lanza el líder con la orden del humano. Es estático: no entra en
+  vigor hasta **reiniciar el servidor**, y el momento del reinicio lo decide el humano.
+- Reinicio: corta unos minutos a todas las aplicaciones del servidor (albaranes, porcentajes,
+  facturas, datamart, dedicación, postventa…). Hora de poco uso y fuera de la carga nocturna
+  del datamart.
+- Comprobación posterior (M5): el valor en vigor es 350 (`SHOW max_connections`) y las
+  aplicaciones conectan (el portal de partes abre una obra y `pg_stat_activity` vuelve a tener
+  sesiones de cada base).
+- Vuelta atrás: `max_connections` a 50 y otro reinicio.
+- Datos del servidor: `shared_buffers` 1 GB, `work_mem` 4 MB, memoria media del 50–56 % y picos
+  del 80 %. 350 es un techo, no el uso esperado; cada conexión abierta gasta memoria propia, así
+  que conviene mirar la memoria los días siguientes al reinicio.
+- En código, nada, y no se limitan conexiones por este motivo: la pasada de sv3 mantiene una
+  conexión propia para su candado mientras abre otras, y un pool corto podría bloquearla.
+- **Aviso para el humano:** `azure-apps/datamart_seg_anual.md` («Dónde vive el dato») sigue
+  diciendo que el `B2s` es temporal y que se volverá a `B1ms`. Contradice lo decidido; es de
+  otro proyecto y F-092 no lo toca. Si alguien bajara a `B1ms`, 350 no vale para 2 GB.
 
 ## 9. Ficheros
 
@@ -196,7 +202,8 @@ Comandos completos en `progress/spec_F-092.md`. Ninguna la lanza un agente sin p
   (vale) y con el mismo texto sin comillas (se rechaza). No sube nada.
 - **M4** (humano): la consulta de `partes-sv1-reinicios` sobre el 2026-12-11 tiene que dar
   tramos de 30 min con 3 o más arranques, y ninguno un día normal; después, `what-if` y `-Aplicar`.
-- **M5** (humano): `max_connections` (§8), con el reparto de conexiones por base medido antes.
+- **M5** (humano decide cuándo): reinicio del servidor, valor en vigor 350, las aplicaciones
+  conectan; vuelta atrás a 50 (§8).
 - **M6** (humano, tras desplegar sv2 → sv3): una foto `.jpeg` de un parte de la obra de pruebas
   0404 entra, se ve en el portal y «Abrir en SharePoint» abre la imagen; a la papelera. Repetir
   M0: las filas «Cl.01.08» y «C1.01.08» de la 0726 desaparecen tras la siguiente ingesta.
@@ -233,5 +240,5 @@ Comandos completos en `progress/spec_F-092.md`. Ninguna la lanza un agente sin p
 | D5 Cómo sube el secreto el script | (a) API REST del Key Vault: ni disco ni línea de comandos; (b) fichero temporal sin BOM y `--file`, borrado siempre | (a) | |
 | D6 Aviso de lector caído | (a) Azure Monitor sobre los logs que ya hay, sin tocar sv1; (b) lo mismo más un latido en sv1 y una regla de ausencia; (c) aviso en el portal | (a) | |
 | D7 A quién avisa | Lo decide el humano: direcciones que recibe `add_alertas_partes.ps1` por `-Correos` o por su copia local; nunca en el repositorio | — | |
-| D8 `max_connections` del servidor compartido | (a) 150; (b) 100; (c) 429, el valor por defecto de Azure para `B2s`; (d) no tocarlo | (a) | |
+| D8 `max_connections` del servidor compartido | Ya decidida; no se pregunta | — | 350, con el servidor fijo en `Standard_B2s` (humano, 2026-12-11) |
 | D9 Una feature o dos | (a) una, con los guiones urgentes primero (reparación, secretos, alertas) y después sv2 y sv3; (b) partirla: F-092 con lo urgente y otra con partida y fotos | (a) | |

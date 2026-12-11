@@ -9,7 +9,8 @@ Spec: `specs/F-092-entrada-de-partes-robusta/` (requirements 141 líneas, 39 req
 real aunque Graph diga `application/octet-stream`; una herramienta de consola devuelve el PDF a
 los 13 partes que se guardaron sin él; `add_secrets_partes.ps1` deja de estropear el JSON, lo
 valida y admite cargar un solo secreto; y tres alertas de Azure Monitor avisan por correo si el
-lector se cae. Las conexiones no llevan código: es un paso del humano sobre el servidor.
+lector se cae. Las conexiones no llevan código: el humano ya decidió subir `max_connections` a
+350 y queda como paso de operación (reinicio, comprobación y vuelta atrás).
 
 ## Por punto
 
@@ -44,7 +45,9 @@ lector se cae. Las conexiones no llevan código: es un paso del humano sobre el 
    15 min, y un «SharePoint fallo (se guarda sin URL)» de sv3. Simula por defecto; `-Aplicar` las
    crea. Hoy no existe ningún aviso de esto: la campana del portal cuenta partes con problemas y
    `/api/admin/poison` solo mira las colas de sv5.
-6. **Conexiones**. Paso de operación del humano (M5). En código, nada: limitar los pools es lo
+6. **Conexiones**. Decidido por el humano el 2026-12-11: servidor fijo en `Standard_B2s` y
+   `max_connections` a 350. El parámetro lo lanza el líder con su orden; solo entra en vigor al
+   reiniciar, y el reinicio lo decide el humano (M5). En código, nada: limitar los pools es lo
    contrario de lo pedido y la pasada de sv3 necesita varias conexiones a la vez.
 
 ## Decisiones para el humano
@@ -58,7 +61,7 @@ lector se cae. Las conexiones no llevan código: es un paso del humano sobre el 
 | D5 Cómo sube el secreto el script | (a) API REST del Key Vault: ni disco ni línea de comandos; (b) fichero temporal sin BOM y `--file`, borrado siempre | (a) | |
 | D6 Aviso de lector caído | (a) Azure Monitor sobre los logs que ya hay, sin tocar sv1; (b) lo mismo más un latido en sv1 y una regla de ausencia; (c) aviso en el portal | (a) | |
 | D7 A quién avisa | Lo decide el humano: direcciones que recibe `add_alertas_partes.ps1` por `-Correos` o por su copia local; nunca en el repositorio | — | |
-| D8 `max_connections` del servidor compartido | (a) 150; (b) 100; (c) 429, el valor por defecto de Azure para `B2s`; (d) no tocarlo | (a) | |
+| D8 `max_connections` del servidor compartido | Ya decidida; no se pregunta | — | 350, con el servidor fijo en `Standard_B2s` (humano, 2026-12-11) |
 | D9 Una feature o dos | (a) una, con los guiones urgentes primero (reparación, secretos, alertas) y después sv2 y sv3; (b) partirla: F-092 con lo urgente y otra con partida y fotos | (a) | |
 
 Notas a las decisiones:
@@ -66,17 +69,18 @@ Notas a las decisiones:
 - D6: (a) cubre el bucle de reinicios del 2026-12-11 y un token que caduca con sv1 en marcha.
   No cubre un sv1 colgado que no escribe nada; eso es (b), que añade sv1 a la feature y al
   despliegue.
-- D8: 150 = 15 reservadas + 105 (techo teórico de partes: sv3 5 × 15 + sv4 2 × 15) + 30 (el
-  resto, acotado por el pico diario normal de todo el servidor). El reparto real por base no
-  está medido: M5 lo mide antes.
+- D8: no es una decisión abierta. Con 350 quedan 335 conexiones útiles (hoy 35). Datos del
+  servidor: `shared_buffers` 1 GB, `work_mem` 4 MB, memoria media del 50–56 % y picos del 80 %.
 - D9: con (a) la reparación se lanza cuando la feature entera esté aprobada. Si el 2026-12-21
   no se ha lanzado, hay una salida sin código: ampliar la purga a 30 días (abajo, «Riesgos»).
 
 **¿Cruza la frontera del proyecto?** Sí. Recursos nuevos de Azure en `rg-partes-dev` (un grupo
 de acción y tres reglas de alerta) y un paso de operación sobre el servidor compartido
-`psql-albaranes-rs9k2`. Se actualiza `azure-apps/partes.md` (T16, commit aparte, sin push). El
-aviso de «volver a 50 antes de bajar a B1ms» tiene que ir en el documento del servidor, que es
-de otro proyecto: no lo toca esta feature.
+`psql-albaranes-rs9k2`. Se actualiza `azure-apps/partes.md` (T16, commit aparte, sin push).
+
+**Aviso para el humano:** `azure-apps/datamart_seg_anual.md` («Dónde vive el dato») sigue
+diciendo que el `B2s` es temporal y que se volverá a `B1ms`. Contradice lo decidido hoy; es de
+otro proyecto y F-092 no lo toca: lo tiene que corregir su dueño.
 
 **Ficheros.** Crear: `services/partes-persistencia/application/services/reparacion_pdf.py`,
 `services/partes-persistencia/reparar_pdf_sharepoint.py`, `infra/lib_secretos_partes.ps1`,
@@ -97,9 +101,10 @@ T25 `init.sh`. Despliegue, cuando lo pida el humano: `redeploy_partes.ps1 -Solo 
 - Plazo del 2026-12-25. Salida si se acerca: en `infra/blob_lifecycle_partes.ps1` cambiar en
   local `$DIAS = 14` por `30`, lanzarlo, deshacer el cambio del fichero y, tras reparar,
   lanzarlo otra vez con 14. Es un cambio en producción que hace el humano.
-- `max_connections` exige reiniciar el servidor compartido: corta unos minutos a albaranes,
-  porcentajes, facturas, datamart, dedicación y postventa. Y si el servidor vuelve a `B1ms`,
-  hay que devolverlo a 50 antes.
+- `max_connections` no entra en vigor hasta reiniciar el servidor compartido, y el reinicio
+  corta unos minutos a albaranes, porcentajes, facturas, datamart, dedicación y postventa.
+  Con picos de memoria del 80 %, conviene mirar la memoria los días siguientes: 350 es un
+  techo, no el uso esperado.
 - Sin comprobar, porque no se ha tocado Azure ni producción: que PowerShell 5.1 quite las
   comillas es una hipótesis (el arreglo no depende de ella: el valor ya no pasa por la línea
   de comandos y se compara al releerlo); las versiones de API de la plantilla y que la regla
@@ -141,15 +146,19 @@ T25 `init.sh`. Despliegue, cuando lo pida el humano: `redeploy_partes.ps1 -Solo 
   ```
   La consulta tiene que dar tramos con 3 o más arranques durante la caída. Azure manda un correo
   de alta a cada dirección del grupo.
-- **M5 · humano, a una hora de poco uso y fuera de la carga nocturna del datamart.** Antes,
-  medir el reparto (solo lectura): `SELECT datname, count(*) FROM pg_stat_activity WHERE datname
-  IS NOT NULL GROUP BY 1 ORDER BY 2 DESC;`. Después:
+- **M5 · el reinicio lo decide el humano; a una hora de poco uso y fuera de la carga nocturna
+  del datamart.** El parámetro a 350 ya lo ha lanzado el líder con su orden; falta reiniciar:
   ```
-  az postgres flexible-server parameter set -g rg-albaranes-dev -s psql-albaranes-rs9k2 -n max_connections --value 150
   az postgres flexible-server restart -g rg-albaranes-dev -n psql-albaranes-rs9k2
-  az postgres flexible-server parameter show -g rg-albaranes-dev -s psql-albaranes-rs9k2 -n max_connections --query value -o tsv
   ```
-  Vuelta atrás: los mismos comandos con 50.
+  Comprobación posterior, de solo lectura, en una sesión contra el servidor: `SHOW
+  max_connections;` tiene que dar 350, y `SELECT datname, count(*) FROM pg_stat_activity WHERE
+  datname IS NOT NULL GROUP BY 1 ORDER BY 2 DESC;` tiene que volver a mostrar sesiones de cada
+  base. El portal de partes abre una obra. Vuelta atrás:
+  ```
+  az postgres flexible-server parameter set -g rg-albaranes-dev -s psql-albaranes-rs9k2 -n max_connections --value 50
+  az postgres flexible-server restart -g rg-albaranes-dev -n psql-albaranes-rs9k2
+  ```
 - **M6 · humano, tras desplegar sv2 y sv3.** Enviar al buzón una foto `.jpeg` de un parte de la
   obra de pruebas 0404: entra, se ve en el portal y «Abrir en SharePoint» abre la imagen; el
   parte, a la papelera. Repetir M0 tras la siguiente ingesta: las filas «Cl.01.08» y «C1.01.08»
