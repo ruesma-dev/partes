@@ -186,6 +186,8 @@ cython_debug/
 *.png
 *.xlsx
 *.json
+# Excepción (F-090): el calendario de respaldo decide qué horas son extra.
+!config/calendario_laboral.json
 *.example
 *.txt
 *.zip

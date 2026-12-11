@@ -11,8 +11,9 @@ produccion (puerta DA12, M2 y M3 de la guia de despliegue):
     calendario por defecto.
   - R30: marca ``INCOMPLETO`` (menos de ``--festivos-minimos`` festivos en
     el ano; por defecto el de settings o 1) y ``FALTAN DEL RESPALDO`` (le
-    falta algun festivo del JSON). Con un ``FALTAN DEL RESPALDO`` no se
-    enciende; con un ``INCOMPLETO``, a RRHH.
+    falta algun festivo NACIONAL del respaldo; F-090: los dias anadidos en
+    «festivos» del JSON se ven en la columna, sin marca). Con un
+    ``FALTAN DEL RESPALDO`` no se enciende; con un ``INCOMPLETO``, a RRHH.
   - R32: con ``--impacto``, lee las lineas de los partes activos
     (``fetch_registros_para_recurso``), pide los festivos de cada DNI con
     el adaptador de la ingesta (``FestivosSesameHr``: DNI fuera del indice
@@ -96,7 +97,14 @@ def _respaldo_lv(respaldo: Any, ano: int) -> set[str]:
 def contrastar_calendario(
     calendario: Mapping, ano: int, respaldo: Any, *, minimo: int = 1
 ) -> dict:
-    """R29, R30: un calendario de Sesame frente al JSON de respaldo."""
+    """R29, R30: un calendario de Sesame frente al JSON de respaldo.
+
+    F-090: la puerta solo mira los nacionales. Los dias que el JSON anade
+    son los comunes a Madrid, Sevilla y Tomares; que a otro calendario le
+    falte uno (Guadalajara no tiene el 7-dic) es lo normal, no un fallo.
+    Se pregunta «¿es nacional?» y no «¿esta en el JSON?» para que un
+    nacional repetido en «festivos» no se salte la puerta.
+    """
     festivos = del_ano(
         ((f.get("fecha"), f.get("nombre"))
          for f in (calendario.get("festivos") or []) if isinstance(f, dict)),
@@ -112,7 +120,8 @@ def contrastar_calendario(
         "solo_sesame": sorted(sesame_lv - respaldo_lv),
         "solo_respaldo": solo_respaldo,
         "incompleto": len(festivos) < minimo,
-        "faltan_del_respaldo": bool(solo_respaldo),
+        "faltan_del_respaldo": any(
+            respaldo.es_nacional(f) for f in solo_respaldo),
     }
 
 
@@ -233,7 +242,8 @@ def render_markdown(
                    f"{' '.join(marcas) or 'ok'} |")
     if not filas:
         out.append("| (ningun calendario) | 0 | — | — | — |")
-    out += ["", "`FALTAN DEL RESPALDO`: no se enciende (DA12). "
+    out += ["", "`FALTAN DEL RESPALDO` (algun festivo nacional): no se "
+                "enciende (DA12). "
                 "`INCOMPLETO`: a RRHH antes de encender.", ""]
     if impacto is None:
         return "\n".join(out) + "\n"
