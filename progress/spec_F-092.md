@@ -1,33 +1,61 @@
 <!-- progress/spec_F-092.md -->
 # Resumen de la spec · F-092 Entrada de partes robusta y reparación de lo roto el 2026-12-11
 
-Spec: `specs/F-092-entrada-de-partes-robusta/` (requirements 141 líneas, 39 requisitos; design
-236; tasks 25 tareas). Escrita por el spec-author el 2026-12-11, sin aprobar.
+Spec: `specs/F-092-entrada-de-partes-robusta/` (requirements 150 líneas, 43 requisitos; design
+250; tasks 28 tareas). Escrita por el spec-author el 2026-12-11, sin aprobar.
 
-**Qué se hace:** cinco arreglos pequeños y una reparación. sv3 casa «Cl.01.08» y «C1.01.08» con
-`CI.01.08` y archiva las fotos con su extensión; sv2 manda las fotos al proveedor con su tipo
-real aunque Graph diga `application/octet-stream`; una herramienta de consola devuelve el PDF a
-los 13 partes que se guardaron sin él; `add_secrets_partes.ps1` deja de estropear el JSON, lo
-valida y admite cargar un solo secreto; y tres alertas de Azure Monitor avisan por correo si el
-lector se cae. Las conexiones no llevan código: el humano ya decidió subir `max_connections` a
-350 y queda como paso de operación (reinicio, comprobación y vuelta atrás).
+## Enmienda del 2026-12-11 (correcciones del humano)
+
+Sus palabras: «1, normalizar para casar. convertir eso a CI.08 y en las partidas de sigrid,
+convertir CI.8 a CI.08. mejora el match. 2 si es jpeg o png debe poder leerlo, no solo pdfs».
+- **Partida**: la tolerancia `L`/`1` se sustituye por una **forma normalizada de los dos lados**
+  (lo leído y la hoja). Sección A de requisitos nueva (R1–R10) y design §3. La D1 anterior deja
+  de existir; la D1 de ahora es solo «C1.8 se lee como CI.1.8».
+- **Fotos**: requisito expreso R11 (`.jpeg`, `.jpg` y `.png` se leen como un PDF, declare el
+  correo el tipo que declare) con prueba de la cadena sv1 → sv2 → sv3. D2 y D3, decididas.
+- **Conexiones**: D8 decidida (350, servidor fijo en `Standard_B2s`).
+- M0 hecha; M4, primera parte hecha; los 13 blobs existen y hay 13 reparables.
+- El resto de requisitos se renumera (los antiguos R8–R39 son R12–R43).
+
+**Qué se hace:** cinco arreglos pequeños y una reparación. sv3 casa las partidas leídas como
+«CT.1.8», «CJ.1.8», «Cl.01.08» o «CI1.9» normalizando lo leído y la hoja, y archiva las fotos con
+su extensión; sv2 manda las fotos al proveedor con su tipo real aunque Graph diga
+`application/octet-stream`; una herramienta de consola devuelve el PDF a los 13 partes que se
+guardaron sin él; `add_secrets_partes.ps1` deja de estropear el JSON, lo valida y admite cargar
+un solo secreto; y tres alertas de Azure Monitor avisan por correo si el lector se cae. Las
+conexiones no llevan código: `max_connections` sube a 350 y queda como paso de operación.
 
 ## Por punto
 
-1. **Partida** (sv3, `partida_conciliador.py`). Si el código leído no tiene ningún candidato
-   literal en el presupuesto, se busca otra vez tratando `L` y `1` como `I`, solo en los grupos
-   que llevan letras y solo si sale una única hoja. `CD`, `CP` y los capítulos numéricos no se
-   tocan. Las líneas ya guardadas se arreglan solas en la primera ingesta tras desplegar (la
-   pasada de partidas repasa todos los partes activos). `norm_cod` no cambia (F-080, F-089).
-   `obras_agrupadas.py` no se toca. El casador por código de sv4 (solo al cambiar la obra de un
-   parte) tampoco: lo que deje en blanco lo casa sv3 en la siguiente ingesta.
-2. **Fotos** (sv2, `extract_parte_pipeline.py`). El tipo se decide así: el declarado si es
-   `image/jpeg|png|webp`; si no, la extensión (sin distinguir mayúsculas); si no, `image/jpeg`.
-   Comprobado leyendo el código: un PDF como `octet-stream` con nombre `.pdf` o `.PDF` ya
-   funciona hoy (sv1 y sv2 miran el nombre); un adjunto sin extensión y con `octet-stream` lo
-   descarta sv1 (sigue igual). Y un defecto que nadie había visto porque ninguna foto llegó
-   nunca a sv3: **sv3 archiva todo como `.pdf`** (`foto.jpeg.pdf`, que SharePoint no abre). Se
-   corrige en sv3 (unas pocas líneas). La vista previa del portal ya pinta `.jpg`, `.jpeg` y `.png`.
+1. **Partida** (sv3, `partida_conciliador.py` y `fetch_registros_para_partida`). Tres pasos, y
+   cada uno solo si el anterior no encontró NINGÚN candidato:
+   - (a) lo literal de hoy (`norm_cod`);
+   - (b) la forma normalizada de lo leído contra la de cada hoja: `C` + una de `I`, `L`, `1`,
+     `J`, `T`, `|` al principio vale por `CI`; lo que va pegado detrás se separa («CI1.9» =
+     «CI.1.9»); y los ceros de la izquierda se quitan también en los grupos mixtos («CI.03A.1»
+     = «CI.3A.1»). Igualdad única y, si no, prefijo único; más de una hoja, en blanco;
+   - (c) «C1.8» (el 1 pegado a la C y un solo número detrás) se lee como `CI.1.8`, solo si sale
+     una única hoja. Es la D1. No se aplica a «CI.8», «Cl.8», «CT.8» ni «C18».
+   Con las hojas de la 0720 y la 0721: casan «CT. 1. 8», «CT.1.8», «CT. 1. 3», «CT.2.8», «CI1.9»
+   y «C1.8»; no casan «CT 0 10», «CJ28» ni «C.1.2.8» (no hay hoja que les corresponda). `CD`,
+   `CP`, `CO`, `C04.01`, `CD1`, `CI0.01.01` y los numéricos no cambian. `norm_cod` y
+   `clave_partida` no se tocan; `obras_agrupadas.py`, tampoco.
+   **Líneas congeladas.** Hoy la pasada de partidas SÍ repasa las congeladas (no las filtra ni
+   lee su estado). La regla nueva no les da una partida que no tengan: una registrada y en
+   blanco con «CT. 1. 8» sigue en blanco. Pero si la regla nueva encuentra justo la partida que
+   la línea ya tiene, la conserva: sin eso, una línea casada por la regla nueva y registrada
+   después volvería a quedar en blanco en la pasada siguiente. Criterio: `esta_congelado` de sv3
+   (parte aprobado, o línea encolada, registrada o en dedicación).
+2. **Fotos** (sv2 `extract_parte_pipeline.py`; sv3 `sharepoint_parte_storage.py`). `.jpeg`,
+   `.jpg` y `.png` se leen igual que un PDF, venga como venga el tipo en el correo. El tipo se
+   decide así: el declarado si es `image/jpeg|png|webp`; si no, la extensión (sin distinguir
+   mayúsculas); si no, `image/jpeg`. sv3 archivaba todo como `.pdf` (`foto.jpeg.pdf`, que
+   SharePoint no abre): ahora conserva la extensión de imagen. Prueba de la cadena con una
+   fixture común y un test por servicio (sv1 admite y encola, sv2 manda el tipo, sv3 archiva),
+   con jpeg y png. **PNG lo soportan todas las piezas**: sv1, los tres adaptadores de proveedor
+   de sv2, sv3 con el arreglo y la vista previa del portal. Límites que siguen igual: una foto
+   no pasa por la conversión y el giro que sí tiene el PDF; una imagen incrustada en el cuerpo
+   del correo se descarta; `.heic` no se admite.
 3. **Reparación** (sv3, `reparar_pdf_sharepoint.py`). El emparejamiento sale del código: el
    parte guarda `raw_context_json` con `transport.document_id`, que es el nombre del blob
    `input/<id>.pdf`; se comprueba además que el sha256 del blob es el `source_sha256` del parte.
@@ -54,17 +82,20 @@ lector se cae. Las conexiones no llevan código: el humano ya decidió subir `ma
 
 | Decisión | Opciones | Recomendado | Decidido |
 |---|---|---|---|
-| D1 Tolerancia de la partida leída | (a) `L` y `1` valen por `I` en los grupos con letras, solo si lo literal no da candidato y con resultado único; (b) solo el literal `CL`/`C1` → `CI` en el primer grupo | (a) | |
-| D2 Dónde se corrige el MIME de las fotos | (a) sv2, que es quien llama al proveedor; (b) sv1, en el origen | (a) | |
-| D3 Foto archivada en SharePoint | (a) sv3 conserva la extensión de imagen; (b) dejarlo: `foto.jpeg.pdf`, que SharePoint no abre | (a) | |
+| D1 «C1.8» se lee como `CI.1.8` (el 1 pegado a la C hace de capítulo), solo si nada más casa y sale una única hoja | (a) sí: ninguna obra tiene `CI.<número>` a secas; (b) no: queda en blanco | (a) | |
+| D2 Dónde se corrige el MIME de las fotos | Ya decidida | — | sv2, y `.jpeg`, `.jpg` y `.png` se leen como un PDF (humano, 2026-12-11) |
+| D3 Foto archivada en SharePoint | Ya decidida | — | sv3 conserva la extensión de imagen (humano, 2026-12-11) |
 | D4 Partes sin PDF | (a) herramienta de consola reutilizable más la alerta `partes-sv3-sin-pdf`; (b) además, reintento automático en sv3 | (a) | |
 | D5 Cómo sube el secreto el script | (a) API REST del Key Vault: ni disco ni línea de comandos; (b) fichero temporal sin BOM y `--file`, borrado siempre | (a) | |
 | D6 Aviso de lector caído | (a) Azure Monitor sobre los logs que ya hay, sin tocar sv1; (b) lo mismo más un latido en sv1 y una regla de ausencia; (c) aviso en el portal | (a) | |
 | D7 A quién avisa | Lo decide el humano: direcciones que recibe `add_alertas_partes.ps1` por `-Correos` o por su copia local; nunca en el repositorio | — | |
-| D8 `max_connections` del servidor compartido | Ya decidida; no se pregunta | — | 350, con el servidor fijo en `Standard_B2s` (humano, 2026-12-11) |
+| D8 `max_connections` del servidor compartido | Ya decidida | — | 350, con el servidor fijo en `Standard_B2s` (humano, 2026-12-11) |
 | D9 Una feature o dos | (a) una, con los guiones urgentes primero (reparación, secretos, alertas) y después sv2 y sv3; (b) partirla: F-092 con lo urgente y otra con partida y fotos | (a) | |
 
 Notas a las decisiones:
+- D1: la normalización en sí no es una decisión abierta (la pidió el humano). Lo que se pregunta
+  es solo el último intento: «C1.8» y «C1 08» como `CI.1.8`. Con (b), «C1.8» de la 0721 sigue en
+  blanco.
 - D5: el README de `infra/` promete que los secretos no se escriben en disco; (a) lo mantiene.
 - D6: (a) cubre el bucle de reinicios del 2026-12-11 y un token que caduca con sv1 en marcha.
   No cubre un sv1 colgado que no escribe nada; eso es (b), que añade sv1 a la feature y al
@@ -76,7 +107,7 @@ Notas a las decisiones:
 
 **¿Cruza la frontera del proyecto?** Sí. Recursos nuevos de Azure en `rg-partes-dev` (un grupo
 de acción y tres reglas de alerta) y un paso de operación sobre el servidor compartido
-`psql-albaranes-rs9k2`. Se actualiza `azure-apps/partes.md` (T16, commit aparte, sin push).
+`psql-albaranes-rs9k2`. Se actualiza `azure-apps/partes.md` (T18, commit aparte, sin push).
 
 **Aviso para el humano:** `azure-apps/datamart_seg_anual.md` («Dónde vive el dato») sigue
 diciendo que el `B2s` es temporal y que se volverá a `B1ms`. Contradice lo decidido hoy; es de
@@ -84,18 +115,23 @@ otro proyecto y F-092 no lo toca: lo tiene que corregir su dueño.
 
 **Ficheros.** Crear: `services/partes-persistencia/application/services/reparacion_pdf.py`,
 `services/partes-persistencia/reparar_pdf_sharepoint.py`, `infra/lib_secretos_partes.ps1`,
-`infra/alertas_partes.json`, `infra/add_alertas_partes.ps1` y siete ficheros de test. Modificar:
-`partida_conciliador.py` y `sharepoint_parte_storage.py` (sv3), `extract_parte_pipeline.py`
-(sv2), `infra/add_secrets_partes.ps1`, `infra/README_partes.md`, `docs/ARCHITECTURE.md`. No se
-tocan sv1, sv4, sv5, `obras_agrupadas.py`, el esquema ni los pools.
+`infra/alertas_partes.json`, `infra/add_alertas_partes.ps1`, la fixture
+`tests/fixtures/f092_fotos.json` y diez ficheros de test (uno en sv1). Modificar:
+`partida_conciliador.py`, `sqlalchemy_parte_repository.py` y `sharepoint_parte_storage.py` (sv3),
+`extract_parte_pipeline.py` (sv2), `infra/add_secrets_partes.ps1`, `infra/README_partes.md`,
+`docs/ARCHITECTURE.md`. No se tocan el código de sv1, sv4, sv5, `obras_agrupadas.py`, el esquema
+ni los pools.
 
-**Orden.** T1–T4 reparación; T5–T6 secretos; T7–T8 alertas; T9–T10 partida; T11–T12 MIME en
-sv2; T13–T14 archivo de fotos en sv3; T15–T16 documentación; T17 mutación; T18–T24 manuales;
-T25 `init.sh`. Despliegue, cuando lo pida el humano: `redeploy_partes.ps1 -Solo sv2` y después
-`-Solo sv3`. La herramienta y los guiones de `infra/` no necesitan desplegar.
+**Orden.** T1–T4 reparación; T5–T6 secretos; T7–T8 alertas; T9–T11 partida; T12 cadena de
+fotos; T13–T14 MIME en sv2; T15–T16 archivo de fotos en sv3; T17–T18 documentación; T19
+mutación; T20–T27 manuales; T28 `init.sh`. Despliegue, cuando lo pida el humano:
+`redeploy_partes.ps1 -Solo sv2` y después `-Solo sv3`. La herramienta y los guiones de `infra/` no necesitan desplegar.
 
 **Riesgos:**
-- La tolerancia de partida casa líneas ya guardadas de cualquier obra. M0 las enseña antes.
+- La normalización casa líneas ya guardadas y no congeladas de cualquier obra en la primera
+  ingesta tras desplegar. Lo literal gana siempre; dos hojas con la misma forma, en blanco.
+- No se arregla: un número mal leído (1.13 por 1.10, 2 de las 43 correcciones medidas) ni elegir
+  la hoja más específica cuando lo leído es prefijo de varias (6 de las 43).
 - La reparación escribe en producción (13 filas y 13 ficheros): simulación por defecto,
   `--esperados`, sha256 comprobado y UPDATE condicionado a que el parte siga sin PDF.
 - Plazo del 2026-12-25. Salida si se acerca: en `infra/blob_lifecycle_partes.ps1` cambiar en
@@ -107,20 +143,27 @@ T25 `init.sh`. Despliegue, cuando lo pida el humano: `redeploy_partes.ps1 -Solo 
   techo, no el uso esperado.
 - Sin comprobar, porque no se ha tocado Azure ni producción: que PowerShell 5.1 quite las
   comillas es una hipótesis (el arreglo no depende de ella: el valor ya no pasa por la línea
-  de comandos y se compara al releerlo); las versiones de API de la plantilla y que la regla
-  habría saltado el 2026-12-11 (M4 lo prueba con los logs de ese día); el coste de las alertas
+  de comandos y se compara al releerlo); las versiones de API de la plantilla; el coste de las alertas
   (orientativo: uno o dos euros al mes por regla); y que la cuenta del humano pueda leer blobs
   de `stpartespt7m3` (si no, la simulación de M1 falla sin escribir).
 
 ## Verificaciones manuales
 
-- **M0 · líder, solo lectura, antes de desplegar.** Qué va a casar la tolerancia:
+- **M0 · líder, solo lectura. HECHA el 2026-12-11.** Resultado: desde la obra 0672 las hojas
+  empiezan por `CI` (4.206 en 60 obras), `CP` (715), `CD` (119), `CI0` (34, obra 0694), `C0` (9,
+  obra 0673), `CD1`, `CD2` o `CO`; ninguna por `CL`, `C1`, `CJ` ni `CT`, y ninguna es
+  `CI.<número>` a secas. De 43 correcciones a mano con letra (40 `CT`/`CJ`, 3 `C1`), la regla da
+  la misma partida que eligió la persona en 35. En blanco hoy: «CT. 1. 8», «CT.1.8», «CT. 1. 3»
+  y «CT 0 10» (0720, ya registradas: siguen en blanco), «C1.8», «CT.2.8», «CJ28» y «C.1.2.8»
+  (0721) y «CI1.9» (sin obra). **Se repite tras desplegar sv3 y la siguiente ingesta** (T21):
   ```sql
-  SELECT r.obra_codigo, r.partida, count(*) AS lineas
+  SELECT r.obra_codigo, r.partida, r.sigrid_estado, count(*) AS lineas
   FROM parte_registros r JOIN parte_documents d ON d.id = r.document_id
   WHERE d.is_active AND r.partida_match_method = 'sin' AND COALESCE(r.partida, '') <> ''
-  GROUP BY 1, 2 ORDER BY 1, 2;
+  GROUP BY 1, 2, 3 ORDER BY 1, 2;
   ```
+  Tienen que desaparecer «C1.8» y «CT.2.8» de la 0721 si no están congeladas; las registradas
+  de la 0720 tienen que seguir.
 - **M1 · humano, o líder con permiso expreso; antes del 2026-12-25.** Desde
   `services/partes-persistencia`, con el `.env` de sv3 y `az login`:
   ```
@@ -128,8 +171,8 @@ T25 `init.sh`. Despliegue, cuando lo pida el humano: `redeploy_partes.ps1 -Solo 
   ../../.venv/Scripts/python.exe reparar_pdf_sharepoint.py --ejecutar --esperados 13
   ../../.venv/Scripts/python.exe reparar_pdf_sharepoint.py
   ```
-  La primera tiene que dar 13 reparables (6 de la 0726, 6 de la 0728 y uno de la 0730); la
-  tercera, 0. Si la primera no da 13, no se ejecuta y se mira el informe de `logs/`.
+  La primera tiene que dar 13 reparables (6 de la 0726, 6 de la 0728 y uno de la 0730;
+  comprobado el 2026-12-11: los 13 blobs existen y la consulta da 13 exactos); la tercera, 0. Si la primera no da 13, no se ejecuta y se mira el informe de `logs/`.
 - **M2 · humano, en el portal, después de M1.** Parte 9b19671c (0726, fecha 2026-02-01, líneas
   sin registrar): abrir su PDF; si es la hoja repetida, a la papelera; si no, corregirle la
   fecha. Línea 26190 (0702, 2026-11-17, 8 h, registrada): el usuario que pidió borrarla repite
@@ -137,15 +180,16 @@ T25 `init.sh`. Despliegue, cuando lo pida el humano: `redeploy_partes.ps1 -Solo 
   reencolan: sus días ya entraron en otro PDF y se duplicarían.
 - **M3 · humano.** `. .\00_vars_partes.ps1` y `.\add_secrets_partes.ps1 -Solo GRAPH-KEY
   -SoloValidar`: con el JSON bueno dice que vale; con el mismo texto sin comillas lo rechaza.
-- **M4 · humano.** Probar la regla contra el día del incidente y darla de alta:
+- **M4 · humano. Primera parte HECHA el 2026-12-11**: la regla de reinicios habría saltado
+  (tramos de 30 min con 10, 6, 6, 6 y 4 arranques; un día normal, 0 o 1). La consulta, por si se
+  quiere repetir, y lo que falta (simulación y alta):
   ```
   $WS = az monitor log-analytics workspace show -g rg-partes-dev -n log-partes-dev --query customerId -o tsv
   az monitor log-analytics query -w $WS --analytics-query "ContainerAppConsoleLogs_CL | where TimeGenerated between (datetime(2026-12-11) .. datetime(2026-12-12)) | where ContainerAppName_s == 'ca-sv1-poller' and Log_s has 'Arranque email-partes-ingestor' | summarize arranques = count() by bin(TimeGenerated, 30m) | order by TimeGenerated asc" -o table
   .\add_alertas_partes.ps1 -Correos "<direcciones de D7>"
   .\add_alertas_partes.ps1 -Correos "<direcciones de D7>" -Aplicar
   ```
-  La consulta tiene que dar tramos con 3 o más arranques durante la caída. Azure manda un correo
-  de alta a cada dirección del grupo.
+  Azure manda un correo de alta a cada dirección del grupo.
 - **M5 · el reinicio lo decide el humano; a una hora de poco uso y fuera de la carga nocturna
   del datamart.** El parámetro a 350 ya lo ha lanzado el líder con su orden; falta reiniciar:
   ```
@@ -159,14 +203,14 @@ T25 `init.sh`. Despliegue, cuando lo pida el humano: `redeploy_partes.ps1 -Solo 
   az postgres flexible-server parameter set -g rg-albaranes-dev -s psql-albaranes-rs9k2 -n max_connections --value 50
   az postgres flexible-server restart -g rg-albaranes-dev -n psql-albaranes-rs9k2
   ```
-- **M6 · humano, tras desplegar sv2 y sv3.** Enviar al buzón una foto `.jpeg` de un parte de la
-  obra de pruebas 0404: entra, se ve en el portal y «Abrir en SharePoint» abre la imagen; el
-  parte, a la papelera. Repetir M0 tras la siguiente ingesta: las filas «Cl.01.08» y «C1.01.08»
-  de la 0726 ya no salen.
+- **M6 · humano, tras desplegar sv2 y sv3.** Enviar al buzón una foto `.jpeg` y otra `.png` de
+  un parte de la obra de pruebas 0404: las dos entran, se ven en el portal y «Abrir en
+  SharePoint» abre cada imagen; los partes, a la papelera. Y la repetición de M0.
 
 **Fuera de alcance:** el orden del parte de Delegación (es de porcentajes); `.webp` en la vista
 previa del portal (sv4); adjuntos sin extensión; otras confusiones de lectura («0» por «O»,
-«I» suelta por «1»); el reintento automático del archivo; el latido de sv1; una alerta de
+«I» suelta por «1», «CJ28», «C.1.2.8»); fotos `.heic` o incrustadas en el cuerpo del correo; el
+giro de las fotos; el reintento automático del archivo; el latido de sv1; una alerta de
 conexiones sobre el servidor compartido; avisar de una `GRAPH_KEY` mal formada desde los
 servicios (tres copias de `token_provider.py`).
 
