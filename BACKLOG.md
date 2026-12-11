@@ -3,11 +3,13 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **84 features**, 17 abiertas y 67 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 67 en Done.
+Resumen: **84 features**, 17 abiertas y 67 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 4 en To do, 11 en Backlog y 67 en Done.
 
 ## Review
 
-_Nada esperando revisión._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-090 | El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares | humano | sin spec | 1 | critico | `feature/F-090-respaldo-festivos-comunes` |
 
 ## Blocked
 
@@ -15,9 +17,7 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-090 | El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares | implementer | sin spec | 1 | critico | `feature/F-090-respaldo-festivos-comunes` |
+_Ninguna feature en implementación._
 
 ## Spec aprobada
 
@@ -128,7 +128,7 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-090 · El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares
 
-estado **en curso** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-090-respaldo-festivos-comunes`
+estado **en revisión humana** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-090-respaldo-festivos-comunes`
 
 **Spec**: sin spec
 
