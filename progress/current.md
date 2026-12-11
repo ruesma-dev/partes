@@ -14,7 +14,14 @@ Feature activa: **F-090** (in_progress desde 2026-12-11, copia `partes-wt-f090`)
   líneas, 26811 y 26812 (0678, 7-dic, 16 h). Son las que cambian.
 - Implementer 2026-12-11: T1–T3 hechas. Hallazgo: el JSON NO estaba en git (`*.json` en el `.gitignore`
   de sv3; solo existía en la copia principal). Entra con una excepción en ese `.gitignore`. Informe en
-  `progress/impl_F-090.md`; falta la campaña de mutación (la lanza el líder).
+  `progress/impl_F-090.md`. Campaña de mutación hecha: 2 de 2 muertos, 0 supervivientes.
+- MANUAL (humano), pendientes:
+  - **Ma**, tras fusionar y antes de desplegar, en la carpeta desde la que se despliega:
+    `git ls-files --error-unmatch services/partes-persistencia/config/calendario_laboral.json` y
+    `git grep -n 2026-12-07 -- services/partes-persistencia/config/calendario_laboral.json`.
+  - **Mb**: desplegar sv3, `infra/redeploy_partes.ps1 -Solo sv3`.
+  - **Mc**, tras la siguiente pasada de conciliación (al entrar un parte): ver en el portal que las
+    16 h de las líneas 26811 y 26812 (0678, 7-dic) son extra, si siguen sin registrar ni aprobar.
 - F-077: M4 lanzada por el humano el 2026-12-11 (sv3 `r20261211105930`, sv4 `r20261211110056`).
 
 ## F-089 · implementer 2026-12-09 (copia `partes-wt-f089`, rama `feature/F-089-juntar-lineas-tras-editar`)

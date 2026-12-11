@@ -128,14 +128,13 @@ Después de esa pasada solo se han añadido a este informe las secciones que sig
 |---|---|
 | Tests ejecutados | sv3: 3164 en verde, 2 omitidos; raíz: 2565 en verde, 50 omitidos; nuevos de F-090: 21 |
 | Cobertura de las líneas cambiadas | 100 % (3/3) |
-| Mutantes generados y supervivientes | sin medir: la campaña la lanza el líder tras el APPROVED |
+| Mutantes generados y supervivientes | 3 generados, 2 evaluados (uno por línea), 2 muertos, 0 supervivientes; 2 workers (`progress/mutacion_F-090.md`) |
 | Tiempo de la suite | sv3: 83,75 s; raíz: 1910 s |
 | Capa e2e | N/A (ningún servicio la declara) |
 
 ## Pendiente
 
-- Campaña de mutación y su análisis (líder). Las líneas cambiadas son tres: el JSON no se muta.
-- Review.
+- Review (pasada 2, solo papeleo).
 - MANUAL (humano), tras fusionar y antes de desplegar, en la carpeta desde la que se despliega:
   `git ls-files --error-unmatch services/partes-persistencia/config/calendario_laboral.json` y
   `git grep -n 2026-12-07 -- services/partes-persistencia/config/calendario_laboral.json`.
