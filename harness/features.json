@@ -1406,7 +1406,7 @@
       "priority": 1,
       "rigor": "critico",
       "sdd": false,
-      "status": "in_progress",
+      "status": "done",
       "spec": "sin spec",
       "branch": "feature/F-090-respaldo-festivos-comunes",
       "description": "Pedida por el humano el 2026-12-11 («completa el respaldo», «respeta los dias que se digan en sesame»). Con Sesame encendido (F-077, M4 del 2026-12-11), un trabajador que Sesame no conoce sigue con el respaldo de sv3: nacionales fijos, Viernes Santo y config/calendario_laboral.json, que solo tiene un ejemplo. Los 15 trabajadores de Porsan (empresa 28) con partes en noviembre y diciembre están en ese caso, y el 7-dic les sale laborable (líneas 26811 y 26812 de la 0678, 16 h). SE HACE: (1) config/calendario_laboral.json: fuera el ejemplo de Andalucía (2026-02-28) y dentro los días de 2026 que los calendarios de Sesame de Madrid, Sevilla y Tomares marcan A LA VEZ y que no son nacionales: 2026-01-02, 2026-01-05, 2026-04-02, 2026-11-02 y 2026-12-07 (medido en M1 de F-077, progress/manual_F-077.md). Madrid completo se descarta: 9 de los 15 trabajan en obras de Sevilla y Tomares, cuyos calendarios no tienen el 24 ni el 31 de diciembre. (2) contrastar_festivos_sesame.py: la puerta FALTAN DEL RESPALDO no cuenta los días añadidos en «festivos» del JSON (Guadalajara no tiene el 7-dic ni Alicante el 2-nov), o el próximo contraste saldría bloqueado sin motivo; las columnas informativas no cambian. Rigor critico: disparador 1 de CHECKPOINTS.md, el calendario decide qué horas son extra y se pagan como tal. FUERA: el calendario que pinta sv4 (librería holidays), los festivos de 2027, el 24 y el 31 de diciembre de Porsan (se resuelven con su alta en Sesame) y lo ya registrado en Sigrid.",
@@ -1416,22 +1416,26 @@
         "El reparto de 8 h ordinarias del 2026-12-07 de un trabajador sin fila pasa entero a extra",
         "La puerta FALTAN DEL RESPALDO no salta por un día añadido en «festivos» del JSON y sigue saltando si falta un festivo nacional",
         "bash harness/init.sh en verde y APPROVED del reviewer"
-      ]
+      ],
+      "ok_humano": "2026-12-11",
+      "fecha_cierre": "2026-12-11",
+      "pendiente": "Ma (comprobar que el JSON va en la carpeta de despliegue) y Mb (desplegar sv3), del humano. Mc ya no aplica."
     },
     {
       "id": "F-092",
-      "title": "Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) y reparación de lo que quedó roto",
+      "title": "Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones)",
       "priority": 1,
       "rigor": "critico",
       "sdd": true,
-      "status": "spec_ready",
-      "spec": "specs/F-092-entrada-de-partes-robusta/ (2026-12-11; sin aprobar; enmendada ese día con las correcciones del humano: partida normalizada y fotos jpeg/png; decididas D2, D3 y D8; pendientes D1, D4–D7 y D9)",
+      "status": "in_progress",
+      "spec": "aprobada 2026-12-11 (D1 a, D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/",
       "branch": "feature/F-092-entrada-de-partes-robusta",
-      "description": "Pedida por el humano el 2026-12-11 («ok a todo», «el arreglo de lo roto tambien incluyelo», «preapra la propuesta con fable»), urgente y por delante de F-091. Ese día add_secrets_partes.ps1 sobrescribió GRAPH-KEY a las 10:05 con un valor que Graph rechazaba (hipótesis: PowerShell 5.1 quita las comillas del JSON en --value); sv1 estuvo caído de 10:34 a 12:49 sin que nadie lo supiera, y sv3 y sv4 sin acceso a SharePoint. SE PIDE: (1) que una partida leída «Cl.01.08» o «C1.01.08» case como «CI.01.08» (0726, 26-nov y 11-dic). (2) Que un .jpeg que Graph entrega como application/octet-stream se procese (8 fotos de la 0728 agotaron los reintentos: OpenAI 400, tipo no admitido; partes-api extract_parte_pipeline.py, `mime_type or guessed_mime`). (3) Reparar lo roto: los 13 partes guardados sin PDF en SharePoint (6 de la 0726, 6 de la 0728 y d04b915e de la 0730; el original está en el blob input/, que se purga a los 14 días: ANTES del 2026-12-25), el parte 9b19671c de la 0726 con fecha 2026-02-01 (hoja repetida mal fechada) y el borrado de la línea 26190 (0702) que dio 500. (4) Que add_secrets_partes.ps1 guarde GRAPH-KEY sin estropearla y la compruebe antes de darla por buena. (5) Un aviso cuando el lector del buzón se cae. (6) Conexiones a PostgreSQL: el 2026-12-11 a las 13:00 se agotaron (max_connections 50, 15 reservadas) y el portal dio un 500; el humano prefiere ampliar la capacidad del servidor a limitar (decisión suya, servidor compartido, reinicio). FUERA: el orden del parte de Delegación (es de porcentajes).",
+      "description": "Pedida por el humano el 2026-12-11 («ok a todo», «preapra la propuesta con fable»), urgente y por delante de F-091. Ese día add_secrets_partes.ps1 sobrescribió GRAPH-KEY a las 10:05 con un valor que Graph rechazaba (hipótesis: PowerShell 5.1 quita las comillas del JSON en --value); sv1 estuvo caído de 10:34 a 12:49 sin que nadie lo supiera, y sv3 y sv4 sin acceso a SharePoint. SE PIDE: (1) que una partida leída «Cl.01.08» o «C1.01.08» case como «CI.01.08» (0726, 26-nov y 11-dic). (2) Que un .jpeg que Graph entrega como application/octet-stream se procese (8 fotos de la 0728 agotaron los reintentos: OpenAI 400, tipo no admitido; partes-api extract_parte_pipeline.py, `mime_type or guessed_mime`). (3) [Retirado al aprobar: el humano el 2026-12-11, «no recuperes lo que no se ha procesado, ya lo han hecho a mano»: ni los 13 partes sin PDF, ni las fotos de la cola de fallidos, ni 9b19671c ni la línea 26190.] (4) Que add_secrets_partes.ps1 guarde GRAPH-KEY sin estropearla y la compruebe antes de darla por buena. (5) Un aviso cuando el lector del buzón se cae. (6) Conexiones a PostgreSQL: el 2026-12-11 a las 13:00 se agotaron (max_connections 50, 15 reservadas) y el portal dio un 500; el humano prefiere ampliar la capacidad del servidor a limitar (decisión suya, servidor compartido, reinicio). FUERA: el orden del parte de Delegación (es de porcentajes).",
       "acceptance": [
-        "R1–R43 de specs/F-092-entrada-de-partes-robusta/requirements.md, cada uno con su test trazable",
+        "Los criterios son los requisitos de specs/F-092-entrada-de-partes-robusta/requirements.md (R1–R19, R30–R43; R20–R29 retirados)",
         "bash harness/init.sh en verde y APPROVED del reviewer"
-      ]
+      ],
+      "spec_aprobada": "2026-12-11"
     },
     {
       "id": "F-091",

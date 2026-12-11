@@ -185,4 +185,5 @@ def test_f032_r30_la_consola_resume_cada_calendario(
     lineas = capsys.readouterr().out.splitlines()
     assert "Madrid: 10 festivos" in lineas
     assert "Corto: 6 festivos · FALTAN DEL RESPALDO" in lineas
-    assert "cal-sin: 7 festivos · FALTAN DEL RESPALDO" in lineas
+    # Solo le falta el 19-mar, un dia anadido del JSON: sin marca (F-090).
+    assert "cal-sin: 7 festivos" in lineas
