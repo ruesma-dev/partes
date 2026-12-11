@@ -1,0 +1,11 @@
+{
+  "_comentario": "Calendario laboral. Por defecto YA cuentan como NO laborables: sabados, domingos y los festivos NACIONALES de Espana (fijos + Viernes Santo). Aqui solo se anaden dias 'a mayores' (autonomicos/locales/convenio) en 'festivos'. Fechas en YYYY-MM-DD. En fin de semana o festivo no hay horas ordinarias: todo pasa a extra. En el futuro vendra de Sesame por convenio/localizacion/trabajador.",
+  "sabado_no_laborable": true,
+  "domingo_no_laborable": true,
+  "festivos_nacionales": true,
+  "festivos": [
+    { "fecha": "2026-02-28", "descripcion": "Dia de Andalucia (ejemplo, a mayores)" }
+  ],
+  "festivos_por_localizacion": {},
+  "festivos_por_convenio": {}
+}
