@@ -54,6 +54,31 @@ usar `$RG`, `$MI_CLIENTID`, etc.
 `GEMINI-API-KEY`, `SESAME-TOKEN` (token de Sesame HR, solo sv3), y opcionalmente `ANTHROPIC-API-KEY` /
 `OPENAI-API-KEY`.
 
+Desde F-092 el script es seguro de relanzar para UN secreto:
+
+```powershell
+. .\00_vars_partes.ps1
+.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar   # valida la forma, no sube nada
+.\add_secrets_partes.ps1 -Solo GRAPH-KEY                # valida, sube, relee y compara
+```
+
+- `-Solo` admite varios nombres separados por comas; un nombre que no esté
+  en su lista falla antes de pedir ningún valor. Sin `-Solo` pide los seis;
+  un valor vacío salta ese secreto.
+- Cada valor se valida antes de subirlo con `Test-FormaSecreto`
+  (`lib_secretos_partes.ps1`): `GRAPH-KEY` tiene que ser un JSON (o su
+  base64) con `tenant_id`, `client_id` y `client_secret` no vacíos y entre
+  comillas dobles (un JSON al que se le han caído las comillas se rechaza);
+  los demás, un texto sin blancos, saltos de línea ni comillas alrededor. Si
+  no valida, dice qué regla incumple (nunca el valor), sigue con el
+  siguiente y el script acaba con código distinto de 0.
+- Sube por la **API REST** del Key Vault con el token de
+  `az account get-access-token`: el valor no pasa por la línea de comandos
+  ni por disco. Después lo **relee** y lo compara con lo tecleado; si no
+  coincide, vuelve a subir el **valor anterior** (si lo había) y da error.
+- Las apps no toman el valor nuevo hasta **reiniciar** su revisión: el
+  script lo recuerda y no reinicia nada.
+
 ### Ningún script lee secretos de ficheros en disco
 
 Regla de esta carpeta, y conviene no romperla:
@@ -61,8 +86,8 @@ Regla de esta carpeta, y conviene no romperla:
 - **El Key Vault es la única fuente de los secretos de la app.** No hay
   fichero de secretos que haya que tener al lado para desplegar.
 - `add_secrets_partes.ps1` los pide **por consola** con
-  `Read-Host -AsSecureString` y los sube con `az keyvault secret set`. No los
-  escribe en disco ni los imprime: el **fichero versionado solo contiene los
+  `Read-Host -AsSecureString` y los sube por la API REST del Key Vault. No
+  los escribe en disco ni los imprime: el **fichero versionado solo contiene los
   nombres** de los secretos; el valor existe únicamente en memoria durante la
   ejecución del script.
 - Los servicios los reciben por **referencia**: `create_capps_partes.ps1`,
@@ -183,6 +208,41 @@ comportamiento de antes de F-072.
   Para quitarlas: `--remove-env-vars`.
 - Comprobaciones antes y después: M0–M2 de `specs/F-072-postventa-var-como-obras/tasks.md`
   (T29–T31). Hay que avisar a porcentajes: escribe en las mismas obras y partidas.
+
+## Avisos de la entrada de partes (F-092)
+
+Tres alertas de Azure Monitor sobre los logs de `log-partes-dev`, con un grupo
+de acción `ag-partes-avisos` que avisa por correo. Las declara
+`alertas_partes.json` (plantilla ARM; umbrales y ventanas son parámetros) y
+las despliega `add_alertas_partes.ps1`:
+
+| Regla | Salta con | Suele ser |
+|---|---|---|
+| `partes-sv1-reinicios` | 3 o más arranques de `ca-sv1-poller` en 30 min | `GRAPH-KEY` mal formada: sv1 se cae al arrancar |
+| `partes-sv1-ciclos-fallidos` | 5 o más «error en run_once» en 15 min | token de Graph caducado o buzón inaccesible |
+| `partes-sv3-sin-pdf` | un «SharePoint fallo (se guarda sin URL)» en 15 min | un parte guardado sin su PDF |
+
+```powershell
+. .\00_vars_partes.ps1                                     # y tu 00_vars_partes.local.ps1
+.\add_alertas_partes.ps1 -Correos "<correo>"               # simulación (what-if), no crea nada
+.\add_alertas_partes.ps1 -Correos "<correo>" -Aplicar      # crea o actualiza (idempotente, con $TAGS)
+.\add_alertas_partes.ps1 -Quitar                           # borra las tres reglas y el grupo
+```
+
+- Los destinatarios **nunca** van en un fichero versionado: por `-Correos` o
+  por `$ALERTA_CORREOS` (separados por comas) en tu `00_vars_partes.local.ps1`.
+  Sin ninguno de los dos, el script falla antes de llamar a Azure.
+- `partes-sv3-sin-pdf` solo avisa: nadie recupera ni reintenta ese PDF; qué
+  hacer con el parte lo decide el humano.
+- Se basan en textos de log; `tests/test_f092_infra_alertas.py` comprueba que
+  cada texto sigue existiendo en el código que lo emite. No detectan un sv1
+  colgado en silencio (no hay latido).
+
+**Fotos.** Desde F-092 una foto `.jpg`, `.jpeg` o `.png` de un parte entra
+como un PDF aunque el correo la declare `application/octet-stream`: sv2 la
+manda al proveedor como imagen con su tipo, y sv3 la archiva en SharePoint
+con su extensión (`<sha8>_foto.png`, no `.png.pdf`) y su Content-Type. Hay
+que desplegar sv2 y sv3 (orden de siempre: sv2 → sv3).
 
 ## Pendiente (próximas tandas)
 - **Tanda 2**: fontanería de partes (cola/blob) + `main_worker.py` de sv2 y sv3,
