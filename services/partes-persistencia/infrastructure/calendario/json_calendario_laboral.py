@@ -151,6 +151,11 @@ class JsonCalendarioLaboral(CalendarioLaboralPort):
         self._nac_cache[year] = fijos
         return fijos
 
+    def es_nacional(self, fecha_iso: str) -> bool:
+        """True si ``fecha_iso`` (valida) es festivo nacional, este o no
+        ademas en el JSON (F-090: la puerta del contraste con Sesame)."""
+        return fecha_iso in self._nacionales(int(fecha_iso[:4]))
+
     def es_no_laborable(
         self,
         fecha_iso: str,
