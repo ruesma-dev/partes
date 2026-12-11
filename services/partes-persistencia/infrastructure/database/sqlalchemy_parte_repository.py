@@ -309,7 +309,12 @@ class SqlAlchemyParteRepository:
     def fetch_registros_para_partida(self) -> list[dict]:
         """Registros de partes ACTIVOS con su obra/categoria/nombre, para
         casarlos contra las partidas del presupuesto. Devuelve dicts ligeros
-        (no ORM, para no arrastrar sesiones)."""
+        (no ORM, para no arrastrar sesiones).
+
+        F-092 (R9): cada uno lleva ``congelada`` (`esta_congelado` con su
+        ``sigrid_estado`` y el ``approved`` del parte) y su ``partida_ide``
+        actual, para que el casado normalizado no de a una linea congelada
+        una partida que no tenga."""
         with self._session_factory.create_session() as session:
             stmt = (
                 select(
@@ -321,6 +326,9 @@ class SqlAlchemyParteRepository:
                     ParteRegistroOrm.trabajador_nombre_leido,
                     ParteRegistroOrm.partida_match_method,
                     ParteRegistroOrm.partida,
+                    ParteRegistroOrm.sigrid_estado,
+                    ParteRegistroOrm.partida_ide,
+                    ParteDocumentOrm.approved,
                 )
                 .join(
                     ParteDocumentOrm,
@@ -330,7 +338,8 @@ class SqlAlchemyParteRepository:
             )
             out: list[dict] = []
             for (rid, obra_ide, obra_codigo, cat, emp_nom, leido, metodo,
-                 partida_leida) in session.execute(stmt).all():
+                 partida_leida, sigrid_estado, partida_ide,
+                 aprobado) in session.execute(stmt).all():
                 out.append({
                     "registro_id": rid,
                     "obra_ide": obra_ide,
@@ -340,6 +349,8 @@ class SqlAlchemyParteRepository:
                     "nombre": emp_nom or leido,
                     "partida_match_method": metodo,
                     "partida_leida": partida_leida,
+                    "congelada": esta_congelado(sigrid_estado, aprobado),
+                    "partida_ide": partida_ide,
                 })
             return out
 

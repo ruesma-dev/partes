@@ -302,3 +302,63 @@ def test_f092_r9_congelada_casada_por_forma_conserva() -> None:
 def test_f092_r9_sin_claves_de_congelacion_no_esta_congelada() -> None:
     [u] = _conciliador().casar([_reg(7, "CT. 1. 8", partida_ide=13)])
     assert u["partida_ide"] == 18
+
+
+# ------------------------------------------------- repositorio (T11, R9) --
+
+def _sembrar_repositorio():
+    from infrastructure.database.orm_models import ParteRegistroOrm
+    from infrastructure.database.sqlalchemy_parte_repository import (
+        SqlAlchemyParteRepository,
+    )
+    from tests.dobles import FabricaSesionSqlite, sembrar_lineas
+
+    fabrica = FabricaSesionSqlite()
+    pendiente = sembrar_lineas(
+        fabrica, [{"estado": None}, {"estado": "registrado"},
+                  {"estado": "encolado"}, {"estado": "dedicacion"},
+                  {"estado": "error"}],
+        document_id="d-pend", obra_ide=OBRA)
+    aprobado = sembrar_lineas(fabrica, [{"estado": None}],
+                              document_id="d-apr", aprobado=True,
+                              obra_ide=OBRA)
+    with fabrica.create_session() as s:
+        for rid in pendiente + aprobado:
+            s.get(ParteRegistroOrm, rid).partida = "CT. 1. 8"
+            s.get(ParteRegistroOrm, rid).partida_match_method = "sin"
+        reg = s.get(ParteRegistroOrm, pendiente[2])
+        reg.partida_ide, reg.partida_match_method = 18, "parte"
+        s.commit()
+    return fabrica, SqlAlchemyParteRepository(fabrica), pendiente, aprobado
+
+
+def test_f092_r9_repositorio_devuelve_congelada_y_partida() -> None:
+    _, repo, pendiente, aprobado = _sembrar_repositorio()
+    filas = {f["registro_id"]: f for f in repo.fetch_registros_para_partida()}
+    assert [filas[i]["congelada"] for i in pendiente] == [
+        False, True, True, True, False]
+    assert filas[aprobado[0]]["congelada"] is True
+    assert [filas[i]["partida_ide"] for i in pendiente + aprobado] == [
+        None, None, 18, None, None, None]
+    assert filas[pendiente[0]]["partida_leida"] == "CT. 1. 8"
+
+
+def test_f092_r9_r10_repositorio_y_conciliador_de_punta_a_punta() -> None:
+    from infrastructure.database.orm_models import ParteRegistroOrm
+
+    fabrica, repo, pendiente, aprobado = _sembrar_repositorio()
+    c = _conciliador()
+    c._repository = repo
+    c.conciliar_todos()
+    with fabrica.create_session() as s:
+        estado = {rid: (s.get(ParteRegistroOrm, rid).partida_match_method,
+                        s.get(ParteRegistroOrm, rid).partida_ide)
+                  for rid in pendiente + aprobado}
+    assert estado == {
+        pendiente[0]: ("parte", 18),   # pendiente: casa por forma (R10)
+        pendiente[1]: ("sin", None),   # registrada y 'sin': sigue 'sin' (R9)
+        pendiente[2]: ("parte", 18),   # encolada ya casada: la conserva
+        pendiente[3]: ("sin", None),   # dedicacion: congelada
+        pendiente[4]: ("parte", 18),   # 'error' no congela
+        aprobado[0]: ("sin", None),    # parte aprobado: congelada
+    }
