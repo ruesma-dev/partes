@@ -6,6 +6,17 @@ tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11
 
 Feature activa: **F-092** (in_progress desde 2026-12-11, copia `partes-wt-f092`). Última cerrada: **F-090** (2026-12-11, OK del humano: «ok a todo»; sin desplegar: sv3). Anterior: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
+## F-092 · implementer 2026-12-11 (copia `partes-wt-f092`, rama `feature/F-092-entrada-de-partes-robusta`)
+
+- T5–T18 hechas, un commit por tarea; informe en `progress/impl_F-092.md`. T19 (mutación) queda para la
+  pasada de campaña tras el APPROVED; T20–T27 son manuales (líder y humano).
+- `azure-apps/partes.md`: commit aparte `5c29945` en `azure-apps` (solo `partes.md`), **sin push**.
+- Desviaciones (justificadas en el informe): R41 tolera el buzón de entrada del sistema (ya documentado
+  antes de F-092) y la `contentVersion` `1.0.0.0` de ARM; las consultas de las alertas de ciclos y de
+  sin-PDF usan `contains` (frases con comas y paréntesis), la de reinicios `has`, como la de M4.
+- Ni `az`, ni Key Vault, ni base real, ni SharePoint, ni Sigrid: los tests de PowerShell doblan `az`,
+  `Invoke-RestMethod` e `Invoke-Kv`.
+
 ## F-092 · in_progress 2026-12-11 (spec con Fable; aprobada: «ok a todo, pero no recuperes lo que no se ha procesado, ya lo han hecho a mano»)
 
 - Aprobada con D1 a, D5 a, D6 a, D7 (avisos solo al humano, nunca en el repo) y D9 a. Retirada la reparación (R20–R29, T1–T4, T22 y M2):
