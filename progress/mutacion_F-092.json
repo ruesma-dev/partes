@@ -3,7 +3,7 @@
  "criterio": "codigo_1",
  "fiable": true,
  "feature": "F-092",
- "sha": "fab5e0cd3a3fa3c523340b41511ad6f4580e3069",
+ "sha": "47c17acfbb7e211e9cb21ae307b7abee5bc21d57",
  "nivel": "critico",
  "regla": {
   "por_linea": true,
@@ -13,8 +13,8 @@
   "origen": "nivel"
  },
  "semilla": 20261030,
- "generados": 52,
- "candidatos": 28,
+ "generados": 40,
+ "candidatos": 24,
  "evaluados": [
   {
    "fichero": "services/partes-api/application/pipelines/extract_parte_pipeline.py",
@@ -45,7 +45,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 77,
+   "linea": 79,
    "col": 39,
    "operador": "logico",
    "original": "texto = re.sub(r\"^C\\|\", \"CI\", (cod or \"\").strip().upper())",
@@ -54,7 +54,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 79,
+   "linea": 81,
    "col": 7,
    "operador": "negacion",
    "original": "if grupos:",
@@ -63,7 +63,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 80,
+   "linea": 82,
    "col": 38,
    "operador": "entero",
    "original": "m = _CAPITULO_CI.match(grupos[0])",
@@ -72,7 +72,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 81,
+   "linea": 83,
    "col": 11,
    "operador": "negacion",
    "original": "if m:",
@@ -81,7 +81,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 82,
+   "linea": 84,
    "col": 44,
    "operador": "entero",
    "original": "grupos[:1] = [\"CI\"] + ([m.group(1)] if m.group(1) else [])",
@@ -90,7 +90,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 99,
+   "linea": 101,
    "col": 21,
    "operador": "entero",
    "original": "return None, 0",
@@ -99,7 +99,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 100,
+   "linea": 102,
    "col": 48,
    "operador": "comparacion",
    "original": "exactas = [h for h in hojas if clave(h.cod) == objetivo]",
@@ -108,7 +108,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 101,
+   "linea": 103,
    "col": 7,
    "operador": "negacion",
    "original": "if exactas:",
@@ -117,7 +117,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 102,
+   "linea": 104,
    "col": 46,
    "operador": "entero",
    "original": "return (exactas[0] if len(exactas) == 1 else None), len(exactas)",
@@ -126,7 +126,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 103,
+   "linea": 105,
    "col": 65,
    "operador": "comparacion",
    "original": "prefijo = [h for h in hojas if clave(h.cod)[: len(objetivo)] == objetivo]",
@@ -135,7 +135,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 104,
+   "linea": 106,
    "col": 20,
    "operador": "entero",
    "original": "return (prefijo[0] if len(prefijo) == 1 else None), len(prefijo)",
@@ -145,24 +145,6 @@
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
    "linea": 111,
-   "col": 19,
-   "operador": "comparacion",
-   "original": "if len(grupos) == 2 and grupos[0] == \"C1\" and grupos[1].isdigit():",
-   "mutado": "if len(grupos) != 2 and grupos[0] == \"C1\" and grupos[1].isdigit():",
-   "veredicto": "muerto"
-  },
-  {
-   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 112,
-   "col": 34,
-   "operador": "entero",
-   "original": "return (\"CI\", \"1\", grupos[1])",
-   "mutado": "return (\"CI\", \"1\", grupos[2])",
-   "veredicto": "muerto"
-  },
-  {
-   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 118,
    "col": 22,
    "operador": "booleano",
    "original": "congelada: bool = False, partida_actual: int | None = None,",
@@ -171,7 +153,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 134,
+   "linea": 126,
    "col": 7,
    "operador": "negacion",
    "original": "if vistos:",
@@ -180,7 +162,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 135,
+   "linea": 127,
    "col": 41,
    "operador": "comparacion",
    "original": "return (nodo, \"literal\") if nodo is not None else (None, None)",
@@ -189,43 +171,25 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 138,
+   "linea": 129,
    "col": 7,
-   "operador": "not",
-   "original": "if not vistos:",
-   "mutado": "if vistos:",
-   "veredicto": "muerto"
-  },
-  {
-   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 140,
-   "col": 20,
-   "operador": "comparacion",
-   "original": "if capitulo is None:",
-   "mutado": "if capitulo is not None:",
-   "veredicto": "muerto"
-  },
-  {
-   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 144,
-   "col": 12,
-   "operador": "comparacion",
+   "operador": "veracidad",
    "original": "if nodo is None:",
-   "mutado": "if nodo is not None:",
-   "veredicto": "muerto"
+   "mutado": "if not nodo:",
+   "veredicto": "superviviente"
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 146,
-   "col": 7,
-   "operador": "negacion",
+   "linea": 131,
+   "col": 30,
+   "operador": "comparacion",
    "original": "if congelada and nodo.ide != partida_actual:",
-   "mutado": "if not (congelada and nodo.ide != partida_actual):",
+   "mutado": "if congelada and nodo.ide == partida_actual:",
    "veredicto": "muerto"
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 249,
+   "linea": 234,
    "col": 47,
    "operador": "aritmetico",
    "original": "leida, list(cat[\"CI\"]) + list(cat[\"CD\"]),",
@@ -234,7 +198,7 @@
   },
   {
    "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
-   "linea": 253,
+   "linea": 238,
    "col": 40,
    "operador": "logico",
    "original": "if nodo is not None and regla != \"literal\":",

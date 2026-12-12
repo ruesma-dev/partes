@@ -8,8 +8,8 @@ Feature activa: **F-092** (in_progress desde 2026-12-11, copia `partes-wt-f092`)
 
 ## F-092 · implementer 2026-12-11 (copia `partes-wt-f092`, rama `feature/F-092-entrada-de-partes-robusta`)
 
-- T5–T18 hechas, un commit por tarea; informe en `progress/impl_F-092.md`. T19 (mutación) hecha en la pasada de
-  campaña: 27/28 muertos, 1 superviviente no equivalente aceptado por riesgo (`partida_conciliador.py:99`, solo con códigos como «ß»; evidencias, pasada 1: CHANGES_REQUESTED por haberlo llamado equivalente) a aceptar por el humano; T20–T27 son manuales (líder y humano).
+- T5–T18 hechas, un commit por tarea; informe en `progress/impl_F-092.md`. T19 (mutación) repetida el
+  2026-12-12 tras la corrección de la D1: 22/24 muertos, 2 supervivientes (`partida_conciliador.py:101`, no equivalente, solo con códigos como «ß», aceptado por riesgo por el humano el 2026-12-12; `:129`, equivalente); T20–T27 son manuales (líder y humano).
 - `azure-apps/partes.md`: commit aparte `5c29945` en `azure-apps` (solo `partes.md`), **sin push**.
 - Desviaciones (justificadas en el informe): R41 tolera el buzón de entrada del sistema (ya documentado
   antes de F-092) y la `contentVersion` `1.0.0.0` de ARM; las consultas de las alertas de ciclos y de

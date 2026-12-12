@@ -1,7 +1,7 @@
 <!-- progress/mutacion_F-092.md -->
 # F-092 · Campaña de mutación
 
-Generado por `python -m harness.mutacion --feature F-092 --workers 3` el 2026-12-11 23:09.
+Generado por `python -m harness.mutacion --feature F-092 --workers 3` el 2026-12-12 10:29.
 
 ## Alcance
 
@@ -10,37 +10,37 @@ Origen del diff: **rama** (`28d8d13a6dd6871db92d0ba462af1f3f9fca23a2` .. `featur
 | Fichero | Líneas en alcance | Mutantes generados |
 |---|---|---|
 | `services/partes-api/application/pipelines/extract_parte_pipeline.py` | 28 | 3 |
-| `services/partes-persistencia/application/services/partida_conciliador.py` | 90 | 46 |
+| `services/partes-persistencia/application/services/partida_conciliador.py` | 76 | 34 |
 | `services/partes-persistencia/infrastructure/database/sqlalchemy_parte_repository.py` | 13 | 0 — sin mutantes |
 | `services/partes-persistencia/infrastructure/storage/sharepoint_parte_storage.py` | 30 | 3 |
-| **Total** | **161** | **52** |
+| **Total** | **147** | **40** |
 
 ## Totales
 
 | Métrica | Valor |
 |---|---|
-| Mutantes generados | 52 |
-| Mutantes evaluados | 28 |
-| Muertos | 27 |
-| Supervivientes | 1 (todos medidos: sin mapa no se poda) |
+| Mutantes generados | 40 |
+| Mutantes evaluados | 24 |
+| Muertos | 22 |
+| Supervivientes | 2 (todos medidos: sin mapa no se poda) |
 | Timeouts | 0 |
 | Indeterminados | 0 |
 | Timeouts repasados en serie | 0: ningún mutante agotó el reloj |
 | Sin veredicto (base rota) | 0 |
-| Tiempo total | 792.5 s |
-| SHA de HEAD medido | `fab5e0cd3a3fa3c523340b41511ad6f4580e3069` |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_ocl9jk88/wk_0/services/partes-api` | 34.0 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_ocl9jk88/wk_0/services/partes-persistencia` | 61.2 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_ocl9jk88/wk_1/services/partes-api` | 34.0 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_ocl9jk88/wk_1/services/partes-persistencia` | 61.1 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_ocl9jk88/wk_2/services/partes-api` | 33.8 |
-| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_ocl9jk88/wk_2/services/partes-persistencia` | 61.5 |
-| Media por mutante evaluado (s) | 28.3 |
+| Tiempo total | 857.2 s |
+| SHA de HEAD medido | `47c17acfbb7e211e9cb21ae307b7abee5bc21d57` |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_vqstalnl/wk_0/services/partes-api` | 47.0 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_vqstalnl/wk_0/services/partes-persistencia` | 81.4 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_vqstalnl/wk_1/services/partes-api` | 46.3 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_vqstalnl/wk_1/services/partes-persistencia` | 82.3 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_vqstalnl/wk_2/services/partes-api` | 46.4 |
+| Línea base (s) — `C:/Users/pgris/AppData/Local/Temp/mutacion_F-092_vqstalnl/wk_2/services/partes-persistencia` | 82.3 |
+| Media por mutante evaluado (s) | 35.7 |
 | Timeout efectivo por mutante (s) | 600 — derivado de la línea base × 2.0 |
 | Suelo configurado (s) | 600 |
 | Workers | 3 |
-| Un mutante por línea | sí — 52 generados → 28 candidatos, uno por línea |
-| Muestreo | no: campaña completa (28 candidatos ≤ tope 100 del nivel `critico`) |
+| Un mutante por línea | sí — 40 generados → 24 candidatos, uno por línea |
+| Muestreo | no: campaña completa (24 candidatos ≤ tope 100 del nivel `critico`) |
 | Selección de tests | desactivada (por defecto): todo con la suite entera, como la 1.9.0 |
 | SHA del mapa | n/d |
 | Medición del mapa (s) | n/d |
@@ -50,7 +50,7 @@ Origen del diff: **rama** (`28d8d13a6dd6871db92d0ba462af1f3f9fca23a2` .. `featur
 | Subconjuntos descartados | n/d |
 | Podados (sin ejecutar) | n/d |
 | Tiempo ahorrado por la poda (s) — derivado: podados × línea base | n/d |
-| Media por mutante juzgado con la suite entera (s) | 58.7 (28 mutantes) |
+| Media por mutante juzgado con la suite entera (s) | 70.8 (24 mutantes) |
 
 ## Cómo se juzgó
 
@@ -61,7 +61,7 @@ Origen del diff: **rama** (`28d8d13a6dd6871db92d0ba462af1f3f9fca23a2` .. `featur
 
 Cada superviviente es una línea que ningún test comprueba de verdad, o una mutación equivalente. Distinguirlo es trabajo del implementer: ningún análisis puede quedarse sin completar al cerrar la feature.
 
-### 1. `services/partes-persistencia/application/services/partida_conciliador.py:99` [entero]
+### 1. `services/partes-persistencia/application/services/partida_conciliador.py:101` [entero]
 
 - Original: `return None, 0`
 - Mutado:   `return None, 1`
@@ -69,8 +69,8 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 
 #### Análisis del implementer (corregido por el líder tras la pasada de evidencias)
 
-> **No es equivalente: superviviente aceptado por riesgo, pendiente de que lo acepte el humano en
-> la PARADA 2.** La primera versión de este análisis lo declaraba equivalente; el reviewer de
+> **No es equivalente: superviviente aceptado por riesgo por el humano el 2026-12-12, en la
+> PARADA 2.** (Sigue vivo en la campaña del 2026-12-12; el contraejemplo, vuelto a comprobar.) La primera versión de este análisis lo declaraba equivalente; el reviewer de
 > evidencias encontró un contraejemplo.
 >
 > Contraejemplo: un código leído sin ningún carácter alfanumérico ASCII pero con uno no ASCII cuya
@@ -91,13 +91,36 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 >
 > Opciones descartadas: (b) un test que fije que `ß` case con `SS`, que convertiría en requisito
 > un efecto que nadie ha pedido; y cambiar `forma_partida`, que es un cambio de producción y de
-> diseño. Si el humano no acepta el riesgo, la salida es esa última, propuesta aparte.
+> diseño. El humano aceptó el riesgo el 2026-12-12.
+
+> _Análisis traído de la campaña anterior de esta feature: el mutante volvió a sobrevivir con el mismo operador y el mismo texto. Reléelo si el código de alrededor ha cambiado._
+
+### 2. `services/partes-persistencia/application/services/partida_conciliador.py:129` [veracidad]
+
+- Original: `if nodo is None:`
+- Mutado:   `if not nodo:`
+- Juicio: MEDIDO
+
+#### Análisis del implementer
+
+> **Mutante equivalente.** `nodo` sale de `_buscar`: o es `None` o es un elemento de `hojas`, un
+> `PartidaNodo`. Esa clase es un `@dataclass` que no define `__bool__` ni `__len__` (comprobado),
+> así que toda instancia es verdadera, también con `ide=0` y `cod=""`, y `not nodo` vale lo mismo
+> que `nodo is None` sea cual sea el texto leído. Ninguna entrada los distingue.
+>
+> Por qué ningún test lo caza: no puede haberlo sin inventar una hoja falsa en booleano.
+> Comprobado además ejecutando original y mutante: 860.832 comparaciones (leídas de hasta 3
+> símbolos de `C 1 8 . | ß ı ﬁ ſ é ٣`, parejas de 14 hojas, entre ellas `""`, `SS`, `ß` y `٣`, con
+> y sin congelar), 0 diferencias. Ya existía antes: la campaña anterior evaluó otro mutante de
+> esa línea (uno por línea).
+> Decisión: equivalente justificado, sin test nuevo.
 
 ## No muertos: código de salida
 
 | Fichero:línea | Operador | Veredicto | Código |
 |---|---|---|---|
-| `services/partes-persistencia/application/services/partida_conciliador.py:99` | entero | superviviente | 0 |
+| `services/partes-persistencia/application/services/partida_conciliador.py:101` | entero | superviviente | 0 |
+| `services/partes-persistencia/application/services/partida_conciliador.py:129` | veracidad | superviviente | 0 |
 
 ## Ficheros sin mutantes
 

@@ -4,6 +4,32 @@ Copia `partes-wt-f092`, rama `feature/F-092-entrada-de-partes-robusta`. Spec apr
 2026-12-11 sin la reparación: R20–R29, T1–T4, T22 y M2 retirados; no se ha escrito nada que
 recupere ni reprocese partes. Ni `az`, ni Key Vault, ni base real, ni SharePoint, ni Sigrid.
 
+## Corrección del 2026-12-12 (PARADA 2, D1)
+
+El humano: «ok a todo excepto que 1.8 debería casar con CI.8 o CI.08. CI es un capítulo esperado,
+no existe C nunca». Se retira el paso 3 (`_capitulo_uno`, regla `'capitulo'`): quedan literal →
+forma. `forma_partida` no cambia de código: ya iguala «C1.8», «C1 08», «C1.08», «Cl.8», `CI.8` y
+`CI.08`, y `2A` con `02A`. Sin hoja `CI.8`/`CI.08`, «C1.8» queda `'sin'`: la de la 0721 sigue en blanco.
+
+| Commit | Qué |
+|---|---|
+| `5f4e9515` | tests RED en `test_f092_partida_normalizada.py`; fuera los de `_capitulo_uno` |
+| `2aa17641` | `partida_conciliador.py`, `docs/ARCHITECTURE.md`, `test_f092_documentacion.py`, `current.md` |
+| `47c17acf` | enmienda en requirements (R5, R6, R9), design, tasks y `spec_F-092.md` (R3 no cambia: no citaba «C1.8») |
+| `8fbca1f` (`azure-apps`) | `partes.md` §3.3; `pull --rebase` sin conflicto, **sin push** |
+
+RED (sv3) `python -m pytest tests/test_f092_partida_normalizada.py -q` → `17 failed, 100 passed`:
+```
+>       assert _match_codigo_leido(leida, hojas) == (None, None)
+E       AssertionError: assert (PartidaNodo(...), 'capitulo') == (None, None)
+FAILED …::test_f092_r5_c1_8_nunca_es_ci_1_8[C1.8-hojas1]   (hoja CI.1.8; y 15 más)
+FAILED …::test_f092_r5_c1_8_sin_hoja_ci_8_sigue_sin         assert (18 is None)
+```
+Las igualdades con `CI.8`/`CI.08`, `2A` = `02A` y `8` ≠ `80` ya pasaban: son tests de guarda.
+Documentación: `1 failed, 4 passed` antes del texto. Después, 117 y 5 en verde.
+
+Sin repetir: el «35 de 43» de M0 se midió con el paso retirado (3 de las 43 eran `C1`).
+
 ## Qué cambió, por tarea
 
 | Tarea | Commit | Qué |
@@ -40,7 +66,7 @@ recupere ni reprocese partes. Ni `az`, ni Key Vault, ni base real, ni SharePoint
   correo) ANTES de cualquier `az`; parámetros en un temporal UTF-8 sin BOM borrado en `finally`;
   `what-if` sin `-Aplicar`, `create` con él.
 - **Partida (R1–R10)**. `forma_partida`, `_buscar` (devuelve el nodo y cuántos candidatos vio),
-  `_capitulo_uno` y `_match_codigo_leido(…, congelada, partida_actual) -> (nodo, regla)` según
+  `_capitulo_uno` (retirada el 2026-12-12) y `_match_codigo_leido(…, congelada, partida_actual) -> (nodo, regla)` según
   design §3. `casar` pasa `congelada`/`partida_ide` y deja el INFO `casada por <regla> con <cod>`
   si la regla no es `literal`. `norm_cod` y `clave_partida`, intactos (también se quitó el
   `import re` local de `norm_cod`, ahora a nivel de módulo). `fetch_registros_para_partida` añade
@@ -140,7 +166,7 @@ alertas), §5.4 (script de secretos), §5.5 (scripts), §7 (avisos). **Sin push.
 
 ## Pendiente y fuera de alcance
 
-- **T19** (mutación, pasada de campaña): hecha; 27/28 muertos y 1 superviviente no equivalente aceptado por riesgo (`progress/mutacion_F-092.md`), pendiente de aceptación del humano.
+- **T19** (mutación, pasada de campaña): repetida el 2026-12-12; 22/24 muertos y 2 supervivientes: uno no equivalente, aceptado por riesgo por el humano el 2026-12-12, y uno equivalente (`progress/mutacion_F-092.md`).
 - **MANUAL** (no lanzadas): T21 (repetir M0 tras desplegar sv3), T24 (M3, `-SoloValidar`), T25
   (M4, `what-if` y `-Aplicar` con el correo del humano), T26 (M5, reinicio del servidor), T27
   (M6, una foto `.jpeg` y otra `.png` en la 0404 tras desplegar sv2 → sv3).
@@ -153,7 +179,7 @@ alertas), §5.4 (script de secretos), §5.5 (scripts), §7 (avisos). **Sin push.
 |---|---|
 | Tests ejecutados | raíz 2631 passed, 50 skipped; sv1 81; sv2 622 + 1 skipped; sv3 3304 + 2 skipped; sv4 y sv5 verdes por caché (no cambian) |
 | Cobertura de líneas cambiadas | 100,0 % (65/65; umbral 90 % de `critico`) |
-| Mutantes | 52 generados, 28 evaluados (uno por línea, campaña completa), 27 muertos, 1 superviviente no equivalente aceptado por riesgo (`partida_conciliador.py:99`: solo distingue códigos como `ß`; pendiente de aceptación del humano), 0 timeouts; 792,5 s con 3 workers (`progress/mutacion_F-092.md`) |
+| Mutantes | Campaña del 2026-12-12: 40 generados, 24 evaluados (uno por línea, campaña completa), 22 muertos, 2 supervivientes, 0 timeouts; 857,2 s con 3 workers. `partida_conciliador.py:101`, no equivalente (solo distingue códigos como `ß`), aceptado por riesgo por el humano el 2026-12-12; `:129` (`if not nodo`), equivalente (`progress/mutacion_F-092.md`) |
 | Tiempo de la suite | sv3 41,9 s; sv2 17,2 s; sv1 4,8 s; raíz 1504 s (en `init.sh`, con cobertura); sv3 66 s y sv2 47 s dentro de `init.sh` |
 | Capa e2e | N/A (`CAPA E2E: N/A`, ningún servicio declara e2e) |
 
