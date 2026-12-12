@@ -70,7 +70,7 @@ Feature activa: **F-092** (in_progress desde 2026-12-11, copia `partes-wt-f092`)
 - Decididas por el humano: D2 (MIME en sv2), D3 (foto archivada con su extensión) y D8 (servidor
   fijo en `Standard_B2s` y `max_connections` a 350; el parámetro lo lanza el líder y el reinicio
   lo decide el humano).
-- Para validar con el humano: D1 («C1.8» se lee como `CI.1.8`), D4 (herramienta de reparación sin
+- Validadas con el humano (D1 corregida el 2026-12-12: «C1.8» es `CI.08`; ver arriba): D4 (herramienta de reparación sin
   reintento automático), D5 (secretos por la API REST del Key Vault), D6 (alertas de Azure
   Monitor sin tocar sv1), D7 (destinatarios) y D9 (una sola feature).
 - Toca sv3, sv2 e `infra/`; sv1 solo gana un test; sv4 y sv5 no. Cruza la frontera: alertas nuevas

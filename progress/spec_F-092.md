@@ -170,7 +170,8 @@ manuales; T28 `init.sh`. T1–T4, T22 y T23, retiradas. Despliegue, cuando lo pi
   empiezan por `CI` (4.206 en 60 obras), `CP` (715), `CD` (119), `CI0` (34, obra 0694), `C0` (9,
   obra 0673), `CD1`, `CD2` o `CO`; ninguna por `CL`, `C1`, `CJ` ni `CT`, y ninguna es
   `CI.<número>` a secas. De 43 correcciones a mano con letra (40 `CT`/`CJ`, 3 `C1`), la regla da
-  la misma partida que eligió la persona en 35. En blanco hoy: «CT. 1. 8», «CT.1.8», «CT. 1. 3»
+  la misma partida que eligió la persona en 35 (medido el 2026-12-11 con el paso «capítulo», retirado
+  el 2026-12-12; no se ha repetido). En blanco hoy: «CT. 1. 8», «CT.1.8», «CT. 1. 3»
   y «CT 0 10» (0720, ya registradas: siguen en blanco), «C1.8», «CT.2.8», «CJ28» y «C.1.2.8»
   (0721) y «CI1.9» (sin obra). **Se repite tras desplegar sv3 y la siguiente ingesta** (T21):
   ```sql
