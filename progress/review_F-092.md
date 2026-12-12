@@ -4,8 +4,8 @@ Revisión incremental desde f48a7972 (pasada 3: código y evidencias juntos), de
 # F-092 · Review del reviewer
 
 - **Veredicto: APPROVED.** La corrección de la D1 pedida en la PARADA 2 está bien hecha: «C1.8» vale
-  `CI.8`/`CI.08`, nunca `CI.1.8`, y sin esa hoja la línea queda en blanco. Dos observaciones
-  documentales (O1 y O2), de una línea cada una; conviene arreglarlas antes de integrar.
+  `CI.8`/`CI.08`, nunca `CI.1.8`, y sin esa hoja la línea queda en blanco. Tres observaciones
+  documentales (O1 a O3), de una línea cada una; conviene arreglarlas antes de integrar.
 - **Nivel de rigor:** `critico`, declarado en `harness/features.json`: fase RED, cobertura ≥ 90 %,
   mutación con cero supervivientes salvo justificación escrita aceptada por el humano, RM1–RM7.
   `rigor.local.json` no cambia en la rama.
@@ -101,6 +101,8 @@ R9 solo pierde la mención a R5.
 - **O2 · `progress/current.md:73`**: el bloque histórico «spec escrita, sin aprobar» aún lista D1
   («C1.8» como `CI.1.8`) «para validar con el humano». Lo corrige el bloque de la PARADA 2, más arriba;
   mejor marcarlo como superado. `current.md:13` cita solo el commit `5c29945` y falta `8fbca1f`.
+- **O3 · `harness/features.json`**, campo `spec` de F-092 (y `BACKLOG.md`, que sale de él): sigue diciendo
+  «D1 a». Desde el 2026-12-12 es la (c).
 - Siguen en pie las de la pasada principal (permiso de lectura del Key Vault en el README, `Trim` de
   `GRAPH-KEY`, `-Quitar` no idempotente).
 
