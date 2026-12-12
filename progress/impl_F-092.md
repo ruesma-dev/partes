@@ -177,24 +177,24 @@ alertas), §5.4 (script de secretos), §5.5 (scripts), §7 (avisos). **Sin push.
 
 | Evidencia | Valor |
 |---|---|
-| Tests ejecutados | raíz 2631 passed, 50 skipped; sv1 81; sv2 622 + 1 skipped; sv3 3304 + 2 skipped; sv4 y sv5 verdes por caché (no cambian) |
-| Cobertura de líneas cambiadas | 100,0 % (65/65; umbral 90 % de `critico`) |
+| Tests ejecutados | raíz 2631 passed, 50 skipped; sv1 81; sv2 622 + 1 skipped (caché); sv3 3329 + 2 skipped; sv4 y sv5 verdes por caché (no cambian) |
+| Cobertura de líneas cambiadas | 100,0 % (54/54; umbral 90 % de `critico`) |
 | Mutantes | Campaña del 2026-12-12: 40 generados, 24 evaluados (uno por línea, campaña completa), 22 muertos, 2 supervivientes, 0 timeouts; 857,2 s con 3 workers. `partida_conciliador.py:101`, no equivalente (solo distingue códigos como `ß`), aceptado por riesgo por el humano el 2026-12-12; `:129` (`if not nodo`), equivalente (`progress/mutacion_F-092.md`) |
-| Tiempo de la suite | sv3 41,9 s; sv2 17,2 s; sv1 4,8 s; raíz 1504 s (en `init.sh`, con cobertura); sv3 66 s y sv2 47 s dentro de `init.sh` |
+| Tiempo de la suite | en `init.sh` del 2026-12-12: raíz 1758,8 s (con cobertura) y sv3 117,5 s; el 2026-12-11, sv2 17,2 s y sv1 4,8 s sueltas |
 | Capa e2e | N/A (`CAPA E2E: N/A`, ningún servicio declara e2e) |
 
 ## Salida de `init.sh`
 
-`bash harness/init.sh` (2026-12-11, tras `e7a9782e`), código 0:
+`bash harness/init.sh` (2026-12-12, tras `d2eeed60`), código 0:
 
 ```
-[OK] pytest en verde (con medición de cobertura)        2631 passed, 50 skipped in 1504.30s
-[OK] servicio sv1-email: pytest en verde                81 passed
-[OK] servicio sv2-extraccion: pytest en verde           622 passed, 1 skipped
-[OK] servicio sv3-persistencia: pytest en verde         3304 passed, 2 skipped
+[OK] pytest en verde (con medición de cobertura)        2631 passed, 50 skipped in 1758.78s
+[OK] servicio sv1-email: en verde (caché: no cambia desde el verde del 2026-12-12)
+[OK] servicio sv2-extraccion: en verde (caché: ídem)
+[OK] servicio sv3-persistencia: pytest en verde         3329 passed, 2 skipped
 [OK] servicio sv4-front / sv5-transfer: en verde (caché: no cambian)
-[OK] PUERTA COBERTURA: 100.0% de 65 líneas cambiadas cubiertas (65/65, umbral 90% (del nivel critico))
-[OK] PUERTA TAMAÑO: F-092 dentro de los topes (requirements 129/150, design 237/250, impl 161/220)
+[OK] PUERTA COBERTURA: 100.0% de 54 líneas cambiadas cubiertas (54/54, umbral 90% (del nivel critico))
+[OK] PUERTA TAMAÑO: F-092 dentro de los topes (requirements 135/150, design 241/250, impl 205/220, review 87/140)
 [OK] PUERTA CARRIL: N/A (F-092 es de nivel critico: no declara límites)
 [OK] CAPA E2E: N/A (ningún servicio declara el bloque e2e)
 ENTORNO LISTO. Puedes trabajar.
