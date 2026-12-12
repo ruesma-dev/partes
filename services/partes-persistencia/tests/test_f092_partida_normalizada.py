@@ -7,10 +7,14 @@ no vio NINGUN candidato:
   1. `'literal'`: la busqueda de hoy con `norm_cod` (R1).
   2. `'forma'`: la misma busqueda con `forma_partida` en los dos lados
      (R2–R4).
-  3. `'capitulo'`: «C1.<n>» se busca como `CI.1.<n>` (R5, R6).
 
-Con la linea congelada, los pasos 2 y 3 solo valen si dan la partida que ya
-tiene (R9). Los casos literales son los medidos el 2026-12-11 (M0) en las
+Enmienda del 2026-12-12 (PARADA 2, el humano): no hay paso 3. `C1` es `CI`
+mal leido, asi que «C1.8» vale lo mismo que «CI.8» y «CI.08», nunca
+`CI.1.8` (R5, R6); cada grupo detras de CI son dos digitos con el 0 a veces
+omitido y a veces una letra detras (`2A` = `02A`).
+
+Con la linea congelada, el paso 2 solo vale si da la partida que ya tiene
+(R9). Los casos literales son los medidos el 2026-12-11 (M0) en las
 obras 0720 y 0721. Sin red ni base real: hojas en memoria y, para el
 repositorio, el ORM sobre SQLite.
 """
@@ -100,7 +104,6 @@ def test_f092_r1_ambiguo_literal_no_intenta_nada_mas(monkeypatch) -> None:
         return ()
 
     monkeypatch.setattr(pc, "forma_partida", espia)
-    monkeypatch.setattr(pc, "_capitulo_uno", espia)
     assert _match_codigo_leido("CI.1", HOJAS) == (None, None)
     assert llamadas == []
 
@@ -144,46 +147,57 @@ def test_f092_r4_dos_por_prefijo_queda_sin() -> None:
     assert _match_codigo_leido("CT.1.8", hojas) == (None, None)
 
 
-def test_f092_r4_ambiguo_por_forma_no_intenta_capitulo(monkeypatch) -> None:
-    llamadas: list[str] = []
-    monkeypatch.setattr(pc, "_capitulo_uno",
-                        lambda leida: llamadas.append(leida))
+def test_f092_r4_c1_8_ambiguo_queda_sin() -> None:
     hojas = [_hoja(81, "CI.8.1"), _hoja(82, "CI.8.2")]
     assert _match_codigo_leido("C1.8", hojas) == (None, None)
-    assert llamadas == []
 
 
 # -------------------------------------------------------------- R5 --------
 
-@pytest.mark.parametrize("leida", ["C1.8", "C1 08", "c1-8"])
-def test_f092_r5_c1_mas_un_numero_es_capitulo_uno(leida) -> None:
-    assert _cod(_match_codigo_leido(leida, HOJAS)) == ("CI.1.8", "capitulo")
+@pytest.mark.parametrize("hoja", ["CI.08", "CI.8"])
+@pytest.mark.parametrize("leida", ["C1.8", "C1 08", "c1-8", "C1.08", "Cl.8"])
+def test_f092_r5_c1_es_ci(leida, hoja) -> None:
+    hojas = HOJAS + [_hoja(80, hoja), _hoja(800, "CI.80")]
+    assert _cod(_match_codigo_leido(leida, hojas)) == (hoja, "forma")
 
 
-def test_f092_r5_capitulo_uno_exige_una_unica_hoja() -> None:
-    hojas = [_hoja(181, "CI.1.8.1"), _hoja(182, "CI.1.8.2")]
-    assert _match_codigo_leido("C1.8", hojas) == (None, None)
-
-
-def test_f092_r5_capitulo_uno_por_prefijo_unico() -> None:
-    hojas = [_hoja(181, "CI.1.8.1"), _hoja(28, "CI.2.8")]
-    assert _cod(_match_codigo_leido("C1.8", hojas)) == ("CI.1.8.1", "capitulo")
-
-
-@pytest.mark.parametrize("leida, esperado", [
-    ("C1.8", ("CI", "1", "8")), ("C1 08", ("CI", "1", "8")),
-    ("CI.8", None), ("Cl.8", None), ("CT.8", None), ("C18", None),
-    ("C1.8A", None), ("C1", None), ("C1.1.8", None), ("C2.8", None),
+@pytest.mark.parametrize("hojas", [
+    HOJAS, [_hoja(18, "CI.1.8")], [_hoja(18, "CI.01.08")],
+    [_hoja(181, "CI.1.8.1")],
 ])
-def test_f092_r5_r6_capitulo_uno(leida, esperado) -> None:
-    assert pc._capitulo_uno(leida) == esperado
+@pytest.mark.parametrize("leida", ["C1.8", "C1 08", "c1-8", "C1.08", "Cl.8"])
+def test_f092_r5_c1_8_nunca_es_ci_1_8(leida, hojas) -> None:
+    assert _match_codigo_leido(leida, hojas) == (None, None)
+
+
+def test_f092_r5_c1_8_por_prefijo_unico() -> None:
+    hojas = [_hoja(81, "CI.08.01"), _hoja(18, "CI.1.8")]
+    assert _cod(_match_codigo_leido("C1.8", hojas)) == ("CI.08.01", "forma")
+
+
+@pytest.mark.parametrize("leida, hoja", [
+    ("CI.2A.1", "CI.02A.1"), ("CI.02A.1", "CI.2A.1"), ("C1.2A", "CI.02A"),
+])
+def test_f092_r5_grupo_con_letra_y_cero_omitido(leida, hoja) -> None:
+    hojas = HOJAS + [_hoja(21, hoja)]
+    assert _cod(_match_codigo_leido(leida, hojas)) == (hoja, "forma")
 
 
 # -------------------------------------------------------------- R6 --------
 
-@pytest.mark.parametrize("leida", ["CI.8", "Cl.8", "CT.8", "C18"])
-def test_f092_r6_sin_el_uno_pegado_no_es_capitulo(leida) -> None:
-    assert _match_codigo_leido(leida, HOJAS) == (None, None)
+@pytest.mark.parametrize("leida", ["CI.8", "CI8", "CT.8", "CJ.8", "C18"])
+def test_f092_r6_sin_hoja_ci_8_queda_sin(leida) -> None:
+    hojas = HOJAS + [_hoja(800, "CI.80"), _hoja(181, "CI.18")]
+    assert _match_codigo_leido(leida, hojas) == (None, None)
+
+
+@pytest.mark.parametrize("leida, regla", [
+    ("CI.8", "literal"), ("CI8", "forma"), ("CT.8", "forma"),
+    ("CJ.8", "forma"), ("C18", "forma"),
+])
+def test_f092_r6_con_hoja_ci_08_casa(leida, regla) -> None:
+    hojas = HOJAS + [_hoja(80, "CI.08"), _hoja(181, "CI.18")]
+    assert _cod(_match_codigo_leido(leida, hojas)) == ("CI.08", regla)
 
 
 # -------------------------------------------------------------- R7 --------
@@ -212,7 +226,7 @@ def test_f092_r8_norm_cod_y_clave_partida_intactos() -> None:
 
 # -------------------------------------------------------------- R9 --------
 
-@pytest.mark.parametrize("leida", ["CT. 1. 8", "C1.8"])
+@pytest.mark.parametrize("leida", ["CT. 1. 8", "C1.1.8"])
 def test_f092_r9_congelada_conserva_su_partida(leida) -> None:
     nodo, _ = _match_codigo_leido(leida, HOJAS, congelada=True,
                                   partida_actual=18)
@@ -220,7 +234,7 @@ def test_f092_r9_congelada_conserva_su_partida(leida) -> None:
 
 
 @pytest.mark.parametrize("actual", [None, 13])
-@pytest.mark.parametrize("leida", ["CT. 1. 8", "C1.8"])
+@pytest.mark.parametrize("leida", ["CT. 1. 8", "C1.1.8"])
 def test_f092_r9_congelada_no_gana_otra_partida(leida, actual) -> None:
     assert _match_codigo_leido(leida, HOJAS, congelada=True,
                                partida_actual=actual) == (None, None)
@@ -265,13 +279,9 @@ def test_f092_r10_una_sin_guardada_pasa_a_parte(caplog) -> None:
         "casada por forma con CI.1.8")
 
 
-def test_f092_r3_capitulo_deja_su_log(caplog) -> None:
-    with caplog.at_level(logging.INFO,
-                         logger="application.services.partida_conciliador"):
-        [u] = _conciliador().casar([_reg(2, "C1.8")])
-    assert u["partida_ide"] == 18 and u["partida_match_method"] == "parte"
-    assert any("casada por capitulo con CI.1.8" in r.getMessage()
-               for r in caplog.records)
+def test_f092_r5_c1_8_sin_hoja_ci_8_sigue_sin() -> None:
+    [u] = _conciliador().casar([_reg(2, "C1.8")])
+    assert u["partida_ide"] is None and u["partida_match_method"] == "sin"
 
 
 def test_f092_r3_lo_literal_no_deja_log_nuevo(caplog) -> None:
