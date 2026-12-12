@@ -14,6 +14,9 @@ se leen como un PDF (R11 y prueba de la cadena, §4). D2, D3 y D8, decididas.
 no se ha procesado, ya lo han hecho a mano»): no se recupera ni reprocesa nada de lo que falló.
 Salen §5, M1 y M2; se quedan la alerta `partes-sv3-sin-pdf` (avisa, no recupera) y R10.
 
+**Enmienda del 2026-12-12 (PARADA 2).** OK del humano a todo salvo la D1: «1.8 debería casar con CI.8 o CI.08. CI es un capítulo esperado, no existe C nunca».
+Se retira el paso 3 (`_capitulo_uno`, regla `'capitulo'`); quedan literal → forma (§2, §3, §11).
+
 ## 1. Servicios, límite y frontera
 
 - **sv3** (`services/partes-persistencia`): el casado de partida leída (solo él casa por código
@@ -39,7 +42,8 @@ Salen §5, M1 y M2; se quedan la alerta `partes-sv3-sin-pdf` (avisa, no recupera
   línea registrada cuyo código leído no casa vuelve a `'sin'` en cada pasada.
 - Medido el 2026-12-11 (M0): desde la obra 0672 las hojas empiezan por `CI` (4.206), `CP`, `CD`,
   `CI0`, `C0` (`C04.01`), `CD1`, `CD2` o `CO`; ninguna por `CL`, `C1`, `CJ` ni `CT`, ni es
-  `CI.<número>` a secas. De 43 correcciones a mano con letra, la regla acierta 35.
+  `CI.<número>` a secas (como capítulo, `CI.8` solo está en la 0674 y la 0691). De 43 correcciones a mano con letra, la regla acierta 35 (medido
+  antes de la enmienda del 2026-12-12, sin repetir).
 - sv2 `_build_attachment`: `mime_type or guessed_mime or "image/jpeg"`; con
   `application/octet-stream` gana el primero y el proveedor da 400. Un PDF con ese MIME y nombre
   `.pdf` ya va bien. sv1 admite `.pdf/.jpg/.jpeg/.png/.webp` o su MIME (`_is_eligible`), descarta
@@ -62,13 +66,12 @@ Salen §5, M1 y M2; se quedan la alerta `partes-sv3-sin-pdf` (avisa, no recupera
   para `h.cod`.
 - `_buscar(objetivo, hojas, clave) -> tuple[PartidaNodo | None, int]`: la búsqueda de hoy con
   `clave(h.cod)`; devuelve además cuántos candidatos vio.
-- `_capitulo_uno(leida) -> tuple[str, ...] | None`: `('CI', '1', n)` solo si `norm_cod(leida)`
-  es `('C1', n)` con `n` numérico (R5, R6); mira lo leído, no su forma: «CI.8» no entra.
+- `_capitulo_uno`: retirada el 2026-12-12. `forma_partida` ya iguala «C1.8», `CI.8` y `CI.08`, y
+  `2A` con `02A`, al quitar los ceros de la izquierda en los dos lados: no cambia (R5, R6).
 - `_match_codigo_leido(leida, hojas, *, congelada=False, partida_actual=None) ->
-  tuple[PartidaNodo | None, str | None]` (nadie más la llama). Pasos, cada uno solo si el
-  anterior no vio NINGÚN candidato: (1) `_buscar` con `norm_cod`, regla `'literal'` (R1); (2)
-  con `forma_partida`, `'forma'` (R2–R4); (3) `_capitulo_uno` contra la forma de las hojas,
-  `'capitulo'` (R5, D1). Con regla 2 o 3 y la línea congelada, el nodo solo vale si
+  tuple[PartidaNodo | None, str | None]` (nadie más la llama). Dos pasos: (1)
+  `_buscar` con `norm_cod`, regla `'literal'` (R1); (2) solo si (1) no vio NINGÚN candidato, con
+  `forma_partida`, `'forma'` (R2–R6, D1). Con la regla 2 y la línea congelada, el nodo solo vale si
   `nodo.ide == partida_actual`; si no, `(None, None)` (R9).
 - `casar` pasa `congelada=r.get("congelada")` y `partida_actual=r.get("partida_ide")` (sin esas
   claves, como en la ingesta de F-080, no está congelada) y, si la regla no es `'literal'`, deja
@@ -210,6 +213,7 @@ sin permiso expreso.
   ingesta tras desplegar. No toca donde había un candidato literal ni las congeladas (R9). Con
   capítulos reales `CT`, `CJ`, `CL` o `C1` junto a `CI`, lo literal gana y, sin literal, dos
   hojas con la misma forma dejan la línea en blanco.
+- «C1.8» sin hoja `CI.8` ni `CI.08` queda en blanco, como «CI.8»: la de la 0721 sigue así (D1).
 - No se arregla: «CJ28», «C.1.2.8», «CT 0 10», un número mal leído (1.13 por 1.10) ni elegir la
   hoja más específica cuando lo leído es prefijo de varias.
 - Un parte que se guarde sin PDF se queda sin él: F-092 solo avisa (`partes-sv3-sin-pdf`). Lo
@@ -226,7 +230,7 @@ sin permiso expreso.
 
 | Decisión | Opciones | Recomendado | Decidido |
 |---|---|---|---|
-| D1 «C1.8» se lee como `CI.1.8` (el 1 pegado a la C hace de capítulo), solo si nada más casa y sale una única hoja | (a) sí: ninguna obra tiene `CI.<número>` a secas; (b) no: queda en blanco | (a) | (a) (humano, 2026-12-11) |
+| D1 Cómo se lee «C1.8» | (a) como `CI.1.8` (el 1 hace de capítulo); (b) queda en blanco; (c) como `CI.08`: `C1` es `CI` mal leído | (a) | (c) (humano, 2026-12-12, PARADA 2; corrige la (a) del 2026-12-11) |
 | D2 Dónde se corrige el MIME de las fotos | Ya decidida | — | sv2, y `.jpeg`, `.jpg` y `.png` se leen como un PDF (humano, 2026-12-11) |
 | D3 Foto archivada en SharePoint | Ya decidida | — | sv3 conserva la extensión de imagen (humano, 2026-12-11) |
 | D4 Partes sin PDF | (a) herramienta de consola reutilizable más la alerta `partes-sv3-sin-pdf`; (b) además, reintento automático en sv3 | (a) | Ninguna de las dos: no se recupera nada, ni herramienta ni reintento; solo la alerta `partes-sv3-sin-pdf` (humano, 2026-12-11: «ya lo han hecho a mano») |

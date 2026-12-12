@@ -14,6 +14,11 @@ falló ese día. Sale la sección C (R20–R29); los demás requisitos conservan
 el match» y «si es jpeg o png debe poder leerlo, no solo pdfs»). La sección A sustituye a la
 anterior (R1–R7, tolerancia `L`/`1`); R11 es nuevo; el resto se renumera. D2, D3 y D8, decididas.
 
+**Enmienda del 2026-12-12 (PARADA 2).** El humano dio su OK a todo salvo a la D1: «1.8 debería
+casar con CI.8 o CI.08. CI es un capítulo esperado, no existe C nunca»;
+detrás de CI siempre van dos dígitos, a veces con el 0 omitido (`8` = `08`) o con una letra
+(`02A`). Cambian R5, R6 y la mención de R5 en R9; «C1.8» no era un caso de R3 y R3 no cambia.
+
 Glosario. **Búsqueda**: igualdad con una sola hoja y, si no hay iguales, prefijo de una sola
 hoja; **candidatos**, las hojas iguales o con ese prefijo. **Forma normalizada** de un código
 (leído o de hoja): en mayúsculas; un `|` pegado a la `C` inicial vale por `I`; se parte en
@@ -37,17 +42,18 @@ Las hojas de ejemplo son `CI.1.3`, `CI.1.8`, `CI.1.9` y `CI.2.8` (obras 0720 y 0
   y «CI.3A.1» con la hoja `CI.03A.1`. (capa: unit)
 - R4. SI esa búsqueda tiene más de un candidato sin una igual única, ENTONCES la línea debe
   quedar `'sin'` con el aviso de hoy. (capa: unit)
-- R5. CUANDO tampoco la forma normalizada tiene candidato y lo leído es el grupo `C1` seguido de
-  un solo grupo numérico («C1.8», «C1 08»), el sistema debe buscar `CI.1.<número>` y casar si
-  sale una única hoja: «C1.8» casa con `CI.1.8` (D1). (capa: unit)
-- R6. El sistema no debe aplicar R5 a «CI.8», «Cl.8», «CT.8» ni «C18»: quedan `'sin'`. (capa: unit)
+- R5. El sistema debe leer `C1` siempre como `CI`: «C1.8», «C1 08», «c1-8», «C1.08» y «Cl.8»
+  valen lo mismo que «CI.8» y casan por la forma (R2) con la hoja `CI.08` o `CI.8`; nunca con
+  `CI.1.8` ni `CI.01.08` (D1). «CI.2A.1» casa con `CI.02A.1`; `8` no es `80`. (capa: unit)
+- R6. SI la obra no tiene hoja `CI.8` ni `CI.08` (ni una única con ese prefijo), ENTONCES «C1.8»,
+  «CI.8», «CT.8» y «C18» (= «CI8») deben quedar `'sin'`; si la tiene, casan con ella. (capa: unit)
 - R7. El sistema no debe cambiar lo demás: «CD.1.8», «CP.1.8», «CO.1.8» y «01.08» no casan con
   `CI.1.8`; `C04.01`, `CD1.01`, `CO.1`, `CI0.01.01`, `CI_F1.01.01` y `CI.1.19A1` siguen casando
   con su propia hoja; «CT 0 10», «CJ28» y «C.1.2.8» quedan `'sin'`. (capa: unit)
 - R8. El sistema no debe cambiar `norm_cod` ni `clave_partida` (F-080, F-089):
   `norm_cod('Cl.01.08')` sigue siendo `('CL','1','8')`. (capa: unit)
-- R9. MIENTRAS una línea esté congelada, R2 y R5 no deben darle una partida que no tenga: si la
-  hoja que encuentran es su `partida_ide` actual, la conserva; si no, queda como la deja la
+- R9. MIENTRAS una línea esté congelada, R2 no debe darle una partida que no tenga: si la
+  hoja que encuentra es su `partida_ide` actual, la conserva; si no, queda como la deja la
   búsqueda de hoy. Una línea registrada y `'sin'` con «CT. 1. 8» sigue `'sin'`. (capa: unit)
 - R10. MIENTRAS un parte esté activo y su línea no esté congelada ni sea `manual` ni de entrada
   (F-072), la pasada de partidas de cada ingesta debe aplicar R1–R7 también a lo ya guardado:

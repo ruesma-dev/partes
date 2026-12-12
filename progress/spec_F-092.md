@@ -7,6 +7,13 @@ R1–R19 y R30–R43; design 237; tasks 22 tareas vivas). Escrita por el spec-au
 **Estado: APROBADA por el humano el 2026-12-11, con una restricción.** Sus palabras: «ok a todo,
 pero no recuperes lo que no se ha procesado, ya lo han hecho a mano».
 
+## Enmienda del 2026-12-12 (PARADA 2, corrige la D1)
+
+OK del humano a todo salvo la D1: «1.8 debería casar con CI.8 o CI.08. CI es un capítulo esperado, no existe C nunca».
+`C1` es siempre `CI` mal leído y cada grupo detrás son dos dígitos, a veces con el 0 omitido o con
+una letra (`2A` = `02A`). «C1.8» vale lo mismo que `CI.8` y `CI.08`, nunca `CI.1.8`. Se retira el
+paso (c) y quedan dos: literal → forma. La línea «C1.8» de la 0721 seguirá en blanco.
+
 ## Enmienda de aprobación del 2026-12-11 (no se recupera nada)
 
 F-092 no recupera ni reprocesa nada de lo que falló el 2026-12-11. Sin renumerar:
@@ -32,7 +39,7 @@ Sus palabras: «1, normalizar para casar. convertir eso a CI.08 y en las partida
 convertir CI.8 a CI.08. mejora el match. 2 si es jpeg o png debe poder leerlo, no solo pdfs».
 - **Partida**: la tolerancia `L`/`1` se sustituye por una **forma normalizada de los dos lados**
   (lo leído y la hoja). Sección A de requisitos nueva (R1–R10) y design §3. La D1 anterior deja
-  de existir; la D1 de ahora es solo «C1.8 se lee como CI.1.8».
+  de existir; la D1 de ahora es solo «C1.8 se lee como CI.1.8» (corregida el 2026-12-12: es `CI.08`).
 - **Fotos**: requisito expreso R11 (`.jpeg`, `.jpg` y `.png` se leen como un PDF, declare el
   correo el tipo que declare) con prueba de la cadena sv1 → sv2 → sv3. D2 y D3, decididas.
 - **Conexiones**: D8 decidida (350, servidor fijo en `Standard_B2s`).
@@ -49,17 +56,17 @@ cae o si un parte se guarda sin PDF. Las conexiones no llevan código: `max_conn
 
 ## Por punto
 
-1. **Partida** (sv3, `partida_conciliador.py` y `fetch_registros_para_partida`). Tres pasos, y
-   cada uno solo si el anterior no encontró NINGÚN candidato:
+1. **Partida** (sv3, `partida_conciliador.py` y `fetch_registros_para_partida`). Dos pasos, y
+   el segundo solo si el primero no encontró NINGÚN candidato:
    - (a) lo literal de hoy (`norm_cod`);
    - (b) la forma normalizada de lo leído contra la de cada hoja: `C` + una de `I`, `L`, `1`,
      `J`, `T`, `|` al principio vale por `CI`; lo que va pegado detrás se separa («CI1.9» =
      «CI.1.9»); y los ceros de la izquierda se quitan también en los grupos mixtos («CI.03A.1»
      = «CI.3A.1»). Igualdad única y, si no, prefijo único; más de una hoja, en blanco;
-   - (c) «C1.8» (el 1 pegado a la C y un solo número detrás) se lee como `CI.1.8`, solo si sale
-     una única hoja. Es la D1. No se aplica a «CI.8», «Cl.8», «CT.8» ni «C18».
-   Con las hojas de la 0720 y la 0721: casan «CT. 1. 8», «CT.1.8», «CT. 1. 3», «CT.2.8», «CI1.9»
-   y «C1.8»; no casan «CT 0 10», «CJ28» ni «C.1.2.8» (no hay hoja que les corresponda). `CD`,
+   - (c) retirado el 2026-12-12 (D1): «C1.8», «Cl.8», «CT.8» y «C18» casan por (b) con `CI.8` o
+     `CI.08` y, si la obra no tiene esa hoja, quedan en blanco.
+   Con las hojas de la 0720 y la 0721: casan «CT. 1. 8», «CT.1.8», «CT. 1. 3», «CT.2.8»
+   y «CI1.9»; no casan «C1.8», «CT 0 10», «CJ28» ni «C.1.2.8» (no hay hoja que les corresponda). `CD`,
    `CP`, `CO`, `C04.01`, `CD1`, `CI0.01.01` y los numéricos no cambian. `norm_cod` y
    `clave_partida` no se tocan; `obras_agrupadas.py`, tampoco.
    **Líneas congeladas.** Hoy la pasada de partidas SÍ repasa las congeladas (no las filtra ni
@@ -99,7 +106,7 @@ cae o si un parte se guarda sin PDF. Las conexiones no llevan código: `max_conn
 
 | Decisión | Opciones | Recomendado | Decidido |
 |---|---|---|---|
-| D1 «C1.8» se lee como `CI.1.8` (el 1 pegado a la C hace de capítulo), solo si nada más casa y sale una única hoja | (a) sí: ninguna obra tiene `CI.<número>` a secas; (b) no: queda en blanco | (a) | (a) (humano, 2026-12-11) |
+| D1 Cómo se lee «C1.8» | (a) como `CI.1.8` (el 1 hace de capítulo); (b) queda en blanco; (c) como `CI.08`: `C1` es `CI` mal leído | (a) | (c) (humano, 2026-12-12, PARADA 2; corrige la (a) del 2026-12-11) |
 | D2 Dónde se corrige el MIME de las fotos | Ya decidida | — | sv2, y `.jpeg`, `.jpg` y `.png` se leen como un PDF (humano, 2026-12-11) |
 | D3 Foto archivada en SharePoint | Ya decidida | — | sv3 conserva la extensión de imagen (humano, 2026-12-11) |
 | D4 Partes sin PDF | (a) herramienta de consola reutilizable más la alerta `partes-sv3-sin-pdf`; (b) además, reintento automático en sv3 | (a) | Ninguna de las dos: no se recupera nada, ni herramienta ni reintento; solo la alerta `partes-sv3-sin-pdf` (humano, 2026-12-11: «ya lo han hecho a mano») |
@@ -110,8 +117,7 @@ cae o si un parte se guarda sin PDF. Las conexiones no llevan código: `max_conn
 | D9 Una feature o dos | (a) una, con los guiones urgentes primero (reparación, secretos, alertas) y después sv2 y sv3; (b) partirla: F-092 con lo urgente y otra con partida y fotos | (a) | (a) una feature (humano, 2026-12-11); sin la reparación, el orden es secretos, alertas, partida, fotos y documentación |
 
 Notas a las decisiones:
-- D1: la normalización la pidió el humano; lo decidido con (a) es el último intento: «C1.8» y
-  «C1 08» como `CI.1.8`.
+- D1: la (a) se implementó el 2026-12-11 y el humano la corrigió el 2026-12-12 en la PARADA 2.
 - D4: las opciones eran las de la propuesta; el humano eligió no recuperar nada.
 - D5: el README de `infra/` promete que los secretos no se escriben en disco; (a) lo mantiene.
 - D6: (a) cubre el bucle de reinicios del 2026-12-11 y un token que caduca con sv1 en marcha.
@@ -173,8 +179,8 @@ manuales; T28 `init.sh`. T1–T4, T22 y T23, retiradas. Despliegue, cuando lo pi
   WHERE d.is_active AND r.partida_match_method = 'sin' AND COALESCE(r.partida, '') <> ''
   GROUP BY 1, 2, 3 ORDER BY 1, 2;
   ```
-  Tienen que desaparecer «C1.8» y «CT.2.8» de la 0721 si no están congeladas; las registradas
-  de la 0720 tienen que seguir.
+  De la 0721 solo tiene que desaparecer «CT.2.8», si no está congelada; «C1.8» sigue (es `CI.08` y
+  la obra no tiene esa hoja), igual que las registradas de la 0720.
 - **M1: retirada el 2026-12-11** (el humano: ya lo han hecho a mano).
 - **M2: retirada como tarea el 2026-12-11.** El parte 9b19671c (0726) y la línea 26190 (0702)
   **quedan a criterio del humano en el portal**; F-092 no los toca. Las 8 fotos de
