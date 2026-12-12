@@ -21,6 +21,12 @@ Feature activa: **F-092** (in_progress desde 2026-12-11, copia `partes-wt-f092`)
 
 - Aprobada con D1 a, D5 a, D6 a, D7 (avisos solo al humano, nunca en el repo) y D9 a. Retirada la reparación (R20–R29, T1–T4, T22 y M2):
   no se recupera ni reprocesa nada de lo del 2026-12-11. Las anotaciones de abajo sobre «roto y por reparar» quedan como historia.
+- **PARADA 2 (2026-12-12): OK con una corrección.** El humano: «ok a todo excepto que 1.8 debería casar con
+  CI.8 o CI.08. CI es un capítulo esperado, no existe C nunca. […] siempre hay 2 dígitos (excepto alguna
+  ocasión que puede ser 3 como CI.02A, o 1 porque se ignore el 0)». Cambia D1: «C1.8» se lee `CI.08`, no
+  `CI.1.8`; se retira el paso «capítulo» (R5). Acepta el superviviente de `partida_conciliador.py:99`.
+  Medido (datamart, obras 0672–0799): capítulo `CI.8` solo en la 0674 (1 hija) y la 0691 (14); la línea
+  «C1.8» de la 0721 (14-oct) seguirá en blanco. Con la corrección revisada, se integra con este mismo OK.
 - Implementer terminado (82cbd909, `init.sh` en verde, cobertura 100 % de 65 líneas); review pasada 1
   CHANGES_REQUESTED solo por estas MANUAL (C4). Detalle de cada una en `progress/spec_F-092.md`.
 - MANUAL pendientes (ninguna la lanza un agente sin permiso expreso):
