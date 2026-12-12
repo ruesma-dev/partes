@@ -3,13 +3,11 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **87 features**, 19 abiertas y 68 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 68 en Done.
+Resumen: **87 features**, 18 abiertas y 69 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 11 en Backlog y 69 en Done.
 
 ## Review
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) | humano | aprobada 2026-12-11 (D1 corregida el 2026-12-12: «C1.8» es CI.08; D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/ | 1 | critico | `feature/F-092-entrada-de-partes-robusta` |
+_Nada esperando revisión._
 
 ## Blocked
 
@@ -56,6 +54,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) | 2026-12-12 | 2026-12-12 | Desplegar sv2 y después sv3 (humano; sv3 lleva también F-090). Manuales: T21 (líder, tras desplegar sv3), T24, T25, T26 (reinicio del servidor) y T27 (fotos), del humano. | 1 | critico |
 | F-090 | El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares | 2026-12-11 | 2026-12-11 | Ma (comprobar que el JSON va en la carpeta de despliegue) y Mb (desplegar sv3), del humano. Mc ya no aplica. | 1 | critico |
 | F-089 | Las líneas de la misma partida se juntan también después de editar en el portal y en los partes ya guardados | 2026-12-10 | 2026-12-10 | Desplegada el 2026-12-10 (sv3 y sv4 r20261210121455). M0 tras desplegar: 0 grupos a juntar (líder, solo lectura, 2026-12-10). M1 hecha el 2026-12-10 por el líder a petición del humano (portal, obra 0404, recurso de pruebas, día 14-dic, sin aprobar): junta 539 tras el cambio de partida 538 (una línea de 8 h); «Deshacer» separa (dos líneas de 4 h, mismos ids) y el recálculo `deshacer_edicion` no las vuelve a juntar; parte 1c33b9e5 a la papelera. Nada pendiente | 1 | critico |
 | F-080 | sv3 junta en una línea las del mismo trabajador, día, hora y obra que quedan sin partida o en la misma partida | 2026-12-09 | 2026-12-09 | Desplegada el 2026-12-10 (sv3 r20261210121455). O2 queda como está. Juntar fuera de la ingesta (ediciones del portal, partes ya guardados) es F-089 | 2 | estandar |
@@ -136,14 +135,6 @@ estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD no · r
 **Spec**: sin spec
 
 Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi obra» y, tras la PARADA 1, «d2 vaciar, limpia lo que haya en la vista, si esta filtrado por algo, solo vacia eso. añade filtros para otras columnas». Hoy /papelera lo enseña todo junto y «Vaciar papelera» (POST /api/papelera/vaciar, vaciar_papelera) borra definitivamente lo de todas las obras. SE HACE (solo sv4: parte_repository.py, web/app.py, papelera.html, app.js y tests): (1) filtros combinables por obra (con «Sin obra»), fecha, trabajador, tipo y quién lo borró; «mi obra» es la que se elige en el filtro, no hay obra asignada a cada usuario. (2) «Vaciar» borra solo lo que se ve: la pantalla manda los ids visibles de partes y de líneas y el servidor borra esos y ninguno más, comprobando que cada uno sigue en la papelera; lo que entre en ella después de cargar la página no se borra. El aviso dice cuántos partes y cuántas líneas se borran y con qué filtros. (3) Un filtro por una columna que una tabla no tiene (trabajador y tipo, en la de partes) deja esa tabla vacía, para que no se borren partes que el filtro no ha mirado. Un parte borrado cuenta en la obra del parte. Se conserva la regla de hoy: lo que sigue en Sigrid se omite y se cuenta (F-004 R12, F-019 R16), y el parte retirado que se queda sin filas se borra (F-061 R9), limitado a los partes de las líneas vaciadas. Rigor critico: disparador 2 de CHECKPOINTS.md, borrado definitivo en la base de producción. FUERA: permisos por usuario y cambios en restaurar o en eliminar uno a uno.
-
-### F-092 · Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones)
-
-estado **en revisión humana** · spec aprobada el 2026-12-11 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-092-entrada-de-partes-robusta`
-
-**Spec**: aprobada 2026-12-11 (D1 corregida el 2026-12-12: «C1.8» es CI.08; D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/
-
-Pedida por el humano el 2026-12-11 («ok a todo», «preapra la propuesta con fable»), urgente y por delante de F-091. Ese día add_secrets_partes.ps1 sobrescribió GRAPH-KEY a las 10:05 con un valor que Graph rechazaba (hipótesis: PowerShell 5.1 quita las comillas del JSON en --value); sv1 estuvo caído de 10:34 a 12:49 sin que nadie lo supiera, y sv3 y sv4 sin acceso a SharePoint. SE PIDE: (1) que una partida leída «Cl.01.08» o «C1.01.08» case como «CI.01.08» (0726, 26-nov y 11-dic). (2) Que un .jpeg que Graph entrega como application/octet-stream se procese (8 fotos de la 0728 agotaron los reintentos: OpenAI 400, tipo no admitido; partes-api extract_parte_pipeline.py, `mime_type or guessed_mime`). (3) [Retirado al aprobar: el humano el 2026-12-11, «no recuperes lo que no se ha procesado, ya lo han hecho a mano»: ni los 13 partes sin PDF, ni las fotos de la cola de fallidos, ni 9b19671c ni la línea 26190.] (4) Que add_secrets_partes.ps1 guarde GRAPH-KEY sin estropearla y la compruebe antes de darla por buena. (5) Un aviso cuando el lector del buzón se cae. (6) Conexiones a PostgreSQL: el 2026-12-11 a las 13:00 se agotaron (max_connections 50, 15 reservadas) y el portal dio un 500; el humano prefiere ampliar la capacidad del servidor a limitar (decisión suya, servidor compartido, reinicio). FUERA: el orden del parte de Delegación (es de porcentajes).
 
 ### F-093 · Partida sugerida por IA cuando no se encuentra de otra forma o el casado es de baja confianza
 
@@ -282,6 +273,16 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-092 · Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones)
+
+estado **terminada** · cerrada el 2026-12-12 · spec aprobada el 2026-12-11 · OK del humano el 2026-12-12 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-092-entrada-de-partes-robusta`
+
+**Spec**: aprobada 2026-12-11 (D1 corregida el 2026-12-12: «C1.8» es CI.08; D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/
+
+**Pendiente**: Desplegar sv2 y después sv3 (humano; sv3 lleva también F-090). Manuales: T21 (líder, tras desplegar sv3), T24, T25, T26 (reinicio del servidor) y T27 (fotos), del humano.
+
+Pedida por el humano el 2026-12-11 («ok a todo», «preapra la propuesta con fable»), urgente y por delante de F-091. Ese día add_secrets_partes.ps1 sobrescribió GRAPH-KEY a las 10:05 con un valor que Graph rechazaba (hipótesis: PowerShell 5.1 quita las comillas del JSON en --value); sv1 estuvo caído de 10:34 a 12:49 sin que nadie lo supiera, y sv3 y sv4 sin acceso a SharePoint. SE PIDE: (1) que una partida leída «Cl.01.08» o «C1.01.08» case como «CI.01.08» (0726, 26-nov y 11-dic). (2) Que un .jpeg que Graph entrega como application/octet-stream se procese (8 fotos de la 0728 agotaron los reintentos: OpenAI 400, tipo no admitido; partes-api extract_parte_pipeline.py, `mime_type or guessed_mime`). (3) [Retirado al aprobar: el humano el 2026-12-11, «no recuperes lo que no se ha procesado, ya lo han hecho a mano»: ni los 13 partes sin PDF, ni las fotos de la cola de fallidos, ni 9b19671c ni la línea 26190.] (4) Que add_secrets_partes.ps1 guarde GRAPH-KEY sin estropearla y la compruebe antes de darla por buena. (5) Un aviso cuando el lector del buzón se cae. (6) Conexiones a PostgreSQL: el 2026-12-11 a las 13:00 se agotaron (max_connections 50, 15 reservadas) y el portal dio un 500; el humano prefiere ampliar la capacidad del servidor a limitar (decisión suya, servidor compartido, reinicio). FUERA: el orden del parte de Delegación (es de porcentajes).
 
 ### F-090 · El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares
 

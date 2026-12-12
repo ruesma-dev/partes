@@ -103,7 +103,7 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 
 #### Análisis del implementer
 
-> **Mutante equivalente.** `nodo` sale de `_buscar`: o es `None` o es un elemento de `hojas`, un
+> **Equivalente; aceptado por el humano el 2026-12-12.** `nodo` sale de `_buscar`: o es `None` o es un elemento de `hojas`, un
 > `PartidaNodo`. Esa clase es un `@dataclass` que no define `__bool__` ni `__len__` (comprobado),
 > así que toda instancia es verdadera, también con `ide=0` y `cod=""`, y `not nodo` vale lo mismo
 > que `nodo is None` sea cual sea el texto leído. Ninguna entrada los distingue.
