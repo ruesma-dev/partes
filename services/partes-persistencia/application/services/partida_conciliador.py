@@ -72,6 +72,8 @@ def forma_partida(cod: str | None) -> tuple[str, ...]:
     ``1``, ``J``, ``T`` y detras no hay nada o empieza por cifra, pasa a
     ``CI`` y lo de detras es otro grupo ('CI1.9' -> CI, 1, 9); cada grupo
     pierde los ceros de la izquierda, tambien los mixtos ('03A' -> '3A').
+    Cada grupo detras de CI son dos digitos con el 0 a veces omitido y a
+    veces una letra: 'C1.8' es 'CI.8' y 'CI.08', nunca 'CI.1.8' (R5, R6).
     Solo se usa si la busqueda literal no ve ningun candidato.
     """
     texto = re.sub(r"^C\|", "CI", (cod or "").strip().upper())
@@ -104,15 +106,6 @@ def _buscar(
     return (prefijo[0] if len(prefijo) == 1 else None), len(prefijo)
 
 
-def _capitulo_uno(leida: str) -> tuple[str, ...] | None:
-    """F-092 (R5, R6, D1): «C1.8» -> ('CI', '1', '8'). Solo si lo LEIDO
-    (no su forma) es el grupo ``C1`` y un unico grupo numerico."""
-    grupos = norm_cod(leida)
-    if len(grupos) == 2 and grupos[0] == "C1" and grupos[1].isdigit():
-        return ("CI", "1", grupos[1])
-    return None
-
-
 def _match_codigo_leido(
     leida: str, hojas: list[PartidaNodo], *,
     congelada: bool = False, partida_actual: int | None = None,
@@ -125,27 +118,19 @@ def _match_codigo_leido(
     1. ``'literal'``: igualdad de ``norm_cod`` y, si no, prefijo unico (el
        encargado escribe '03.09' y la hoja es '03.09.01').
     2. ``'forma'``: lo mismo con ``forma_partida`` en los dos lados (R2).
-    3. ``'capitulo'``: «C1.<n>» contra la forma de las hojas (R5, D1).
 
-    F-092 (R9): con la linea congelada, los pasos 2 y 3 solo valen si dan
-    la partida que ya tiene (``partida_actual``).
+    F-092 (R9): con la linea congelada, el paso 2 solo vale si da la
+    partida que ya tiene (``partida_actual``).
     """
     nodo, vistos = _buscar(norm_cod(leida), hojas, norm_cod)
     if vistos:
         return (nodo, "literal") if nodo is not None else (None, None)
-    nodo, vistos = _buscar(forma_partida(leida), hojas, forma_partida)
-    regla = "forma"
-    if not vistos:
-        capitulo = _capitulo_uno(leida)
-        if capitulo is None:
-            return None, None
-        nodo, _ = _buscar(capitulo, hojas, forma_partida)
-        regla = "capitulo"
+    nodo, _ = _buscar(forma_partida(leida), hojas, forma_partida)
     if nodo is None:
         return None, None
     if congelada and nodo.ide != partida_actual:
         return None, None
-    return nodo, regla
+    return nodo, "forma"
 
 
 def _sin(registro_id: int) -> dict:

@@ -987,19 +987,21 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
 
 25. **Entrada de partes robusta (F-092; sv3 casa y archiva, sv2 manda)**:
     - **Partida leída que no casa (sv3)**: `_match_codigo_leido`
-      (`partida_conciliador.py`) busca en tres pasos, cada uno solo si el
-      anterior no vio NINGÚN candidato (uno ambiguo para ahí y la línea
+      (`partida_conciliador.py`) busca en dos pasos, el segundo solo si el
+      primero no vio NINGÚN candidato (uno ambiguo para ahí y la línea
       queda `sin`): (1) `literal`, igualdad de `norm_cod` o prefijo único,
       como siempre; (2) `forma`, lo mismo con `forma_partida` en los dos
       lados (mayúsculas, `C|` → `CI`, un primer grupo `C` + `I`/`L`/`1`/`J`/`T`
       pasa a `CI`, ceros a la izquierda fuera también en grupos mixtos:
-      «CT. 1. 8», «Cl.01.08» y «CI1.9» casan con `CI.1.8` y `CI.1.9`); (3)
-      `capitulo`, «C1.8» (el grupo `C1` y un número) se busca como
-      `CI.1.8` (D1). Los pasos 2 y 3 dejan un log INFO `casada por <regla>`.
+      «CT. 1. 8», «Cl.01.08» y «CI1.9» casan con `CI.1.8` y `CI.1.9`).
+      `C1` es siempre `CI` mal leído y cada grupo detrás son dos dígitos con
+      el 0 a veces omitido: «C1.8» vale lo mismo que `CI.8` y `CI.08`, nunca
+      `CI.1.8`; sin esa hoja, la línea queda `sin` (D1, corregida por el
+      humano el 2026-12-12). El paso 2 deja un log INFO `casada por forma`.
       `norm_cod` y `clave_partida` (F-080, F-089) no cambian. Una línea
       **congelada** (`esta_congelado`: parte aprobado o `encolado`,
       `registrado`, `dedicacion`; `fetch_registros_para_partida` trae
-      `congelada` y `partida_ide`) solo acepta de los pasos 2 y 3 la
+      `congelada` y `partida_ide`) solo acepta del paso 2 la
       partida que ya tiene: una registrada y `sin` sigue `sin`.
     - **Fotos (sv1 → sv2 → sv3)**: un `.jpg`, `.jpeg` o `.png` entra como un
       PDF aunque el correo lo declare `application/octet-stream`. sv1 no

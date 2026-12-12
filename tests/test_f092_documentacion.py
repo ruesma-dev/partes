@@ -33,11 +33,13 @@ def _seccion(texto: str, inicio: re.Pattern[str]) -> str:
 def test_f092_r43_arquitectura_semantica_25() -> None:
     seccion = _seccion(_texto("docs/ARCHITECTURE.md"), re.compile(
         r"^25\. \*\*Entrada de partes robusta \(F-092", re.MULTILINE))
-    for palabra in ("forma_partida", "norm_cod", "literal", "capitulo",
-                    "congelada", "C1.8", "mime_de_imagen",
+    for palabra in ("forma_partida", "norm_cod", "literal", "forma",
+                    "congelada", "C1.8", "`CI.08`, nunca", "mime_de_imagen",
                     "application/octet-stream", ".png", "Content-Type",
                     "partes-sv3-sin-pdf"):
         assert palabra in seccion, palabra
+    # Enmienda del 2026-12-12: ya no hay paso `capitulo`.
+    assert "`capitulo`" not in seccion
 
 
 def test_f092_r43_arquitectura_infra_alertas_y_secretos() -> None:

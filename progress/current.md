@@ -33,8 +33,8 @@ Feature activa: **F-092** (in_progress desde 2026-12-11, copia `partes-wt-f092`)
   - **T21 · M0 repetida (líder, solo lectura)**, tras desplegar sv3 y la siguiente ingesta, en la base
     `partes`:
     `SELECT r.obra_codigo, r.partida, r.sigrid_estado, count(*) AS lineas FROM parte_registros r JOIN parte_documents d ON d.id = r.document_id WHERE d.is_active AND r.partida_match_method = 'sin' AND COALESCE(r.partida, '') <> '' GROUP BY 1, 2, 3 ORDER BY 1, 2;`
-    Esperado: desaparecen «C1.8» y «CT.2.8» de la 0721 si no están congeladas; las registradas de la
-    0720 («CT. 1. 8», «CT.1.8», «CT. 1. 3», «CT 0 10») siguen. Resultado en `progress/manual_F-092.md`.
+    Esperado: de la 0721 solo desaparece «CT.2.8», si no está congelada («C1.8» sigue: es `CI.08` y la
+    obra no tiene esa hoja); las registradas de la 0720 («CT. 1. 8», «CT.1.8», «CT. 1. 3», «CT 0 10») siguen. Resultado en `progress/manual_F-092.md`.
   - **T24 · M3 (humano)**, desde `infra`: `. .\00_vars_partes.ps1` y
     `.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar`. Con el JSON bueno dice que vale; con el
     mismo texto sin comillas lo rechaza. No sube nada.
