@@ -985,6 +985,41 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
       misma partida (`choques(…, por_partida=True)`). La vista `agr-` no
       se sincroniza.
 
+25. **Entrada de partes robusta (F-092; sv3 casa y archiva, sv2 manda)**:
+    - **Partida leída que no casa (sv3)**: `_match_codigo_leido`
+      (`partida_conciliador.py`) busca en dos pasos, el segundo solo si el
+      primero no vio NINGÚN candidato (uno ambiguo para ahí y la línea
+      queda `sin`): (1) `literal`, igualdad de `norm_cod` o prefijo único,
+      como siempre; (2) `forma`, lo mismo con `forma_partida` en los dos
+      lados (mayúsculas, `C|` → `CI`, un primer grupo `C` + `I`/`L`/`1`/`J`/`T`
+      pasa a `CI`, ceros a la izquierda fuera también en grupos mixtos:
+      «CT. 1. 8», «Cl.01.08» y «CI1.9» casan con `CI.1.8` y `CI.1.9`).
+      `C1` es siempre `CI` mal leído y cada grupo detrás son dos dígitos con
+      el 0 a veces omitido: «C1.8» vale lo mismo que `CI.8` y `CI.08`, nunca
+      `CI.1.8`; sin esa hoja, la línea queda `sin` (D1, corregida por el
+      humano el 2026-12-12). El paso 2 deja un log INFO `casada por forma`.
+      `norm_cod` y `clave_partida` (F-080, F-089) no cambian. Una línea
+      **congelada** (`esta_congelado`: parte aprobado o `encolado`,
+      `registrado`, `dedicacion`; `fetch_registros_para_partida` trae
+      `congelada` y `partida_ide`) solo acepta del paso 2 la
+      partida que ya tiene: una registrada y `sin` sigue `sin`.
+    - **Fotos (sv1 → sv2 → sv3)**: un `.jpg`, `.jpeg` o `.png` entra como un
+      PDF aunque el correo lo declare `application/octet-stream`. sv1 no
+      cambia (reenvía el tipo declarado). sv2 elige el MIME con
+      `mime_de_imagen` (`extract_parte_pipeline.py`): el declarado si es
+      `image/jpeg`, `image/png` o `image/webp`; si no, el de la extensión;
+      si no, `image/jpeg`; nunca otro, y sin `mimetypes`. Un PDF con
+      `application/octet-stream` y nombre `.pdf` sigue yendo como PDF.
+      `meta.source_mime_type` lleva el MIME enviado; el mensaje de
+      `q-persistencia`, el de siempre. sv3 archiva la foto con su extensión
+      (`foto.png`, no `foto.png.pdf`) y su Content-Type
+      (`sharepoint_parte_storage.py`); el resto, como `.pdf`. La cadena la
+      prueban tres tests con la misma fixture (`tests/fixtures/f092_fotos.json`).
+      Fuera: `.heic`, imágenes incrustadas en el cuerpo y el giro de fotos.
+    - **Parte sin PDF**: si SharePoint falla, sv3 guarda el parte sin URL
+      (como siempre) y la alerta `partes-sv3-sin-pdf` avisa; nadie lo
+      recupera ni lo reintenta (D4).
+
 ## Acceso a datos y sistemas externos
 
 - **sigrid-api** (Function App): ÚNICA vía a Sigrid; la instancia admite
@@ -1033,6 +1068,28 @@ viaja nunca. Los identificadores reales (suscripción, tenant) viven en
 `infra/*.local.ps1`, sin versionar; los scripts versionados van redactados.
 Sesame se enciende (y con `-Quitar` se apaga) en sv3 y sv4 en un solo paso
 con `infra/add_sesame_partes.ps1` (F-032, F-077), tras el contraste previo.
+
+Secretos (F-092): `infra/add_secrets_partes.ps1` pide cada valor por consola
+(`-Solo GRAPH-KEY` pide solo ese), lo valida con `Test-FormaSecreto`
+(`infra/lib_secretos_partes.ps1`: `GRAPH-KEY` es un JSON, o su base64, con
+`tenant_id`, `client_id` y `client_secret` entre comillas dobles; el resto,
+sin blancos ni comillas alrededor), lo sube por la API REST del Key Vault
+(ni por la línea de comandos ni por disco), lo relee y, si no coincide,
+vuelve a subir el anterior. `-SoloValidar` valida sin subir. Nunca imprime
+un valor ni reinicia nada: recuerda que las apps toman el valor nuevo al
+reiniciar su revisión.
+
+Avisos (F-092): `infra/alertas_partes.json` (plantilla ARM) declara el grupo
+de acción `ag-partes-avisos` y tres reglas de Azure Monitor sobre los logs
+de `log-partes-dev`, evaluadas cada 5 min: `partes-sv1-reinicios` (3 o más
+arranques de sv1 en 30 min), `partes-sv1-ciclos-fallidos` (5 o más «error en
+run_once» en 15 min) y `partes-sv3-sin-pdf` (un «SharePoint fallo (se guarda
+sin URL)» de sv3 en 15 min). Los textos los vigila
+`tests/test_f092_infra_alertas.py` contra el código que los emite. Las
+despliega `infra/add_alertas_partes.ps1`: simula (`what-if`) por defecto,
+crea con `-Aplicar` y borra con `-Quitar`; los destinatarios llegan por
+`-Correos` o por `$ALERTA_CORREOS` de la copia local, nunca versionados.
+No cubren un sv1 colgado en silencio (no hay latido).
 
 ## Herramientas de consola
 

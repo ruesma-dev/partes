@@ -1,0 +1,119 @@
+{
+  "$doc": "F-092 (R11): la cadena de una foto, sv1 -> sv2 -> sv3, con los mismos casos en los tres servicios. Por caso: el adjunto que declara Graph, el mensaje de q-extraccion que deja sv1 (sv1 reenvia el tipo declarado), el adjunto que recibe el proveedor de IA en sv2 y el nombre (detras del prefijo <sha8>_) y el Content-Type con que sv3 lo archiva en SharePoint. Los bytes de cada foto los fabrica cada test segun 'proveedor.mime_type'.",
+  "casos": [
+    {
+      "caso": "jpeg-tipo-bueno",
+      "adjunto_graph": {
+        "name": "parte_0404.jpeg",
+        "contentType": "image/jpeg"
+      },
+      "q_extraccion": {
+        "filename": "parte_0404.jpeg",
+        "mime_type": "image/jpeg"
+      },
+      "proveedor": {
+        "kind": "image",
+        "mime_type": "image/jpeg"
+      },
+      "archivo": {
+        "nombre": "parte_0404.jpeg",
+        "content_type": "image/jpeg"
+      }
+    },
+    {
+      "caso": "jpeg-octet-stream",
+      "adjunto_graph": {
+        "name": "parte_0404.jpeg",
+        "contentType": "application/octet-stream"
+      },
+      "q_extraccion": {
+        "filename": "parte_0404.jpeg",
+        "mime_type": "application/octet-stream"
+      },
+      "proveedor": {
+        "kind": "image",
+        "mime_type": "image/jpeg"
+      },
+      "archivo": {
+        "nombre": "parte_0404.jpeg",
+        "content_type": "image/jpeg"
+      }
+    },
+    {
+      "caso": "jpg-tipo-bueno",
+      "adjunto_graph": {
+        "name": "parte_0404.jpg",
+        "contentType": "image/jpeg"
+      },
+      "q_extraccion": {
+        "filename": "parte_0404.jpg",
+        "mime_type": "image/jpeg"
+      },
+      "proveedor": {
+        "kind": "image",
+        "mime_type": "image/jpeg"
+      },
+      "archivo": {
+        "nombre": "parte_0404.jpg",
+        "content_type": "image/jpeg"
+      }
+    },
+    {
+      "caso": "jpg-octet-stream",
+      "adjunto_graph": {
+        "name": "parte_0404.jpg",
+        "contentType": "application/octet-stream"
+      },
+      "q_extraccion": {
+        "filename": "parte_0404.jpg",
+        "mime_type": "application/octet-stream"
+      },
+      "proveedor": {
+        "kind": "image",
+        "mime_type": "image/jpeg"
+      },
+      "archivo": {
+        "nombre": "parte_0404.jpg",
+        "content_type": "image/jpeg"
+      }
+    },
+    {
+      "caso": "png-tipo-bueno",
+      "adjunto_graph": {
+        "name": "parte_0404.png",
+        "contentType": "image/png"
+      },
+      "q_extraccion": {
+        "filename": "parte_0404.png",
+        "mime_type": "image/png"
+      },
+      "proveedor": {
+        "kind": "image",
+        "mime_type": "image/png"
+      },
+      "archivo": {
+        "nombre": "parte_0404.png",
+        "content_type": "image/png"
+      }
+    },
+    {
+      "caso": "png-octet-stream",
+      "adjunto_graph": {
+        "name": "parte_0404.png",
+        "contentType": "application/octet-stream"
+      },
+      "q_extraccion": {
+        "filename": "parte_0404.png",
+        "mime_type": "application/octet-stream"
+      },
+      "proveedor": {
+        "kind": "image",
+        "mime_type": "image/png"
+      },
+      "archivo": {
+        "nombre": "parte_0404.png",
+        "content_type": "image/png"
+      }
+    }
+  ]
+}

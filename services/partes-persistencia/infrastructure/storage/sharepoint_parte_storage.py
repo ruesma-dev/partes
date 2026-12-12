@@ -12,7 +12,9 @@ Soporta los tres modos del proyecto original:
     drive por nombre.
 
 El archivo se sube a ``<folder_root>/<YYYY>/<MM>/<sha8>_<nombre>.pdf`` y se
-devuelve la URL web (y un enlace de compartir si se pide).
+devuelve la URL web (y un enlace de compartir si se pide). F-092: una foto
+(``.jpg``, ``.jpeg``, ``.png``, ``.webp``) conserva su extension y sube con el
+Content-Type de su imagen.
 
 Best-effort: este adaptador hace solo el mecanico y propaga excepciones;
 el orquestador (pipeline) las captura para no romper el guardado en BBDD.
@@ -34,6 +36,14 @@ logger = logging.getLogger(__name__)
 
 _GRAPH = "https://graph.microsoft.com/v1.0"
 _SAFE_RE = re.compile(r'[\\/:*?"<>|]+')
+# F-092 (R18): una foto se archiva con su extension y su Content-Type, no
+# como `.pdf` (SharePoint no abriria `foto.jpeg.pdf`).
+_TIPO_IMAGEN = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
 
 
 @dataclass(frozen=True)
@@ -85,9 +95,27 @@ class SharePointParteStorage:
     @staticmethod
     def _safe_filename(name: str) -> str:
         base = _SAFE_RE.sub("_", (name or "").strip()) or "parte.pdf"
+        if SharePointParteStorage._extension_imagen(base):
+            return base
         if not base.lower().endswith(".pdf"):
             base = f"{base}.pdf"
         return base
+
+    @staticmethod
+    def _extension_imagen(nombre: str) -> str | None:
+        """La extension de imagen admitida en que acaba ``nombre`` (en
+        minusculas), o None."""
+        bajo = nombre.lower()
+        for extension in _TIPO_IMAGEN:
+            if bajo.endswith(extension):
+                return extension
+        return None
+
+    @staticmethod
+    def _content_type(nombre: str) -> str:
+        """F-092 (R18, R19): el de su imagen o, si no lo es, el de un PDF."""
+        extension = SharePointParteStorage._extension_imagen(nombre)
+        return _TIPO_IMAGEN[extension] if extension else "application/pdf"
 
     def _get(self, url: str) -> dict:
         r = self._client.get(url, headers=self._headers())
@@ -239,7 +267,7 @@ class SharePointParteStorage:
             drive_id=drive_id,
             parent_item_id=parent,
             filename=final_name,
-            mime_type="application/pdf",
+            mime_type=self._content_type(final_name),
             file_bytes=file_bytes,
         )
         item_id = str(uploaded.get("id") or "")

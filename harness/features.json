@@ -1423,18 +1423,22 @@
     },
     {
       "id": "F-092",
-      "title": "Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) y reparación de lo que quedó roto",
+      "title": "Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones)",
       "priority": 1,
       "rigor": "critico",
       "sdd": true,
-      "status": "todo",
-      "spec": "sin spec",
+      "status": "done",
+      "spec": "aprobada 2026-12-11 (D1 corregida el 2026-12-12: «C1.8» es CI.08; D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/",
       "branch": "feature/F-092-entrada-de-partes-robusta",
-      "description": "Pedida por el humano el 2026-12-11 («ok a todo», «el arreglo de lo roto tambien incluyelo», «preapra la propuesta con fable»), urgente y por delante de F-091. Ese día add_secrets_partes.ps1 sobrescribió GRAPH-KEY a las 10:05 con un valor que Graph rechazaba (hipótesis: PowerShell 5.1 quita las comillas del JSON en --value); sv1 estuvo caído de 10:34 a 12:49 sin que nadie lo supiera, y sv3 y sv4 sin acceso a SharePoint. SE PIDE: (1) que una partida leída «Cl.01.08» o «C1.01.08» case como «CI.01.08» (0726, 26-nov y 11-dic). (2) Que un .jpeg que Graph entrega como application/octet-stream se procese (8 fotos de la 0728 agotaron los reintentos: OpenAI 400, tipo no admitido; partes-api extract_parte_pipeline.py, `mime_type or guessed_mime`). (3) Reparar lo roto: los 13 partes guardados sin PDF en SharePoint (6 de la 0726, 6 de la 0728 y d04b915e de la 0730; el original está en el blob input/, que se purga a los 14 días: ANTES del 2026-12-25), el parte 9b19671c de la 0726 con fecha 2026-02-01 (hoja repetida mal fechada) y el borrado de la línea 26190 (0702) que dio 500. (4) Que add_secrets_partes.ps1 guarde GRAPH-KEY sin estropearla y la compruebe antes de darla por buena. (5) Un aviso cuando el lector del buzón se cae. (6) Conexiones a PostgreSQL: el 2026-12-11 a las 13:00 se agotaron (max_connections 50, 15 reservadas) y el portal dio un 500; el humano prefiere ampliar la capacidad del servidor a limitar (decisión suya, servidor compartido, reinicio). FUERA: el orden del parte de Delegación (es de porcentajes).",
+      "description": "Pedida por el humano el 2026-12-11 («ok a todo», «preapra la propuesta con fable»), urgente y por delante de F-091. Ese día add_secrets_partes.ps1 sobrescribió GRAPH-KEY a las 10:05 con un valor que Graph rechazaba (hipótesis: PowerShell 5.1 quita las comillas del JSON en --value); sv1 estuvo caído de 10:34 a 12:49 sin que nadie lo supiera, y sv3 y sv4 sin acceso a SharePoint. SE PIDE: (1) que una partida leída «Cl.01.08» o «C1.01.08» case como «CI.01.08» (0726, 26-nov y 11-dic). (2) Que un .jpeg que Graph entrega como application/octet-stream se procese (8 fotos de la 0728 agotaron los reintentos: OpenAI 400, tipo no admitido; partes-api extract_parte_pipeline.py, `mime_type or guessed_mime`). (3) [Retirado al aprobar: el humano el 2026-12-11, «no recuperes lo que no se ha procesado, ya lo han hecho a mano»: ni los 13 partes sin PDF, ni las fotos de la cola de fallidos, ni 9b19671c ni la línea 26190.] (4) Que add_secrets_partes.ps1 guarde GRAPH-KEY sin estropearla y la compruebe antes de darla por buena. (5) Un aviso cuando el lector del buzón se cae. (6) Conexiones a PostgreSQL: el 2026-12-11 a las 13:00 se agotaron (max_connections 50, 15 reservadas) y el portal dio un 500; el humano prefiere ampliar la capacidad del servidor a limitar (decisión suya, servidor compartido, reinicio). FUERA: el orden del parte de Delegación (es de porcentajes).",
       "acceptance": [
-        "Pendiente de spec: los criterios los fija el spec-author y los aprueba el humano",
+        "Los criterios son los requisitos de specs/F-092-entrada-de-partes-robusta/requirements.md (R1–R19, R30–R43; R20–R29 retirados)",
         "bash harness/init.sh en verde y APPROVED del reviewer"
-      ]
+      ],
+      "spec_aprobada": "2026-12-11",
+      "ok_humano": "2026-12-12",
+      "fecha_cierre": "2026-12-12",
+      "pendiente": "Desplegar sv2 y después sv3 (humano; sv3 lleva también F-090). Manuales: T21 (líder, tras desplegar sv3), T24, T25, T26 (reinicio del servidor) y T27 (fotos), del humano."
     },
     {
       "id": "F-091",

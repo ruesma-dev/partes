@@ -4,9 +4,60 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna (sigue **F-092**). Última cerrada: **F-090** (2026-12-11, OK del humano: «ok a todo»; sin desplegar: sv3). Anterior: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-092** (2026-12-12, OK del humano a la PARADA 2 y al segundo superviviente de la mutación; sin desplegar: sv2 y después sv3). Anterior: **F-090** (2026-12-11, OK del humano: «ok a todo»; sin desplegar: sv3). Anterior: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
-## F-092 · alta 2026-12-11 (todo; spec con Fable por petición del humano)
+## F-092 · done 2026-12-12
+
+- El humano acepta («k») el superviviente de `partida_conciliador.py:129` como equivalente y la integración en `dev`.
+- `init.sh` en verde sobre `d5ff658b`, con `dev` dentro. Sin desplegar: un solo despliegue, sv2 y después sv3 (con F-090).
+- Siguen pendientes las MANUAL de abajo (T21, T24–T27).
+
+## F-092 · implementer 2026-12-11 (copia `partes-wt-f092`, rama `feature/F-092-entrada-de-partes-robusta`)
+
+- T5–T18 hechas, un commit por tarea; informe en `progress/impl_F-092.md`. T19 (mutación) repetida el
+  2026-12-12 tras la corrección de la D1: 22/24 muertos, 2 supervivientes (`partida_conciliador.py:101`, no equivalente, solo con códigos como «ß», aceptado por riesgo por el humano el 2026-12-12; `:129`, equivalente); T20–T27 son manuales (líder y humano).
+- `azure-apps/partes.md`: commit aparte `5c29945` en `azure-apps` (solo `partes.md`), **sin push**.
+- Desviaciones (justificadas en el informe): R41 tolera el buzón de entrada del sistema (ya documentado
+  antes de F-092) y la `contentVersion` `1.0.0.0` de ARM; las consultas de las alertas de ciclos y de
+  sin-PDF usan `contains` (frases con comas y paréntesis), la de reinicios `has`, como la de M4.
+- Ni `az`, ni Key Vault, ni base real, ni SharePoint, ni Sigrid: los tests de PowerShell doblan `az`,
+  `Invoke-RestMethod` e `Invoke-Kv`.
+
+## F-092 · in_progress 2026-12-11 (spec con Fable; aprobada: «ok a todo, pero no recuperes lo que no se ha procesado, ya lo han hecho a mano»)
+
+- Aprobada con D1 a, D5 a, D6 a, D7 (avisos solo al humano, nunca en el repo) y D9 a. Retirada la reparación (R20–R29, T1–T4, T22 y M2):
+  no se recupera ni reprocesa nada de lo del 2026-12-11. Las anotaciones de abajo sobre «roto y por reparar» quedan como historia.
+- **PARADA 2 (2026-12-12): OK con una corrección.** El humano: «ok a todo excepto que 1.8 debería casar con
+  CI.8 o CI.08. CI es un capítulo esperado, no existe C nunca. […] siempre hay 2 dígitos (excepto alguna
+  ocasión que puede ser 3 como CI.02A, o 1 porque se ignore el 0)». Cambia D1: «C1.8» se lee `CI.08`, no
+  `CI.1.8`; se retira el paso «capítulo» (R5). Acepta el superviviente de `partida_conciliador.py:99`.
+  Medido (datamart, obras 0672–0799): capítulo `CI.8` solo en la 0674 (1 hija) y la 0691 (14); la línea
+  «C1.8» de la 0721 (14-oct) seguirá en blanco. Con la corrección revisada, se integra con este mismo OK.
+- Implementer terminado (82cbd909, `init.sh` en verde, cobertura 100 % de 65 líneas); review pasada 1
+  CHANGES_REQUESTED solo por estas MANUAL (C4). Detalle de cada una en `progress/spec_F-092.md`.
+- MANUAL pendientes (ninguna la lanza un agente sin permiso expreso):
+  - **T21 · M0 repetida (líder, solo lectura)**, tras desplegar sv3 y la siguiente ingesta, en la base
+    `partes`:
+    `SELECT r.obra_codigo, r.partida, r.sigrid_estado, count(*) AS lineas FROM parte_registros r JOIN parte_documents d ON d.id = r.document_id WHERE d.is_active AND r.partida_match_method = 'sin' AND COALESCE(r.partida, '') <> '' GROUP BY 1, 2, 3 ORDER BY 1, 2;`
+    Esperado: de la 0721 solo desaparece «CT.2.8», si no está congelada («C1.8» sigue: es `CI.08` y la
+    obra no tiene esa hoja); las registradas de la 0720 («CT. 1. 8», «CT.1.8», «CT. 1. 3», «CT 0 10»)
+    siguen. Resultado en `progress/manual_F-092.md`.
+  - **T24 · M3 (humano)**, desde `infra`: `. .\00_vars_partes.ps1` y
+    `.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar`. Con el JSON bueno dice que vale; con el
+    mismo texto sin comillas lo rechaza. No sube nada.
+  - **T25 · M4 (humano)**, desde `infra`, con su correo (D7; nunca en el repo):
+    `.\add_alertas_partes.ps1 -Correos "<su correo>"` (simulación, `what-if`) y después
+    `.\add_alertas_partes.ps1 -Correos "<su correo>" -Aplicar`. Esperado: un grupo `ag-partes-avisos`
+    y tres reglas; Azure manda un correo de alta. Vuelta atrás: `.\add_alertas_partes.ps1 -Quitar`.
+  - **T26 · M5 (humano, cuando él decida; hora de poco uso, no de madrugada)**:
+    `az postgres flexible-server restart -g rg-albaranes-dev -n psql-albaranes-rs9k2`. Después,
+    `SHOW max_connections;` da 350, `SELECT datname, count(*) FROM pg_stat_activity WHERE datname IS NOT NULL GROUP BY 1 ORDER BY 2 DESC;`
+    muestra sesiones de cada base y el portal abre una obra. Vuelta atrás:
+    `az postgres flexible-server parameter set -g rg-albaranes-dev -s psql-albaranes-rs9k2 -n max_connections --value 50`
+    y otro reinicio.
+  - **T27 · M6 (humano)**, tras `.\redeploy_partes.ps1 -Solo sv2` y `-Solo sv3`: enviar al buzón una
+    foto `.jpeg` y otra `.png` de un parte de la obra 0404. Esperado: entran las dos, se ven en el
+    portal y «Abrir en SharePoint» abre cada imagen. Después, los partes a la papelera.
 
 - Incidente del 2026-12-11: GRAPH-KEY sobrescrita a las 10:05; sv1 caído de 10:34 a 12:49. El humano
   restauró la versión de junio a las 12:46 y el líder refrescó la referencia y reinició sv1, sv3 y sv4
@@ -15,6 +66,24 @@ Feature activa: ninguna (sigue **F-092**). Última cerrada: **F-090** (2026-12-1
   0728 en la cola de fallidos (sus días entraron en otro PDF), parte 9b19671c (0726, fecha 2026-02-01)
   y el borrado de la línea 26190 (0702), que dio 500 por falta de conexiones.
 - Sesame (F-077): primera lectura real correcta, 270 empleados en el índice, sin DNIs en los logs.
+
+## F-092 · spec escrita (spec-author, 2026-12-11; copia `partes-wt-f092`, sin aprobar)
+
+- Spec en `specs/F-092-entrada-de-partes-robusta/`; resumen para el líder en `progress/spec_F-092.md`.
+- Enmendada el 2026-12-11 con las correcciones del humano: la partida se casa normalizando lo
+  leído y la hoja (sustituye a la tolerancia `L`/`1`), y `.jpeg`, `.jpg` y `.png` se leen como un
+  PDF, con prueba de la cadena sv1 → sv2 → sv3. 43 requisitos y 28 tareas.
+- Decididas por el humano: D2 (MIME en sv2), D3 (foto archivada con su extensión) y D8 (servidor
+  fijo en `Standard_B2s` y `max_connections` a 350; el parámetro lo lanza el líder y el reinicio
+  lo decide el humano).
+- Validadas con el humano (D1 corregida el 2026-12-12: «C1.8» es `CI.08`; ver arriba): D4 (herramienta de reparación sin
+  reintento automático), D5 (secretos por la API REST del Key Vault), D6 (alertas de Azure
+  Monitor sin tocar sv1), D7 (destinatarios) y D9 (una sola feature).
+- Toca sv3, sv2 e `infra/`; sv1 solo gana un test; sv4 y sv5 no. Cruza la frontera: alertas nuevas
+  en `rg-partes-dev` y un paso del humano sobre el servidor compartido; `azure-apps/partes.md` en T18.
+- Manuales M0–M6 con sus comandos en `progress/spec_F-092.md`; M0 hecha y M4 con la primera parte
+  hecha; M1 (reparación) antes del 2026-12-25.
+- `bash harness/init.sh` completo en esta copia el 2026-12-11, en verde (código 0).
 
 ## F-090 · done 2026-12-11 (sin spec; propuesta en el chat, OK del humano: «completa el respaldo»)
 

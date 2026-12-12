@@ -23,10 +23,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import mimetypes
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict
 
 from application.services.parte_extraction_service import (
@@ -56,6 +56,32 @@ from domain.models.llm_attachment import LlmAttachment
 from domain.ports.conversor_pagina import ConversorPaginaImagen
 
 logger = logging.getLogger(__name__)
+
+
+# F-092 (R12-R15): el MIME de una imagen que se manda al proveedor. Tabla
+# propia y no `mimetypes`, cuya tabla depende del sistema.
+_MIME_POR_EXTENSION = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+_IMAGENES_ADMITIDAS = frozenset(_MIME_POR_EXTENSION.values())
+
+
+def mime_de_imagen(declarado: str, filename: str) -> str:
+    """MIME con que se manda una imagen al proveedor (F-092, R12-R15).
+
+    El declarado (en minusculas) si es una imagen admitida; si no
+    (``application/octet-stream``, ``image/jpg``, vacio u otro), el de la
+    extension del nombre, sin distinguir mayusculas; si tampoco,
+    ``image/jpeg``, como antes. Nunca otro.
+    """
+    tipo = (declarado or "").strip().lower()
+    if tipo in _IMAGENES_ADMITIDAS:
+        return tipo
+    extension = Path(filename or "").suffix.lower()
+    return _MIME_POR_EXTENSION.get(extension, "image/jpeg")
 
 
 @dataclass(frozen=True)
@@ -323,12 +349,10 @@ class ExtractPartePipeline:
                 mime_type="application/pdf",
                 data=file_bytes,
             )
-        guessed_mime, _ = mimetypes.guess_type(filename)
-        final_mime = mime_type or guessed_mime or "image/jpeg"
         return LlmAttachment(
             kind="image",
             filename=filename,
-            mime_type=final_mime,
+            mime_type=mime_de_imagen(mime_type, filename),
             data=file_bytes,
         )
 
