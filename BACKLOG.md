@@ -9,7 +9,7 @@ Resumen: **86 features**, 18 abiertas y 68 terminadas. Por columna: 1 en Review,
 
 | # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) | reviewer | aprobada 2026-12-11 (D1 a, D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/ | 1 | critico | `feature/F-092-entrada-de-partes-robusta` |
+| F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) | humano | aprobada 2026-12-11 (D1 a, D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/ | 1 | critico | `feature/F-092-entrada-de-partes-robusta` |
 
 ## Blocked
 
@@ -138,7 +138,7 @@ Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi
 
 ### F-092 · Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones)
 
-estado **en QA / revisión** · spec aprobada el 2026-12-11 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-092-entrada-de-partes-robusta`
+estado **en revisión humana** · spec aprobada el 2026-12-11 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-092-entrada-de-partes-robusta`
 
 **Spec**: aprobada 2026-12-11 (D1 a, D4 sin recuperación, D5 a, D6 a, D7 solo el humano, D9 a); specs/F-092-entrada-de-partes-robusta/
 
