@@ -1419,7 +1419,7 @@
       ],
       "ok_humano": "2026-12-11",
       "fecha_cierre": "2026-12-11",
-      "pendiente": "Ma (comprobar que el JSON va en la carpeta de despliegue) y Mb (desplegar sv3), del humano. Mc ya no aplica."
+      "pendiente": "Desplegada el 2026-12-13 con F-092 (sv3 r20261213201357)."
     },
     {
       "id": "F-092",
@@ -1438,7 +1438,7 @@
       "spec_aprobada": "2026-12-11",
       "ok_humano": "2026-12-12",
       "fecha_cierre": "2026-12-12",
-      "pendiente": "Desplegar sv2 y después sv3 (humano; sv3 lleva también F-090). Manuales: T21 (líder, tras desplegar sv3), T24, T25, T26 (reinicio del servidor) y T27 (fotos), del humano."
+      "pendiente": "Desplegada el 2026-12-12/13 (sv2 r20261212183013, sv3 r20261213201357). Faltan: T21 (líder, tras la siguiente ingesta), T24, T25, T26 (reinicio del servidor) y T27 (fotos), del humano."
     },
     {
       "id": "F-091",
