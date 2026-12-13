@@ -28,7 +28,7 @@ _Ninguna feature en implementación._
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
 | F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | sin spec | 1 | critico | `feature/F-091-papelera-con-filtros` |
-| F-093 | Partida sugerida por IA cuando no se encuentra de otra forma o el casado es de baja confianza | sin spec | 1 | critico | `feature/F-093-partida-sugerida-por-ia` |
+| F-093 | Partida sugerida por IA cuando no se encuentra de otra forma o el casado es de baja confianza | specs/F-093-partida-sugerida-por-ia/ (2026-12-13; sin aprobar: D1–D8 por decidir, resumen en progress/spec_F-093.md) | 1 | critico | `feature/F-093-partida-sugerida-por-ia` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
@@ -140,7 +140,7 @@ Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi
 
 estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-093-partida-sugerida-por-ia`
 
-**Spec**: sin spec
+**Spec**: specs/F-093-partida-sugerida-por-ia/ (2026-12-13; sin aprobar: D1–D8 por decidir, resumen en progress/spec_F-093.md)
 
 Pedida por el humano el 2026-12-12 («ok, la de IA será si no encuentra partida de otra forma», «o si es baja la confianza»), para preparar la propuesta después de F-092. Hoy el casado de partidas de sv3 es determinista: (1) con código leído, por código (literal y forma normalizada, F-092); (2) sin código leído, por categoría y nombre del trabajador, solo en CI. Lo que no casa queda en blanco y se asigna a mano («CJ28», «CT 0 10», «C1.8» en una obra sin capítulo CI.08). SE PIDE: un último paso con IA SOLO para las líneas (a) que los pasos anteriores dejan sin partida o (b) casadas por categoría o nombre con poca confianza (`partida_match_score`; hoy el rol puntúa de 0,50 a 0,90, con umbral 0,50). Planteamiento del líder, aceptado por el humano: la IA recibe el código leído, la categoría del trabajador y las hojas reales del presupuesto de la obra; solo puede elegir una de esa lista o decir que no lo sabe; y el resultado es una SUGERENCIA marcada en el portal que confirma una persona antes de ir a Sigrid. A DECIDIR EN LA SPEC: qué puntuación es «baja» (medirla con las correcciones a mano), qué partida lleva la línea de baja confianza mientras nadie confirma, en qué servicio vive la llamada (sv2 tiene los proveedores de IA; sv3 casa las partidas y no llama a ninguno: límite de servicio), si hace falta columna nueva, qué datos personales viajan al proveedor (mínimos: sin DNI), coste y repetición en cada ingesta, y el efecto en juntar líneas (F-080, F-089) y en la aprobación. FUERA: cambiar por su cuenta una partida casada por código o con confianza alta, tocar líneas congeladas o manuales y las entradas de obras agrupadas (F-072).
 
