@@ -19,6 +19,9 @@ Con la plantilla J.310 rev. 1 la partida PUEDE venir escrita en el parte
 Reglas:
 - La automatica solo busca en CI. Si nada casa -> ``metodo='sin'``.
 - Se PRESERVAN los casados manuales (``metodo='manual'``): no se tocan.
+- F-095 (D3 a): tampoco se tocan las lineas CONGELADAS (``congelada``, que
+  trae el repositorio con `esta_congelado`), en NINGUN paso: ya viajaron a
+  Sigrid con su partida.
 - F-072 (R20): tampoco se tocan las lineas con marca de ENTRADA
   (``postventa``/``var``: la partida es la de la entrada); y las lineas SIN
   marca de una obra agrupada quedan en ``'sin'`` sin casado por categoria
@@ -205,13 +208,16 @@ class PartidaConciliador:
     def casar(self, registros: list[dict]) -> list[dict]:
         """F-080: el casado de partida de `registros` (forma de
         `fetch_registros_para_partida`), sin escribir nada. Los que no se
-        tocan (manual, entrada, Sigrid caido) no salen en la lista."""
+        tocan (manual, entrada, congelada, Sigrid caido) no salen en la
+        lista."""
         por_obra: dict[int | None, list[dict]] = defaultdict(list)
         updates: list[dict] = []
         for r in registros:
             metodo = r.get("partida_match_method") or ""
             if metodo == "manual" or metodo in MARCAS_ENTRADA:
                 continue
+            if r.get("congelada"):
+                continue                                 # F-095 (D3 a)
             if (self._ajustes is not None
                     and self._ajustes.tipo_de(r.get("obra_codigo"))):
                 updates.append(_sin(r["registro_id"]))   # R20
@@ -230,6 +236,8 @@ class PartidaConciliador:
                 #    contra TODAS las hojas (CI y CD).
                 leida = (r.get("partida_leida") or "").strip()
                 if leida:
+                    # F-095: las congeladas ya no llegan aqui; `congelada`
+                    # (F-092 R9) queda como salvaguarda de la funcion.
                     nodo, regla = _match_codigo_leido(
                         leida, list(cat["CI"]) + list(cat["CD"]),
                         congelada=bool(r.get("congelada")),
