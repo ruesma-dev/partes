@@ -6,6 +6,23 @@ tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11
 
 Feature activa: ninguna. Última cerrada: **F-092** (2026-12-12, OK del humano a la PARADA 2 y al segundo superviviente de la mutación; desplegada por el humano: sv2 `r20261212183013` el 2026-12-12 y sv3 `r20261213201357` el 2026-12-13, este con F-090). Anterior: **F-090** (2026-12-11, OK del humano: «ok a todo»; sin desplegar: sv3). Anterior: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
+## F-093 · spec escrita (spec-author, 2026-12-13; copia `partes-wt-f093`, sin aprobar)
+
+- Spec en `specs/F-093-partida-sugerida-por-ia/` (40 requisitos, 34 tareas); resumen, medidas y
+  verificaciones manuales en `progress/spec_F-093.md`. F-093 sigue en `todo`.
+- Propuesta: sv3 detecta los casos (línea `sin`, o casada por categoría con empate), sv2 pregunta
+  al proveedor con texto (código leído, categoría y hojas; sin nombres ni DNIs) y el portal
+  enseña la sugerencia aparte, con «Aceptar» y «Descartar». Apagado por defecto (`PARTIDA_IA`).
+- **Decisiones abiertas del humano (D1–D8, tabla en `design.md` §13)**: servicio de la llamada,
+  qué es «baja confianza», partida mientras nadie confirma, columnas y marca, datos al proveedor,
+  coste y repetición, juntar y aprobar, y las líneas sin código. Recomendada la (a) en todas
+  salvo D2, que es la (b): empate, porque la puntuación vale 0,90 en 2.122 de 2.123 líneas.
+- **Aviso medido**: el beneficio es pequeño. 845 de las 847 líneas `sin` sin código están en 8
+  obras sin presupuesto (la obra gemela de otra empresa) y la IA no puede elegir; con código
+  quedan unas 20 líneas en 2 meses. Dos mejoras sin IA quedan fuera y anotadas: buscar en el
+  presupuesto de la obra gemela y desempatar «OFIC.1ª GRUISTA» a favor de `GRUISTA`.
+- Medido solo con SELECT en `partes` y en el datamart; nada escrito, ningún proveedor llamado.
+
 ## F-092 · done 2026-12-12
 
 - Desplegada (humano): sv2 `r20261212183013` (2026-12-12 18:32) y sv3 `r20261213201357` (2026-12-13 20:15), con F-090. Las dos sanas y en 0 réplicas (sin correos desde entonces). sv3 arrancó y paró sin errores. El primer redeploy salió con un aviso de suscripción porque se cargó `00_vars_partes.ps1` (redactado) en vez de la copia local: inofensivo, `az` siguió en la suscripción activa.
