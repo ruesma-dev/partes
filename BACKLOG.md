@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **89 features**, 20 abiertas y 69 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 7 en To do, 12 en Backlog y 69 en Done.
+Resumen: **89 features**, 20 abiertas y 69 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 6 en To do, 12 en Backlog y 69 en Done.
 
 ## Review
 
@@ -15,7 +15,9 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-_Ninguna feature en implementación._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-095 | El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA | implementer | sin spec; PARADA 1 aprobada 2026-12-14 (D1 b, D2 a, D3 a, D4 a, más lista de equivalentes); exploración en progress/explore_F-095.md | 1 | critico | `feature/F-095-desempate-gruista` |
 
 ## Spec aprobada
 
@@ -29,7 +31,6 @@ _Ninguna feature en implementación._
 |---|---|---|---|---|---|
 | F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | sin spec | 1 | critico | `feature/F-091-papelera-con-filtros` |
 | F-094 | Partida leída buscada en el presupuesto de la obra gemela cuando la obra del parte no tiene hojas | sin spec | 1 | critico | `feature/F-094-partida-de-la-obra-gemela` |
-| F-095 | El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA | sin spec | 1 | critico | `feature/F-095-desempate-gruista` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
@@ -158,9 +159,9 @@ Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la ot
 
 ### F-095 · El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA
 
-estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-095-desempate-gruista`
+estado **en curso** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-095-desempate-gruista`
 
-**Spec**: sin spec
+**Spec**: sin spec; PARADA 1 aprobada 2026-12-14 (D1 b, D2 a, D3 a, D4 a, más lista de equivalentes); exploración en progress/explore_F-095.md
 
 Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la otra en espera»), a propuesta de la medida de F-093 (progress/spec_F-093.md). De las 13 líneas casadas por categoría corregidas a mano en toda la historia, 8 son «OFIC.1ª GRUISTA» casada con la hoja OFICIAL en vez de GRUISTA (0692): las dos hojas empatan en `match_partida` (sv3 application/services/partida_matcher.py) y gana la que sale antes. SE PIDE: que en ese empate gane la hoja del oficio específico (GRUISTA) sobre la genérica (OFICIAL). A DECIDIR EN LA PARADA 1: si la regla es solo para GRUISTA o general (el oficio específico gana al rango genérico OFICIAL/PEÓN/AYUDANTE), medida sobre las líneas actuales para que no cambie ninguna otra partida que nadie haya corregido; y por qué esas líneas no casaron por nombre cuando la hoja GRUISTA lleva hoy el nombre del trabajador. OJO: partida_matcher.py existe también en sv4 (services/partes-front/application/services/partida_matcher.py) y NO está en la lista cerrada de duplicados de CLAUDE.md: averiguar qué usa sv4 de él y proponer al humano qué hacer antes de tocarlo. FUERA: el empate CAPATAZ entre dos hojas que solo distingue el nombre (no hay dato para resolverlo), IA (F-093), líneas congeladas o manuales.
 
