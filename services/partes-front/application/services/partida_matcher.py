@@ -14,6 +14,14 @@ Senales y prioridad (de mas a menos fuerte):
 
 El parentesis de la descripcion se ignora para casar la categoria (asi
 "OFICIAL (REMATES Y AYUDAS)" casa "Oficial" limpio).
+
+F-095 (D1 b): entre hojas que EMPATAN en puntuacion y en rol exacto, gana
+la del OFICIO concreto sobre la del rango generico (``GENERICOS``): "OFIC.1a
+GRUISTA" casa GRUISTA y no OFICIAL, se escriban los codigos como se
+escriban. No crea casados ni cambia la puntuacion ni el metodo.
+
+Este fichero es COPIA byte a byte en sv3 y sv4 (lista cerrada de
+``CLAUDE.md``, F-095 D2): quien lo toque cambia las dos.
 """
 from __future__ import annotations
 
@@ -31,6 +39,11 @@ _STOP = {
 UMBRAL_ROL = 0.50          # fraccion de tokens de categoria que casan el rol
 NOMBRE_TOKEN_MIN_LEN = 4   # longitud minima de token de nombre para contar
 NOMBRE_FUERTE_MIN = 2      # nº de tokens de nombre que dan prioridad (nombre completo)
+
+# F-095: rangos genericos (lista cerrada). Un token de la categoria que casa
+# con uno de estos (con `_token_en`: "OFIC." o "PEONES" cuentan) no hace
+# especifica a una hoja.
+GENERICOS = ("oficial", "peon", "ayudante", "operario")
 
 
 @dataclass
@@ -102,6 +115,17 @@ def _rol_exacto(categoria: str | None, rol_texto: str) -> bool:
     return bool(a) and set(a) == set(b)
 
 
+def _especifico(categoria: str | None, rol_folded: set[str]) -> bool:
+    """F-095: True si un token NO generico de la categoria casa con el rol
+    de la hoja (el oficio: "GRUISTA" en "OFIC.1a GRUISTA")."""
+    genericos = _folded(GENERICOS)
+    return any(
+        _token_en(t, rol_folded)
+        for t in _content_tokens(categoria)
+        if not _token_en(t, genericos)
+    )
+
+
 def _hits_nombre(nombre: str | None, full_folded: set[str]) -> int:
     names = [t for t in _content_tokens(nombre) if len(t) >= NOMBRE_TOKEN_MIN_LEN]
     return sum(1 for t in names if _token_en(t, full_folded))
@@ -119,6 +143,7 @@ def match_partida(
     mejor: PartidaMatch | None = None
     mejor_rol = 0.0
     mejor_exacto = False
+    mejor_especifico = False
     mejor_nombre = 0
 
     for p in candidatas:
@@ -142,15 +167,20 @@ def match_partida(
             continue                                     # apellido suelto / nada
 
         exacto = _rol_exacto(categoria, _rol_texto(p))
-        # Mejor por: score, luego rol exacto, luego mas score de rol, luego mas hits.
-        clave = (score, 1 if exacto else 0, rol_score, nombre_hits)
+        especifico = _especifico(categoria, rol_folded)
+        # Mejor por: score, luego rol exacto, luego oficio concreto (F-095),
+        # luego mas score de rol, luego mas hits.
+        clave = (score, 1 if exacto else 0, 1 if especifico else 0,
+                 rol_score, nombre_hits)
         clave_mejor = (
             mejor.score if mejor else -1.0,
-            1 if mejor_exacto else 0, mejor_rol, mejor_nombre,
+            1 if mejor_exacto else 0, 1 if mejor_especifico else 0,
+            mejor_rol, mejor_nombre,
         )
         if mejor is None or clave > clave_mejor:
             mejor = PartidaMatch(partida=p, score=round(score, 4), metodo=metodo)
             mejor_rol, mejor_exacto, mejor_nombre = rol_score, exacto, nombre_hits
+            mejor_especifico = especifico
 
     if mejor is None or mejor.score < 0.50:
         return None

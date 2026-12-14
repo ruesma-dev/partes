@@ -243,6 +243,11 @@ original NO se versiona: al repositorio entra solo el Markdown.
   `ajustes_de`, `codigo_entrada`…). Son copias byte-idénticas que vigila
   `tests/test_f072_obras_agrupadas_gemelos.py`; la equivalencia con
   porcentajes la vigila `tests/test_f072_equivalencia_porcentajes.py`.
+  Y, desde F-095 (D2, decisión expresa del humano el 2026-12-14), el casado
+  de una línea con su partida por categoría y nombre:
+  `application/services/partida_matcher.py` de sv3 (ingesta y conciliación)
+  y sv4 (alta manual de líneas), copias byte-idénticas que vigila
+  `tests/test_f095_partida_matcher_gemelos.py`.
   Solo crece con una decisión así; quien toque una copia cambia TODAS en la misma feature. Una responsabilidad nueva que no
   encaje en ningún servicio ⇒ `blocked` y se consulta.
 - Los agentes nunca hacen `git push`: lo hace siempre un humano. Commits y
