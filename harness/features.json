@@ -1476,6 +1476,37 @@
         "bash harness/init.sh en verde y APPROVED del reviewer"
       ],
       "pendiente": "En espera por decisión del humano (2026-12-14): primero F-094 (partida de la obra gemela) y F-095 (desempate de GRUISTA), que resuelven más sin IA; después se mide qué queda. Spec escrita y sin aprobar (D1–D8 por decidir; resumen en progress/spec_F-093.md). Si se retoma, rehacer la medida."
+    },
+    {
+      "id": "F-094",
+      "title": "Partida leída buscada en el presupuesto de la obra gemela cuando la obra del parte no tiene hojas",
+      "priority": 1,
+      "rigor": "critico",
+      "sdd": true,
+      "status": "todo",
+      "spec": "sin spec",
+      "branch": "feature/F-094-partida-de-la-obra-gemela",
+      "description": "Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la otra en espera»), a propuesta de la medida de F-093 (progress/spec_F-093.md). Hay 8 obras con partes y sin ninguna hoja de presupuesto: son la obra «gemela» de otra empresa del grupo (mismo código, otro obra_ide; p. ej. la 0721 de Porsan, 28-0721, frente a la de Ruesma, 1-0721). En ellas se casan 0 partidas: 845 líneas sin partida (casi todas sin código, albañiles, 752 ya registradas así) y 41 que SÍ traen un código del presupuesto de la obra principal («01.05.02.06», «PC 14»…). SE PIDE: cuando la obra del parte no tenga hojas, casar la partida leída (con las mismas reglas literal y forma de F-092) contra las hojas de la obra gemela. A DECIDIR EN LA SPEC (medir antes, solo lectura): cómo se identifica la gemela (mismo código en otra empresa; ¿y si hay varias?) y si existe ya esa relación en sv3 (obra_matcher, seleccion_sigrid); si Sigrid admite registrar en la obra del parte una partida de otra obra (partida_ide de otra obra) o hay que traducirla, y qué escribe sv5; si alcanza también al casado por categoría sin código (las 845) o solo a las líneas con código leído; confirmar con sigrid-api, no solo con el datamart, que esas obras no tienen hojas. FUERA: IA (F-093), obras agrupadas postventa y VAR (F-072), líneas congeladas o manuales.",
+      "acceptance": [
+        "Pendiente de spec: los criterios los fija el spec-author y los aprueba el humano",
+        "Una línea de una obra sin hojas con un código leído que existe en la obra gemela queda casada con una partida que Sigrid acepta para esa obra; nada cambia en las obras con presupuesto propio",
+        "bash harness/init.sh en verde y APPROVED del reviewer"
+      ]
+    },
+    {
+      "id": "F-095",
+      "title": "El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA",
+      "priority": 1,
+      "rigor": "critico",
+      "sdd": false,
+      "status": "todo",
+      "spec": "sin spec",
+      "branch": "feature/F-095-desempate-gruista",
+      "description": "Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la otra en espera»), a propuesta de la medida de F-093 (progress/spec_F-093.md). De las 13 líneas casadas por categoría corregidas a mano en toda la historia, 8 son «OFIC.1ª GRUISTA» casada con la hoja OFICIAL en vez de GRUISTA (0692): las dos hojas empatan en `match_partida` (sv3 application/services/partida_matcher.py) y gana la que sale antes. SE PIDE: que en ese empate gane la hoja del oficio específico (GRUISTA) sobre la genérica (OFICIAL). A DECIDIR EN LA PARADA 1: si la regla es solo para GRUISTA o general (el oficio específico gana al rango genérico OFICIAL/PEÓN/AYUDANTE), medida sobre las líneas actuales para que no cambie ninguna otra partida que nadie haya corregido; y por qué esas líneas no casaron por nombre cuando la hoja GRUISTA lleva hoy el nombre del trabajador. OJO: partida_matcher.py existe también en sv4 (services/partes-front/application/services/partida_matcher.py) y NO está en la lista cerrada de duplicados de CLAUDE.md: averiguar qué usa sv4 de él y proponer al humano qué hacer antes de tocarlo. FUERA: el empate CAPATAZ entre dos hojas que solo distingue el nombre (no hay dato para resolverlo), IA (F-093), líneas congeladas o manuales.",
+      "acceptance": [
+        "Una línea «OFIC.1ª GRUISTA» en una obra con hojas OFICIAL y GRUISTA en CI se casa con GRUISTA; las demás líneas casadas por categoría no cambian (medido sobre las actuales)",
+        "bash harness/init.sh en verde y APPROVED del reviewer"
+      ]
     }
   ]
 }

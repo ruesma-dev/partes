@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **87 features**, 18 abiertas y 69 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 12 en Backlog y 69 en Done.
+Resumen: **89 features**, 20 abiertas y 69 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 7 en To do, 12 en Backlog y 69 en Done.
 
 ## Review
 
@@ -28,6 +28,8 @@ _Ninguna feature en implementación._
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
 | F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | sin spec | 1 | critico | `feature/F-091-papelera-con-filtros` |
+| F-094 | Partida leída buscada en el presupuesto de la obra gemela cuando la obra del parte no tiene hojas | sin spec | 1 | critico | `feature/F-094-partida-de-la-obra-gemela` |
+| F-095 | El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA | sin spec | 1 | critico | `feature/F-095-desempate-gruista` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
@@ -145,6 +147,22 @@ estado **pendiente** · prioridad 1 · rigor `critico` · SDD sí · rama `featu
 **Pendiente**: En espera por decisión del humano (2026-12-14): primero F-094 (partida de la obra gemela) y F-095 (desempate de GRUISTA), que resuelven más sin IA; después se mide qué queda. Spec escrita y sin aprobar (D1–D8 por decidir; resumen en progress/spec_F-093.md). Si se retoma, rehacer la medida.
 
 Pedida por el humano el 2026-12-12 («ok, la de IA será si no encuentra partida de otra forma», «o si es baja la confianza»), para preparar la propuesta después de F-092. Hoy el casado de partidas de sv3 es determinista: (1) con código leído, por código (literal y forma normalizada, F-092); (2) sin código leído, por categoría y nombre del trabajador, solo en CI. Lo que no casa queda en blanco y se asigna a mano («CJ28», «CT 0 10», «C1.8» en una obra sin capítulo CI.08). SE PIDE: un último paso con IA SOLO para las líneas (a) que los pasos anteriores dejan sin partida o (b) casadas por categoría o nombre con poca confianza (`partida_match_score`; hoy el rol puntúa de 0,50 a 0,90, con umbral 0,50). Planteamiento del líder, aceptado por el humano: la IA recibe el código leído, la categoría del trabajador y las hojas reales del presupuesto de la obra; solo puede elegir una de esa lista o decir que no lo sabe; y el resultado es una SUGERENCIA marcada en el portal que confirma una persona antes de ir a Sigrid. A DECIDIR EN LA SPEC: qué puntuación es «baja» (medirla con las correcciones a mano), qué partida lleva la línea de baja confianza mientras nadie confirma, en qué servicio vive la llamada (sv2 tiene los proveedores de IA; sv3 casa las partidas y no llama a ninguno: límite de servicio), si hace falta columna nueva, qué datos personales viajan al proveedor (mínimos: sin DNI), coste y repetición en cada ingesta, y el efecto en juntar líneas (F-080, F-089) y en la aprobación. FUERA: cambiar por su cuenta una partida casada por código o con confianza alta, tocar líneas congeladas o manuales y las entradas de obras agrupadas (F-072).
+
+### F-094 · Partida leída buscada en el presupuesto de la obra gemela cuando la obra del parte no tiene hojas
+
+estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-094-partida-de-la-obra-gemela`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la otra en espera»), a propuesta de la medida de F-093 (progress/spec_F-093.md). Hay 8 obras con partes y sin ninguna hoja de presupuesto: son la obra «gemela» de otra empresa del grupo (mismo código, otro obra_ide; p. ej. la 0721 de Porsan, 28-0721, frente a la de Ruesma, 1-0721). En ellas se casan 0 partidas: 845 líneas sin partida (casi todas sin código, albañiles, 752 ya registradas así) y 41 que SÍ traen un código del presupuesto de la obra principal («01.05.02.06», «PC 14»…). SE PIDE: cuando la obra del parte no tenga hojas, casar la partida leída (con las mismas reglas literal y forma de F-092) contra las hojas de la obra gemela. A DECIDIR EN LA SPEC (medir antes, solo lectura): cómo se identifica la gemela (mismo código en otra empresa; ¿y si hay varias?) y si existe ya esa relación en sv3 (obra_matcher, seleccion_sigrid); si Sigrid admite registrar en la obra del parte una partida de otra obra (partida_ide de otra obra) o hay que traducirla, y qué escribe sv5; si alcanza también al casado por categoría sin código (las 845) o solo a las líneas con código leído; confirmar con sigrid-api, no solo con el datamart, que esas obras no tienen hojas. FUERA: IA (F-093), obras agrupadas postventa y VAR (F-072), líneas congeladas o manuales.
+
+### F-095 · El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA
+
+estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-095-desempate-gruista`
+
+**Spec**: sin spec
+
+Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la otra en espera»), a propuesta de la medida de F-093 (progress/spec_F-093.md). De las 13 líneas casadas por categoría corregidas a mano en toda la historia, 8 son «OFIC.1ª GRUISTA» casada con la hoja OFICIAL en vez de GRUISTA (0692): las dos hojas empatan en `match_partida` (sv3 application/services/partida_matcher.py) y gana la que sale antes. SE PIDE: que en ese empate gane la hoja del oficio específico (GRUISTA) sobre la genérica (OFICIAL). A DECIDIR EN LA PARADA 1: si la regla es solo para GRUISTA o general (el oficio específico gana al rango genérico OFICIAL/PEÓN/AYUDANTE), medida sobre las líneas actuales para que no cambie ninguna otra partida que nadie haya corregido; y por qué esas líneas no casaron por nombre cuando la hoja GRUISTA lleva hoy el nombre del trabajador. OJO: partida_matcher.py existe también en sv4 (services/partes-front/application/services/partida_matcher.py) y NO está en la lista cerrada de duplicados de CLAUDE.md: averiguar qué usa sv4 de él y proponer al humano qué hacer antes de tocarlo. FUERA: el empate CAPATAZ entre dos hojas que solo distingue el nombre (no hay dato para resolverlo), IA (F-093), líneas congeladas o manuales.
 
 ### F-081 · Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0)
 
