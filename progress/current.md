@@ -27,6 +27,9 @@ Feature activa: **F-095** (in_progress desde 2026-12-14, copia `partes-wt-f095`)
 
 - Decidido: D1 b (desempate general: el oficio gana al rango genérico), D2 a (las dos copias de `partida_matcher.py`, test gemelo y lista cerrada de `CLAUDE.md`), D3 a (la conciliación no toca líneas congeladas), D4 a (las 13 registradas de la 0730 se quedan como están). Añadido por el humano: lista de equivalentes de oficio, sembrada solo con casos medidos.
 - Exploración en `progress/explore_F-095.md`. F-094: spec en curso en `partes-wt-f094`; F-093 en espera.
+- Implementer (2026-12-14, copia `partes-wt-f095`): T1 desempate `especifico` en sv3, T2 congeladas fuera de `casar`, T3 copia sv4 + test gemelo + `CLAUDE.md`, T4 medida y mutación. Informe en `progress/impl_F-095.md`.
+  - Lista de equivalentes: **no se añade**. Ningún caso medido (todas las categorías vivas casan con la hoja de su misma palabra; no hay GRUERO ni en líneas ni en hojas). Detalle en el informe.
+  - F-092 R9: dos tests adaptados (`casar` ya no devuelve update para la congelada; el resultado, que conserve lo que tiene, es el mismo). No es conflicto: D3 a es más estricto que R9.
 
 ## F-092 · done 2026-12-12
 

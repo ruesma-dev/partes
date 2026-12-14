@@ -1002,7 +1002,8 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
       **congelada** (`esta_congelado`: parte aprobado o `encolado`,
       `registrado`, `dedicacion`; `fetch_registros_para_partida` trae
       `congelada` y `partida_ide`) solo acepta del paso 2 la
-      partida que ya tiene: una registrada y `sin` sigue `sin`.
+      partida que ya tiene: una registrada y `sin` sigue `sin`. Desde
+      F-095 (D3 a) `casar` ni siquiera la mira: ver semántica 26.
     - **Fotos (sv1 → sv2 → sv3)**: un `.jpg`, `.jpeg` o `.png` entra como un
       PDF aunque el correo lo declare `application/octet-stream`. sv1 no
       cambia (reenvía el tipo declarado). sv2 elige el MIME con
@@ -1019,6 +1020,23 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
     - **Parte sin PDF**: si SharePoint falla, sv3 guarda el parte sin URL
       (como siempre) y la alerta `partes-sv3-sin-pdf` avisa; nadie lo
       recupera ni lo reintenta (D4).
+
+26. **Casado de partida por categoría y congeladas (F-095; sv3 y sv4)**:
+    - **Desempate por oficio**: `match_partida` (`partida_matcher.py`, gemelo
+      byte a byte en sv3 y sv4) ordena las hojas candidatas por la clave
+      (puntuación, rol exacto, **oficio**, puntuación de rol, aciertos de
+      nombre). «Oficio» vale 1 si un token de la categoría que no es un rango
+      genérico (`GENERICOS`: oficial, peón, ayudante, operario, comparados con
+      `_token_en`) casa con el rol de la hoja: «OFIC.1ª GRUISTA» casa con
+      GRUISTA y no con OFICIAL, se escriban los códigos `CI.1.x` o `CI.01.x`.
+      Solo decide entre hojas ya empatadas: no crea casados ni cambia la
+      puntuación ni el método. No hay lista de equivalentes de oficio: no se
+      midió ningún caso (F-095).
+    - **Congeladas**: la conciliación de partidas de sv3 (`casar`) deja fuera
+      las líneas congeladas (`congelada` de `fetch_registros_para_partida`)
+      en todos los pasos —código leído, categoría y obra agrupada—, igual
+      que las `manual`: ya viajaron a Sigrid con su partida. Juntar líneas
+      (F-080, F-089) no pasa `congelada` y sigue igual.
 
 ## Acceso a datos y sistemas externos
 
