@@ -153,3 +153,16 @@ def test_f095_r1_genericos_es_una_lista_cerrada() -> None:
     from application.services.partida_matcher import GENERICOS
 
     assert GENERICOS == ("oficial", "peon", "ayudante", "operario")
+
+
+def test_f095_r1_a_igual_rol_exacto_gana_mas_nombre() -> None:
+    """Dos hojas con el rol exacto y la misma puntuacion (1,00): decide el
+    nº de aciertos de nombre, como antes de F-095 (la clave conserva el
+    orden de sus terminos)."""
+    hojas = _orden([
+        _hoja(2, "CI.01.02", "CAPATAZ (ANTONIA)"),
+        _hoja(3, "CI.01.03", "CAPATAZ (ANTONIA PRUEBAS)"),
+    ])
+    m = match_partida("CAPATAZ", "ANTONIA PRUEBAS", hojas)
+    assert m is not None
+    assert (m.partida.ide, m.metodo, m.score) == (3, "auto_nombre", 1.0)

@@ -29,6 +29,7 @@ Feature activa: **F-095** (in_progress desde 2026-12-14, copia `partes-wt-f095`)
 - Exploración en `progress/explore_F-095.md`. F-094: spec en curso en `partes-wt-f094`; F-093 en espera.
 - Implementer (2026-12-14, copia `partes-wt-f095`): T1 desempate `especifico` en sv3, T2 congeladas fuera de `casar`, T3 copia sv4 + test gemelo + `CLAUDE.md`, T4 medida y mutación. Informe en `progress/impl_F-095.md`.
   - Lista de equivalentes: **no se añade**. Ningún caso medido (todas las categorías vivas casan con la hoja de su misma palabra; no hay GRUERO ni en líneas ni en hojas). Detalle en el informe.
+  - Mutación: 9 mutantes, 4 muertos, 5 supervivientes; 3 cerrados con tests (copia del test en sv4) y 2 equivalentes (`:146`) que necesitan la aceptación del humano. `progress/mutacion_F-095.md`.
   - F-092 R9: dos tests adaptados (`casar` ya no devuelve update para la congelada; el resultado, que conserve lo que tiene, es el mismo). No es conflicto: D3 a es más estricto que R9.
 
 ## F-092 · done 2026-12-12

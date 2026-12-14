@@ -28,7 +28,8 @@ se consume, así que `azure-apps/partes.md` no se toca.
 - `services/partes-front/application/services/partida_matcher.py`: copia idéntica.
 - `services/partes-persistencia/application/services/partida_conciliador.py`: `if r.get("congelada"):
   continue` en `casar`; docstrings.
-- `services/partes-persistencia/tests/test_f095_desempate_oficio.py` (nuevo, 27 tests).
+- `services/partes-persistencia/tests/test_f095_desempate_oficio.py` (nuevo, 28 tests) y su copia
+  `services/partes-front/tests/test_f095_desempate_oficio.py` (sv4, añadida tras la mutación).
 - `services/partes-persistencia/tests/test_f095_congeladas.py` (nuevo, 11 tests).
 - `tests/test_f095_partida_matcher_gemelos.py` (nuevo, 7 tests).
 - `services/partes-persistencia/tests/test_f092_partida_normalizada.py`: dos tests de R9 adaptados.
@@ -36,7 +37,8 @@ se consume, así que `azure-apps/partes.md` no se toca.
   `progress/current.md`.
 
 Commits: `d35f58d0` T1 (desempate sv3), `ebd5cea3` T2 (congeladas), `9fcd9135` T3 (sv4, gemelo y
-`CLAUDE.md`), `bc350278` T4 (ARCHITECTURE y progreso), más el de este informe y la mutación.
+`CLAUDE.md`), `bc350278` T4 (ARCHITECTURE y progreso), `384645f6` (borrador del informe) y T5 (mutación: tests
+nuevos, análisis y este informe).
 El orden difiere del encargo (equivalentes antes que la copia): la copia de sv4 se hizo cuando ya
 estaba medido que no había equivalentes, para copiar una sola vez.
 
@@ -139,8 +141,72 @@ nada guardado, solo evitar cambios futuros. Ninguna operación sobre datos.
 
 ## Fase RED
 
-PLACEHOLDER_RED
+Comandos lanzados ANTES del código de cada tarea, desde `services/partes-persistencia` (T1, T2) y
+desde la raíz (T3). Salida real filtrada a las líneas `E` y el resumen (`grep -E "^E  +|^FAILED|passed|failed"`); por el tope se quitan de T1 y T2 las líneas `FAILED` y las de detalle del diff (cada `E` es un fallo).
+
+**T1 · desempate** — `python -m pytest tests/test_f095_desempate_oficio.py -q -p no:cacheprovider`
+
+```
+E       AssertionError: assert ('OFICIAL', '...tegoria', 0.9) == ('GRUISTA', '...tegoria', 0.9)
+E       AssertionError: assert (9, 'auto_nombre', 1.0) == (10, 'auto_nombre', 1.0)
+E       AssertionError: assert ('AYUDANTE', 'auto_categoria') == ('ENCOFRADOR'...to_categoria')
+E       AssertionError: assert ('PEON', 'auto_categoria') == ('GRUISTA', 'auto_categoria')
+E       AssertionError: assert ('PEONES', 'auto_categoria') == ('ENCOFRADOR'...to_categoria')
+E       AssertionError: assert ('OPERARIO', 'auto_categoria') == ('GRUISTA', 'auto_categoria')
+E       ImportError: cannot import name 'GENERICOS' from 'application.services.partida_matcher' (C:\Users\pgris\PycharmProjects\partes-wt-f095\services\partes-persistencia\application\services\partida_matcher.py)
+7 failed, 20 passed in 0.54s
+```
+
+Una primera pasada daba además rojo «el nombre sigue ganando» por un fallo del test (nombres
+ficticios de 3 letras, que `_hits_nombre` no cuenta); se corrigió el test antes de escribir código y
+esta es la segunda pasada. Pasaban ya, como deben (no cambian): el orden `CI.1.x` (GRUISTA salía antes por casualidad), ALBAÑIL,
+OFICIAL, CAPATAZ, ENCARGADO, PEON y «el nombre sigue ganando». Tras T1: `27 passed` (28 con el test añadido tras la mutación).
+
+**T2 · congeladas** — `python -m pytest tests/test_f095_congeladas.py -q -p no:cacheprovider`
+
+```
+E       AssertionError: assert [{'registro_i...RUISTA', ...}] == []
+E       AssertionError: assert [{'registro_i...RUISTA', ...}] == []
+E       AssertionError: assert [{'registro_i...': None, ...}] == []
+E       AssertionError: assert [{'registro_i...RUISTA', ...}] == []
+E       AssertionError: assert [{'registro_i...': None, ...}] == []
+E       AssertionError: assert [{'registro_i...': None, ...}] == []
+E       AssertionError: assert ['CI.01.10', ...', 'CI.01.10'] == ['CI.01.10', ...', 'CI.01.10']
+7 failed, 4 passed in 3.13s
+```
+
+El último es el de punta a punta: la línea `registrado` pasaba de CI.01.09 a CI.01.10 (el hallazgo de
+la exploración). Tras T2: `11 passed`.
+
+**T3 · gemelo** (con sv3 ya cambiado y sv4 sin copiar) —
+`python -m pytest tests/test_f095_partida_matcher_gemelos.py -q -p no:cacheprovider`
+
+```
+E       AssertionError: partida_matcher.py de sv3 y sv4 han divergido: quien toque una copia cambia las dos en la misma feature (CLAUDE.md, F-095 D2)
+E       AssertionError: assert (PartidaMatch(partida=PartidaNodo(ide=9, padide=None, cod='CI.01.09', res='OFICIAL', tex=None, tipdes=0, cosindide=None..., capitulo_cod=None, categoria='CI', es_hoja=Tr
+FAILED tests/test_f095_partida_matcher_gemelos.py::test_f095_r3_las_dos_copias_son_byte_identicas
+FAILED tests/test_f095_partida_matcher_gemelos.py::test_f095_r3_las_dos_copias_desempatan_igual[CI.01.09-CI.01.10-partes-front]
+2 failed, 4 passed in 0.55s
+```
+
+Tras copiar: `6 passed` (7 con el de `CLAUDE.md`, añadido después).
 
 ## Evidencias
 
-PLACEHOLDER_EVID
+Números medidos el 2026-12-14 en esta copia, con la máquina compartida y muy cargada (otras
+campañas y suites de otros proyectos a la vez: los tiempos no son comparables con otras features).
+
+| Evidencia | Valor |
+|---|---|
+| Tests (`bash harness/init.sh`, sobre `384645f6` + la copia de sv4 aún sin commit) | raíz 2.638 passed, 50 skipped; sv1 81; sv2 622 (1 skipped); sv3 3.367 (2 skipped); sv4 4.605 (1 skipped); sv5 2.024 (1 skipped). 0 fallos |
+| Tiempo de las suites | raíz 2.432 s (con cobertura), sv1 39 s, sv2 77 s, sv3 68 s, sv4 1.074 s, sv5 32 s |
+| Cobertura de líneas cambiadas | `PUERTA COBERTURA: 100.0% de 18 líneas cambiadas cubiertas (18/18, umbral 90%)` |
+| Mutación (`python -m harness.mutacion --feature F-095 --workers 3`) | 29 generados, 9 candidatos (uno por línea, campaña completa), **4 muertos, 5 supervivientes**, 0 timeouts, 5.262 s. Detalle en `progress/mutacion_F-095.md` |
+| Supervivientes | 3 huecos reales en la copia de sv4 (`:125`, `:173`, `:177`): la suite de sv4 no tenía tests del desempate. Cerrados con la copia del test en sv4 y un test nuevo en las dos copias; **reproducidos a mano**: con cada mutación, 8, 1 y 1 fallos; sin ella, 28 passed. 2 **equivalentes** (`:146` en sv3 y sv4, valor inicial de `mejor_especifico` que la primera hoja siempre sobrescribe): **necesitan la aceptación del humano** (rigor `critico`) |
+| Capa e2e | `CAPA E2E: N/A (ningún servicio declara el bloque e2e)` |
+
+La campaña no se ha repetido con `--incremental` tras los tests nuevos: el de sv4 tarda ~1.400 s de
+línea base por worker con la máquina así, y la reproducción a mano ya demuestra que los tres mueren.
+Si el líder quiere el número de la campaña, `python -m harness.mutacion --feature F-095 --incremental`.
+
+`bash harness/init.sh` final, tras el último commit: ver la línea al pie.
