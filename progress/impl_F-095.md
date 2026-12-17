@@ -216,7 +216,4 @@ La campaña no se ha repetido con `--incremental` tras los tests nuevos: el de s
 línea base por worker con la máquina así, y la reproducción a mano ya demuestra que los tres mueren.
 Si el líder quiere el número de la campaña, `python -m harness.mutacion --feature F-095 --incremental`.
 
-`bash harness/init.sh` final sobre `12256b1f` (2026-12-17): **ENTORNO LISTO**, código 0. Raíz
-2.638 passed, 50 skipped (3.658 s); sv1–sv5 en verde (caché: verde del 2026-12-14 sobre el mismo
-código); `PUERTA COBERTURA` 100 % (18/18), `PUERTA TAMAÑO` 212/220, carril y e2e N/A. Este párrafo
-es el único cambio posterior (solo el informe).
+`bash harness/init.sh` final tras la review 1: PENDIENTE_INIT
