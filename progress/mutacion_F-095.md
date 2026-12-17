@@ -56,6 +56,8 @@ Origen del diff: **rama** (`fbd54a6f170bc6c6e6f815d14b0082cfcbf3f4ae` .. `featur
 - Cada mutante con la **suite entera**, como en la 1.9.0: la selección de tests está apagada por defecto (en la suite del propio arnés costó más de lo que ahorró). Se enciende con `--con-seleccion` en la orden o con `mutacion.seleccion_de_tests: true` en `harness/rigor.local.json`; la orden manda sobre la clave.
 
 
+> **2026-12-17: el humano acepta («ok») como equivalentes los dos supervivientes de `partida_matcher.py:146` (sv3 y sv4).**
+
 ## Supervivientes
 
 Cada superviviente es una línea que ningún test comprueba de verdad, o una mutación equivalente. Distinguirlo es trabajo del implementer: ningún análisis puede quedarse sin completar al cerrar la feature.
