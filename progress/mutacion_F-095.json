@@ -1,0 +1,101 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-095",
+ "sha": "384645f62f1c18c95fe7998f8bb34bbec16d8fcc",
+ "nivel": "critico",
+ "regla": {
+  "por_linea": true,
+  "fraccion": 0.6,
+  "suelo": 100,
+  "techo": 300,
+  "origen": "nivel"
+ },
+ "semilla": 20261030,
+ "generados": 29,
+ "candidatos": 9,
+ "evaluados": [
+  {
+   "fichero": "services/partes-front/application/services/partida_matcher.py",
+   "linea": 125,
+   "col": 11,
+   "operador": "not",
+   "original": "if not _token_en(t, genericos)",
+   "mutado": "if _token_en(t, genericos)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/application/services/partida_matcher.py",
+   "linea": 146,
+   "col": 23,
+   "operador": "booleano",
+   "original": "mejor_especifico = False",
+   "mutado": "mejor_especifico = True",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/application/services/partida_matcher.py",
+   "linea": 173,
+   "col": 44,
+   "operador": "entero",
+   "original": "clave = (score, 1 if exacto else 0, 1 if especifico else 0,",
+   "mutado": "clave = (score, 1 if exacto else 0, 2 if especifico else 0,",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/application/services/partida_matcher.py",
+   "linea": 177,
+   "col": 12,
+   "operador": "entero",
+   "original": "1 if mejor_exacto else 0, 1 if mejor_especifico else 0,",
+   "mutado": "2 if mejor_exacto else 0, 1 if mejor_especifico else 0,",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_conciliador.py",
+   "linea": 219,
+   "col": 15,
+   "operador": "negacion",
+   "original": "if r.get(\"congelada\"):",
+   "mutado": "if not r.get(\"congelada\"):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_matcher.py",
+   "linea": 125,
+   "col": 11,
+   "operador": "not",
+   "original": "if not _token_en(t, genericos)",
+   "mutado": "if _token_en(t, genericos)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_matcher.py",
+   "linea": 146,
+   "col": 23,
+   "operador": "booleano",
+   "original": "mejor_especifico = False",
+   "mutado": "mejor_especifico = True",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_matcher.py",
+   "linea": 173,
+   "col": 41,
+   "operador": "entero",
+   "original": "clave = (score, 1 if exacto else 0, 1 if especifico else 0,",
+   "mutado": "clave = (score, 1 if exacto else 1, 1 if especifico else 0,",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-persistencia/application/services/partida_matcher.py",
+   "linea": 177,
+   "col": 35,
+   "operador": "entero",
+   "original": "1 if mejor_exacto else 0, 1 if mejor_especifico else 0,",
+   "mutado": "1 if mejor_exacto else 1, 1 if mejor_especifico else 0,",
+   "veredicto": "muerto"
+  }
+ ]
+}

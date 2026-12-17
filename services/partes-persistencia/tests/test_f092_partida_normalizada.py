@@ -296,16 +296,18 @@ def test_f092_r10_manual_no_se_toca() -> None:
     assert _conciliador().casar([_reg(4, "CT.1.8", metodo="manual")]) == []
 
 
+# F-095 (D3 a): `casar` ya no toca las congeladas en ningun paso, asi que
+# R9 se cumple sin update: la linea se queda con lo que tiene ('sin' sigue
+# 'sin'; la casada por forma conserva su partida). De punta a punta, abajo.
+
 def test_f092_r9_registrada_y_sin_sigue_sin() -> None:
-    [u] = _conciliador().casar([_reg(5, "CT. 1. 8", congelada=True,
-                                     partida_ide=None)])
-    assert u["partida_match_method"] == "sin" and u["partida_ide"] is None
+    assert _conciliador().casar([_reg(5, "CT. 1. 8", congelada=True,
+                                      partida_ide=None)]) == []
 
 
 def test_f092_r9_congelada_casada_por_forma_conserva() -> None:
-    [u] = _conciliador().casar([_reg(6, "CT. 1. 8", metodo="parte",
-                                     congelada=True, partida_ide=18)])
-    assert u["partida_ide"] == 18 and u["partida_match_method"] == "parte"
+    assert _conciliador().casar([_reg(6, "CT. 1. 8", metodo="parte",
+                                      congelada=True, partida_ide=18)]) == []
 
 
 def test_f092_r9_sin_claves_de_congelacion_no_esta_congelada() -> None:
