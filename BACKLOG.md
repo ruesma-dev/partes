@@ -3,13 +3,11 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **89 features**, 20 abiertas y 69 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 12 en Backlog y 69 en Done.
+Resumen: **89 features**, 20 abiertas y 69 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 6 en To do, 12 en Backlog y 69 en Done.
 
 ## Review
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-095 | El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA | reviewer | sin spec; PARADA 1 aprobada 2026-12-14 (D1 b, D2 a, D3 a, D4 a, más lista de equivalentes); exploración en progress/explore_F-095.md | 1 | critico | `feature/F-095-desempate-gruista` |
+_Nada esperando revisión._
 
 ## Blocked
 
@@ -17,7 +15,9 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-_Ninguna feature en implementación._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-095 | El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA | implementer | sin spec; PARADA 1 aprobada 2026-12-14 (D1 b, D2 a, D3 a, D4 a, más lista de equivalentes); exploración en progress/explore_F-095.md | 1 | critico | `feature/F-095-desempate-gruista` |
 
 ## Spec aprobada
 
@@ -159,7 +159,7 @@ Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la ot
 
 ### F-095 · El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA
 
-estado **en QA / revisión** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-095-desempate-gruista`
+estado **en curso** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-095-desempate-gruista`
 
 **Spec**: sin spec; PARADA 1 aprobada 2026-12-14 (D1 b, D2 a, D3 a, D4 a, más lista de equivalentes); exploración en progress/explore_F-095.md
 

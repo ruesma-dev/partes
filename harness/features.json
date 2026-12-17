@@ -1499,7 +1499,7 @@
       "priority": 1,
       "rigor": "critico",
       "sdd": false,
-      "status": "in_review",
+      "status": "in_progress",
       "spec": "sin spec; PARADA 1 aprobada 2026-12-14 (D1 b, D2 a, D3 a, D4 a, más lista de equivalentes); exploración en progress/explore_F-095.md",
       "branch": "feature/F-095-desempate-gruista",
       "description": "Pedida por el humano el 2026-12-14 («da de alta las mejoras sin IA y deja la otra en espera»), a propuesta de la medida de F-093 (progress/spec_F-093.md). De las 13 líneas casadas por categoría corregidas a mano en toda la historia, 8 son «OFIC.1ª GRUISTA» casada con la hoja OFICIAL en vez de GRUISTA (0692): las dos hojas empatan en `match_partida` (sv3 application/services/partida_matcher.py) y gana la que sale antes. SE PIDE: que en ese empate gane la hoja del oficio específico (GRUISTA) sobre la genérica (OFICIAL). A DECIDIR EN LA PARADA 1: si la regla es solo para GRUISTA o general (el oficio específico gana al rango genérico OFICIAL/PEÓN/AYUDANTE), medida sobre las líneas actuales para que no cambie ninguna otra partida que nadie haya corregido; y por qué esas líneas no casaron por nombre cuando la hoja GRUISTA lleva hoy el nombre del trabajador. OJO: partida_matcher.py existe también en sv4 (services/partes-front/application/services/partida_matcher.py) y NO está en la lista cerrada de duplicados de CLAUDE.md: averiguar qué usa sv4 de él y proponer al humano qué hacer antes de tocarlo. FUERA: el empate CAPATAZ entre dos hojas que solo distingue el nombre (no hay dato para resolverlo), IA (F-093), líneas congeladas o manuales.",
