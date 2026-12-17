@@ -166,3 +166,18 @@ def test_f095_r1_a_igual_rol_exacto_gana_mas_nombre() -> None:
     m = match_partida("CAPATAZ", "ANTONIA PRUEBAS", hojas)
     assert m is not None
     assert (m.partida.ide, m.metodo, m.score) == (3, "auto_nombre", 1.0)
+
+
+@pytest.mark.parametrize("categoria", ["OFIC. 1ª ALBAÑIL", "OFIC.1ª GRUISTA"])
+def test_f095_r1_empate_entre_dos_genericas_gana_la_primera(
+    categoria: str,
+) -> None:
+    """Dos hojas genericas (ninguna especifica) empatadas: sigue ganando la
+    primera por orden de codigo, como antes de F-095."""
+    hojas = _orden([
+        _hoja(8, "CI.01.08", "OFICIAL (REMATES)"),
+        _hoja(9, "CI.01.09", "OFICIAL (ESTRUCTURA)"),
+    ])
+    m = match_partida(categoria, None, hojas)
+    assert m is not None
+    assert (m.partida.ide, m.metodo, m.score) == (8, "auto_categoria", 0.9)

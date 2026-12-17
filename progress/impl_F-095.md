@@ -28,7 +28,7 @@ se consume, así que `azure-apps/partes.md` no se toca.
 - `services/partes-front/application/services/partida_matcher.py`: copia idéntica.
 - `services/partes-persistencia/application/services/partida_conciliador.py`: `if r.get("congelada"):
   continue` en `casar`; docstrings.
-- `services/partes-persistencia/tests/test_f095_desempate_oficio.py` (nuevo, 28 tests) y su copia
+- `services/partes-persistencia/tests/test_f095_desempate_oficio.py` (nuevo, 30 tests) y su copia
   `services/partes-front/tests/test_f095_desempate_oficio.py` (sv4, añadida tras la mutación).
 - `services/partes-persistencia/tests/test_f095_congeladas.py` (nuevo, 11 tests).
 - `tests/test_f095_partida_matcher_gemelos.py` (nuevo, 7 tests).
@@ -133,11 +133,18 @@ nada guardado, solo evitar cambios futuros. Ninguna operación sobre datos.
 
 ## Pendiente
 
-- Verificaciones MANUAL: ninguna nueva. Tras desplegar sv3, la siguiente ingesta debería dejar las
-  13 libres de la 0730 en CI.01.10 y las 13 registradas en CI.01.09; se comprueba con un SELECT de
-  esos ids. sv4 no necesita prueba manual (el alta manual usa el mismo matcher, cubierto por el
+- Verificación MANUAL M1 (review 1): tras desplegar sv3 y una ingesta, las 13 libres de la 0730 en
+  CI.01.10 y las 13 registradas en CI.01.09. El SELECT exacto, en `progress/current.md`. sv4 no necesita prueba manual (el alta manual usa el mismo matcher, cubierto por el
   gemelo).
 - Nada en `azure-apps` ni en `arnes-base` (cambio propio del proyecto).
+
+## Review 1 (CHANGES_REQUESTED, 2026-12-17)
+
+- Test nuevo en las dos copias, `test_f095_r1_empate_entre_dos_genericas_gana_la_primera`: dos hojas
+  OFICIAL empatadas siguen resolviéndose por la primera. Cierra el mutante `:173` `else 0` → `else 1`
+  (fuera de la muestra): con él, 2 fallos en sv3 y 2 en sv4; sin él, 30 passed. En
+  `progress/mutacion_F-095.md`. Producción sin cambios.
+- MANUAL M1 con su SELECT en `progress/current.md`.
 
 ## Fase RED
 

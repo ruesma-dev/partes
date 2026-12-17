@@ -30,6 +30,9 @@ Feature activa: **F-095** (in_progress desde 2026-12-14, copia `partes-wt-f095`)
 - Implementer (2026-12-14, copia `partes-wt-f095`): T1 desempate `especifico` en sv3, T2 congeladas fuera de `casar`, T3 copia sv4 + test gemelo + `CLAUDE.md`, T4 medida y mutación. Informe en `progress/impl_F-095.md`.
   - Lista de equivalentes: **no se añade**. Ningún caso medido (todas las categorías vivas casan con la hoja de su misma palabra; no hay GRUERO ni en líneas ni en hojas). Detalle en el informe.
   - Mutación: 9 mutantes, 4 muertos, 5 supervivientes; 3 cerrados con tests (copia del test en sv4) y 2 equivalentes (`:146`) que necesitan la aceptación del humano. `progress/mutacion_F-095.md`.
+  - **MANUAL M1 (líder, solo lectura)**, tras desplegar sv3 y pasar una ingesta, en la base `partes`:
+    `SELECT r.id, r.sigrid_estado, r.partida_cod, r.partida_match_method FROM parte_registros r WHERE r.id IN (24454,24455,24458,24459,25086,25087,25088,25089,25090,25091,25092,25732,26241,25528,25529,25530,25730,25731,26106,26107,26108,26109,26237,26238,26239,26242) ORDER BY r.id;`
+    Esperado: las 13 registradas (24454, 24455, 24458, 24459, 25086–25092, 25732, 26241) siguen en `CI.01.09`; las 13 libres (25528–25530, 25730, 25731, 26106–26109, 26237–26239, 26242) pasan a `CI.01.10`, `auto_categoria`. Si alguna libre ha pasado a congelada antes de la ingesta, se queda donde esté.
   - F-092 R9: dos tests adaptados (`casar` ya no devuelve update para la congelada; el resultado, que conserve lo que tiene, es el mismo). No es conflicto: D3 a es más estricto que R9.
 
 ## F-092 · done 2026-12-12

@@ -115,6 +115,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 > Por qué ningún test lo caza: **mutante equivalente**, el mismo razonamiento que el nº 2 sobre la copia de sv3 (la primera hoja entra siempre por `mejor is None` y sobrescribe el valor inicial). Comprobado a mano: con la mutación, `python -m pytest tests/test_f095_desempate_oficio.py -q` desde `services/partes-persistencia` da `28 passed`.
 > Decisión: equivalente justificado; sin test.
 
+## Hueco cerrado fuera de la muestra (review 1)
+
+El reviewer señaló que el mutante `partida_matcher.py:173` `1 if especifico else 0` → `1 if especifico else 1` (no sorteado: uno por línea) sobreviviría: ningún test tenía dos hojas genéricas empatadas. Test nuevo en las dos copias, `test_f095_r1_empate_entre_dos_genericas_gana_la_primera` («OFIC. 1ª ALBAÑIL» y «OFIC.1ª GRUISTA» con «OFICIAL (REMATES)» `CI.01.08` y «OFICIAL (ESTRUCTURA)» `CI.01.09`: gana `CI.01.08`). Reproducido a mano el 2026-12-17 (mutación aplicada, `python -m pytest tests/test_f095_desempate_oficio.py -q -rf`, fichero restaurado): **sv3 `2 failed, 28 passed`; sv4 `2 failed, 28 passed`**, los dos parámetros del test nuevo. Sin mutación, `30 passed` en cada copia. La campaña no se repite: el código de producción no cambia.
+
 ## No muertos: código de salida
 
 | Fichero:línea | Operador | Veredicto | Código |
