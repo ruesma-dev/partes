@@ -47,6 +47,7 @@ Feature activa: ninguna. Última cerrada: **F-095** (2026-12-17, OK del humano a
 - **T25 / M4 hecha (humano, 2026-12-20)**: grupo `ag-partes-avisos` activo con 1 destinatario (no es el buzón de partes) y las tres reglas activas (`partes-sv1-reinicios`, `partes-sv1-ciclos-fallidos`, `partes-sv3-sin-pdf`). Comprobado por el líder con `az monitor` (solo lectura).
 - **T26 / M5 hecha (humano, 2026-12-20)**: reinicio de `psql-albaranes-rs9k2` a las 10:04 UTC. Comprobado por el líder: `max_connections` = 350 en vigor (sin reinicio pendiente) y ningún error de conexión en los logs de sv1, sv4 y sv5 después del reinicio. Domingo: solo había sesiones de `partes` y de mantenimiento de Azure; las demás bases se reconectan al usarse.
 - Siguen pendientes las MANUAL T21, T24 y T27.
+- **F-095 M1 hecha (líder, solo lectura, 2026-12-20)** sobre los 26 ids de la 0730: las 13 libres en GRUISTA (`auto_categoria`); de las 13 que se dieron por congeladas, las 9 `registrado` siguen en OFICIAL y las 4 `borrado_sigrid` (25091, 25092, 25732 y 26241) pasaron a GRUISTA, lo correcto porque `borrado_sigrid` no congela (F-024). Ningún cambio a mano en `undo_log` sobre ellas. Reparto 3 (0678, 18-11) `obsoleto` desde el 2026-12-17 11:54 UTC: la 0678 ya se puede aprobar.
 
 ## F-092 · implementer 2026-12-11 (copia `partes-wt-f092`, rama `feature/F-092-entrada-de-partes-robusta`)
 
