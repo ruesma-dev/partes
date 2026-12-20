@@ -43,7 +43,10 @@ Feature activa: ninguna. Última cerrada: **F-095** (2026-12-17, OK del humano a
 - 2026-12-13 08:24–08:48: Graph respondió 503 `ErrorMailboxStoreUnavailable` (buzón de Microsoft caído); sv1 reintentó y siguió solo.
 - El humano acepta («k») el superviviente de `partida_conciliador.py:129` como equivalente y la integración en `dev`.
 - `init.sh` en verde sobre `d5ff658b`, con `dev` dentro. Sin desplegar: un solo despliegue, sv2 y después sv3 (con F-090).
-- Siguen pendientes las MANUAL de abajo (T21, T24–T27).
+- 2026-12-18: sv3 y sv4 `r20261218092119` desplegadas por el humano con F-095; arranque sin errores.
+- **T25 / M4 hecha (humano, 2026-12-20)**: grupo `ag-partes-avisos` activo con 1 destinatario (no es el buzón de partes) y las tres reglas activas (`partes-sv1-reinicios`, `partes-sv1-ciclos-fallidos`, `partes-sv3-sin-pdf`). Comprobado por el líder con `az monitor` (solo lectura).
+- **T26 / M5 hecha (humano, 2026-12-20)**: reinicio de `psql-albaranes-rs9k2` a las 10:04 UTC. Comprobado por el líder: `max_connections` = 350 en vigor (sin reinicio pendiente) y ningún error de conexión en los logs de sv1, sv4 y sv5 después del reinicio. Domingo: solo había sesiones de `partes` y de mantenimiento de Azure; las demás bases se reconectan al usarse.
+- Siguen pendientes las MANUAL T21, T24 y T27.
 
 ## F-092 · implementer 2026-12-11 (copia `partes-wt-f092`, rama `feature/F-092-entrada-de-partes-robusta`)
 

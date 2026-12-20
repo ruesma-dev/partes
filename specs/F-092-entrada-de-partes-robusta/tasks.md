@@ -36,7 +36,7 @@ repiten sobre esa corrección; en T21, «C1.8» de la 0721 no desaparece.
 - T22: retirada el 2026-12-11 (el humano: ya lo han hecho a mano); M1 no se hace
 - T23: retirada como tarea el 2026-12-11; el parte 9b19671c y la línea 26190 quedan a criterio del humano en el portal, y las 8 fotos de la cola de fallidos no se reencolan
 - [ ] T24: M3, forma de `GRAPH-KEY` sin subir nada  |  Verificación: MANUAL (humano): `.\add_secrets_partes.ps1 -Solo GRAPH-KEY -SoloValidar` con el JSON bueno y con el mismo sin comillas
-- [ ] T25: M4, alertas: la prueba de la consulta sobre el 2026-12-11 está hecha (la regla habría saltado); falta la simulación y el alta  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M4
-- [ ] T26: M5, reinicio del servidor compartido cuando lo decida el humano (el parámetro a 350 lo lanza el líder), valor en vigor y aplicaciones conectadas; vuelta atrás a 50  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M5
+- [x] T25 (hecha 2026-12-20, humano; comprobada por el líder): M4, alertas: la prueba de la consulta sobre el 2026-12-11 está hecha (la regla habría saltado); falta la simulación y el alta  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M4
+- [x] T26 (hecha 2026-12-20, humano; 350 en vigor, comprobado por el líder): M5, reinicio del servidor compartido cuando lo decida el humano (el parámetro a 350 lo lanza el líder), valor en vigor y aplicaciones conectadas; vuelta atrás a 50  |  Verificación: MANUAL (humano): comandos de `progress/spec_F-092.md` §M5
 - [ ] T27: M6, tras desplegar sv2 → sv3: una foto `.jpeg` y otra `.png` en la obra 0404  |  Verificación: MANUAL (humano): pasos de `progress/spec_F-092.md` §M6
 - [x] T28: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`
