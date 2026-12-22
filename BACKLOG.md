@@ -31,7 +31,7 @@ _Ninguna feature en implementación._
 | F-094 | Partida leída buscada en el presupuesto de la obra gemela cuando la obra del parte no tiene hojas | sin spec | 1 | critico | `feature/F-094-partida-de-la-obra-gemela` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
-| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | sin spec | 2 | critico | `feature/F-096-papelera-anula-reparto` |
+| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | en redacción (spec-author), pedida por el humano el 2026-12-22: «Lanza spec de las 2» | 2 | critico | `feature/F-096-papelera-anula-reparto` |
 | F-070 | sv3: un parte no sustituye a otro del mismo PDF | sin spec | 3 | critico | `feature/F-070-reemplazo-no-mismo-pdf` |
 | F-071 | Fecha de un parte incoherente con las páginas vecinas del mismo PDF o incompleta | sin spec | 4 | estandar | `feature/F-071-fecha-coherente-paginas` |
 
@@ -177,9 +177,9 @@ Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678
 
 ### F-096 · Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella
 
-estado **to do (comprometida)** · prioridad 2 · rigor `critico` · SDD no · rama `feature/F-096-papelera-anula-reparto`
+estado **to do (comprometida)** · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-096-papelera-anula-reparto`
 
-**Spec**: sin spec
+**Spec**: en redacción (spec-author), pedida por el humano el 2026-12-22: «Lanza spec de las 2»
 
 Pedida por el humano el 2026-12-17 («hazlo»). Caso real: el 18-11 un capataz figuraba en la 0678 (10 h, registrada: 8 normales omitidas por mensual y 2 extra en Sigrid) y en la 0721 (9 h, línea sin renglón, casada solo por nombre; era un error). La conciliación de sv3 dejó el 30-11 un reajuste de reparto (F-046, reparto_pendiente id 3) que subía las extra de la 0678 de 2 a 6. El 17-12 se mandaron a la papelera las líneas de la 0721, pero el reajuste siguió `pendiente`: solo caduca en la siguiente pasada de sv3, que corre cuando entra otro parte. Mientras tanto, el aviso aparece al aprobar la 0678 y, si alguien pulsa «Aplicar», sv5 sube en Sigrid unas extra que ya no corresponden. SE PIDE: que mandar a la papelera (o borrar) una línea que pertenece al grupo de un reparto vivo (pendiente; no aplicando ni aplicado) lo deje sin efecto al momento, o que el portal lo recalcule o lo oculte, sin esperar a la siguiente ingesta. A DECIDIR EN LA PARADA 1: dónde se hace (sv4 al borrar, pidiendo el recálculo seguido de sv3 que ya existe, o marcándolo obsoleto directamente); qué pasa al restaurar la línea de la papelera; y si «Aplicar» debe además comprobar la firma del grupo antes de llamar a sv5. Revisar `reparto_aviso.py` y `app.py` (F-046) de sv4, `_guardar_repartos` y `decidir_grupo` de sv3. FUERA: cambiar el reparto ponderado (F-045) y el reajuste ya aplicado.
 
