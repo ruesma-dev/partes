@@ -1,0 +1,29 @@
+<!-- specs/F-096-papelera-anula-reparto/tasks.md -->
+# F-096 · Tareas
+
+Rama `feature/F-096-papelera-anula-reparto` (desde `dev`), copia `partes-wt-f096`. Rigor crítico:
+fase RED por tarea de código, cobertura de lo tocado y campaña de mutación con cero
+supervivientes sin justificar. Un commit por tarea (`F-096 Tn: …`). Las tareas siguen la opción
+recomendada de D1–D7 (`design.md` §9); si el humano decide otra, el líder enmienda antes de T1.
+Tests sin red ni base real (SQLite de `dobles.py` y `RepositorioFake`), salvo M2.
+
+- [ ] T1: sv3 tests RED de la foto (R20, R22, R24: `_cambios_reparto` con ajuste y sin él, `_enriquecer` la conserva, firma y decisión intactas) en `services/partes-persistencia/tests/test_f096_foto.py`  |  Verificación: `cd services/partes-persistencia && python -m pytest tests/test_f096_foto.py -q` falla
+- [ ] T2: sv3 `foto` en `_cambios_reparto` y conservada en `_enriquecer` (design §5)  |  Verificación: `cd services/partes-persistencia && python -m pytest tests/test_f096_foto.py -q` pasa
+- [ ] T3: sv3 test RED de integración R21 (pasada con `RepositorioFake`: foto = lo escrito) en `test_f096_foto.py`  |  Verificación: el test nuevo falla y, tras ajustar T2 si hace falta, pasa
+- [ ] T4: sv3 tests RED de la guarda R23 (línea de `ids_grupo` en la papelera o de parte inactivo ⇒ no nace, WARNING y `descartados`) en `services/partes-persistencia/tests/test_f096_guardar.py`  |  Verificación: `cd services/partes-persistencia && python -m pytest tests/test_f096_guardar.py -q` falla
+- [ ] T5: sv3 guarda en `guardar_repartos` (repositorio y `RepositorioFake`) y contador `repartos_descartados` en `conciliar_todos`  |  Verificación: `cd services/partes-persistencia && python -m pytest tests -q` pasa (F-045 y F-046 sin tocar)
+- [ ] T6: sv4 tests RED puros de `repartos_afectados` y `diferencia_foto` (R4, R5, R16, R19: sin import de sv3 ni firma) en `services/partes-front/tests/test_f096_reparto_aviso.py`  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_reparto_aviso.py -q` falla
+- [ ] T7: sv4 `ESTADOS_ANULABLES`, `RepartoEnCursoError`, `repartos_afectados`, `diferencia_foto` en `reparto_aviso.py`  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_reparto_aviso.py -q` pasa
+- [ ] T8: sv4 tests RED de anulación por acción (R1–R3, R5–R9: las ocho rutas de R2, CAS, `aplicando` ⇒ 409 sin escribir, bloqueo pedido por espía, `resultado.anulado`, vaciar no toca) en `services/partes-front/tests/test_f096_anular.py`  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_anular.py -q` falla
+- [ ] T9: sv4 `_anular_por_salida` y su llamada (con bloqueo) en `borrar_linea`, `delete_document`, `soft_delete_obra`, `soft_delete_worker`, `_deshacer_creadas`, `_deshacer_reactivados` y los dos borrados definitivos  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_anular.py tests/test_f061_borrado.py tests/test_f061_papelera.py tests/test_f089_deshacer.py -q` pasa
+- [ ] T10: sv4 tests RED de rutas (R10, R11, R13, R14: recálculo `anula_reparto` compartido/suelto/ninguno, deshacer sin segundo pedido, respuestas, editar no anula, restaurar no resucita) en `test_f096_anular.py`  |  Verificación: los tests nuevos fallan
+- [ ] T11: sv4 `MOTIVO_ANULA_REPARTO` y las rutas de `app.py` (design §4)  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_anular.py tests/test_f061_portal.py tests/test_f089_rutas.py -q` pasa
+- [ ] T12: sv4 tests RED de «Aplicar» (R15–R18: una sola sesión y un `commit`, bloqueo antes de comprobar, foto distinta ⇒ 409 sin sv5, sin foto ⇒ WARNING y F-046, los dos órdenes de la carrera con espías) en `services/partes-front/tests/test_f096_aplicar.py`  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_aplicar.py -q` falla
+- [ ] T13: sv4 `iniciar_aplicacion` en una transacción bloqueada con la foto  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_aplicar.py tests/test_f046_aplicar.py tests/test_f046_t22_bordes.py -q` pasa
+- [ ] T14: sv4 test del caso real (R12) en `test_f096_caso_real.py` y `test_f096_carrera_pg.py` (R18 contra PostgreSQL real, se salta sin `PG_TEST_URL`)  |  Verificación: `cd services/partes-front && python -m pytest tests/test_f096_caso_real.py -q` pasa; el de PG se salta
+- [ ] T15: docstring de estados en las dos copias de `orm_models.py` (R26) y documentación (R27): `docs/ARCHITECTURE.md`, `docs/referencia/partes-proyecto.md` §5.5 ter y, con `git -C ../azure-apps pull --rebase` antes y commit aparte allí, `azure-apps/partes.md`  |  Verificación: `python -m pytest tests/test_f010_orm_models_gemelos.py -q` pasa; `git -C ../azure-apps log -1 --stat` solo con `partes.md`
+- [ ] T16: R25 y R28: suites completas de sv3 y sv4 y de la raíz (F-024, F-045, F-046, F-061, F-089 sin tocar) y búsqueda de nombres o DNIs en los ficheros nuevos  |  Verificación: `cd services/partes-persistencia && python -m pytest tests -q`, `cd services/partes-front && python -m pytest tests -q` y `python -m pytest tests -q` (raíz) pasan
+- [ ] T17: campaña de mutación sobre lo tocado (rigor crítico), informe en `progress/mutacion_F-096.md`  |  Verificación: cero supervivientes sin justificación escrita para el humano
+- [ ] T18: MANUAL M2 (humano, PostgreSQL local): `cd services/partes-front; $env:PG_TEST_URL = "postgresql://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest tests/test_f096_carrera_pg.py -q`  |  Verificación: MANUAL (humano): pasa, dos órdenes × 20 repeticiones
+- [ ] T19: MANUAL M1 y M4 (líder, solo lectura, tras desplegar sv3 y sv4) y M3 opcional (humano), comandos en `design.md` §10  |  Verificación: MANUAL (humano): resultados anotados en `progress/current.md`
+- [ ] T20: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` termina en verde
