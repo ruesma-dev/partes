@@ -62,6 +62,7 @@ borrado; guardar los filtros en la sesión (F-064): la URL ya los conserva al re
 
 ## Verificaciones MANUAL (detalle y comandos en `design.md` §9)
 
+- **M0 HECHA por el líder el 2026-12-22 (solo lectura, producción)**: 0 partes en la papelera y 80 líneas sueltas en 5 obras (0713: 35, 0720: 23, 0692: 13, 0721: 8, 0704: 1). Muy por debajo del tope de 5000: D3 no cambia.
 - **M0** (líder, solo lectura, antes de T1): recuento de la papelera de producción por obra
   (partes y líneas sueltas). Si pasa de 5000, se revisa D3.
 - **M1** (humano, en local): se siembran dos obras y una línea `registrado`. Se filtra por una
