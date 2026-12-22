@@ -27,7 +27,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
-| F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | sin spec | 1 | critico | `feature/F-091-papelera-con-filtros` |
+| F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | en redacción (spec-author), pedida por el humano el 2026-12-22: «Lanza spec de las 2» | 1 | critico | `feature/F-091-papelera-con-filtros` |
 | F-094 | Partida leída buscada en el presupuesto de la obra gemela cuando la obra del parte no tiene hojas | sin spec | 1 | critico | `feature/F-094-partida-de-la-obra-gemela` |
 | F-081 | Editar desde el portal líneas ya registradas en Sigrid (sin borrar: borrar es dejarla a 0) | sin spec | 2 | critico | `feature/F-081-editar-lineas-registradas` |
 | F-087 | «Sincronizar con Sigrid» enseña el nombre del trabajador en cada línea | sin spec | 2 | express | `feature/F-087-sincronizar-nombre-del-recurso` |
@@ -133,9 +133,9 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-091 · La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve
 
-estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD no · rama `feature/F-091-papelera-con-filtros`
+estado **to do (comprometida)** · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-091-papelera-con-filtros`
 
-**Spec**: sin spec
+**Spec**: en redacción (spec-author), pedida por el humano el 2026-12-22: «Lanza spec de las 2»
 
 Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi obra» y, tras la PARADA 1, «d2 vaciar, limpia lo que haya en la vista, si esta filtrado por algo, solo vacia eso. añade filtros para otras columnas». Hoy /papelera lo enseña todo junto y «Vaciar papelera» (POST /api/papelera/vaciar, vaciar_papelera) borra definitivamente lo de todas las obras. SE HACE (solo sv4: parte_repository.py, web/app.py, papelera.html, app.js y tests): (1) filtros combinables por obra (con «Sin obra»), fecha, trabajador, tipo y quién lo borró; «mi obra» es la que se elige en el filtro, no hay obra asignada a cada usuario. (2) «Vaciar» borra solo lo que se ve: la pantalla manda los ids visibles de partes y de líneas y el servidor borra esos y ninguno más, comprobando que cada uno sigue en la papelera; lo que entre en ella después de cargar la página no se borra. El aviso dice cuántos partes y cuántas líneas se borran y con qué filtros. (3) Un filtro por una columna que una tabla no tiene (trabajador y tipo, en la de partes) deja esa tabla vacía, para que no se borren partes que el filtro no ha mirado. Un parte borrado cuenta en la obra del parte. Se conserva la regla de hoy: lo que sigue en Sigrid se omite y se cuenta (F-004 R12, F-019 R16), y el parte retirado que se queda sin filas se borra (F-061 R9), limitado a los partes de las líneas vaciadas. Rigor critico: disparador 2 de CHECKPOINTS.md, borrado definitivo en la base de producción. FUERA: permisos por usuario y cambios en restaurar o en eliminar uno a uno.
 
