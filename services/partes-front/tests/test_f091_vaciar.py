@@ -532,6 +532,31 @@ def test_f091_r21_bloquea_partes_y_despues_lineas(monkeypatch) -> None:
     ]
 
 
+def test_f091_r21_linea_que_cambio_de_parte_antes_del_bloqueo(
+        monkeypatch) -> None:
+    """Entre la lectura del paso 1 y el bloqueo, la línea pasa a otro
+    parte: ese parte no está bloqueado, así que no se toca (desfasado)."""
+    from sqlalchemy import update
+    fabrica, repo, ids = _papelera_dos_obras()
+    _partes, lineas = _pedidos(repo)
+    pedida = [(rid, f) for rid, f in lineas if rid == ids["suelta_a"]]
+    original = ParteReviewRepository._bloquear_documentos
+
+    def _mover_y_bloquear(self, session, ids_):
+        session.execute(update(ParteRegistroOrm)
+                        .where(ParteRegistroOrm.id == ids["suelta_a"])
+                        .values(document_id="act-b"))
+        return original(self, session, ids_)
+
+    monkeypatch.setattr(ParteReviewRepository, "_bloquear_documentos",
+                        _mover_y_bloquear)
+    res = repo.vaciar_papelera(partes=[], lineas=pedida, filtro=SIN)
+    assert res == {"documentos": 0, "registros": 0, "omitidos": 0,
+                   "desfasados": 1}
+    reg = _reg(fabrica, ids["suelta_a"])
+    assert reg is not None and reg.deleted_at_utc is not None
+
+
 def test_f091_r21_bloque_por_defecto_de_mil() -> None:
     assert ParteReviewRepository.BLOQUE_BLOQUEO == 1000
 
