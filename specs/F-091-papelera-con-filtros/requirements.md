@@ -89,7 +89,8 @@ líneas vaciadas). Los requisitos suponen la opción **recomendada** de D1–D6 
 
 - R19. SI el cuerpo falta, no trae ningún elemento, supera el tope (sumando los dos tipos,
   después de quitar repetidos) o trae filtros no válidos (R9), ENTONCES el sistema debe
-  responder 422 con el motivo sin borrar nada. (capa: integración)
+  responder 422 con el motivo sin borrar nada. Una lista de más de 5000 entradas en bruto
+  (repetidos incluidos) se rechaza ya al validar el cuerpo. (capa: integración)
 - R20. El sistema debe borrar como máximo los partes y líneas sueltas recibidos —más las líneas
   de cada parte borrado y el parte retirado de R27—, y ninguna otra fila. (capa: unit)
 - R21. CUANDO vacía, el sistema debe bloquear (`FOR UPDATE`, por `id` ascendente) los partes

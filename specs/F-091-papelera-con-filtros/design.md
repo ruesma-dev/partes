@@ -86,8 +86,9 @@ str]], filtro: FiltroPapelera) -> dict`** (argumentos obligatorios por nombre; s
 2. Bloquea partes: `sorted(set(ids de partes) | set(partes de las líneas))`, con
    `_bloquear_documentos` por bloques de 1000 en orden ascendente (el orden global se mantiene:
    no hay abrazo mortal con `restore_*`, `borrar_linea` ni `soft_delete_worker`).
-3. Bloquea líneas: nuevo `_sql_bloqueo_registros(ids)` (`SELECT … FOR UPDATE ORDER BY id`,
-   `populate_existing`), por bloques de 1000 ascendentes.
+3. Bloquea líneas: nuevo `_sql_bloqueo_lineas(ids)` (`SELECT … FOR UPDATE ORDER BY id`,
+   `populate_existing`), por bloques de 1000 ascendentes. No es `_sql_bloqueo_registros`, que ya
+   existe (F-089, el deshacer) y bloquea las líneas de unos PARTES: no se toca ni se redefine.
 4. Para cada parte pedido, ya bloqueado (R22, R24, R25): no existe, `deleted_at_utc` nulo,
    firma distinta o `not cumple_parte(filtro, obra_key=_obra_key_for_doc(doc), …)` ⇒
    `desfasados += 1`; `_tiene_linea_registrada(doc)` ⇒ `omitidos += 1`; si no,
@@ -119,7 +120,9 @@ a borrar escribe otra: un elemento restaurado y re-borrado tras cargar la págin
 - Modelos Pydantic: `ItemPartePapelera(id: str (1–36), borrado: str (1–64))`,
   `ItemLineaPapelera(id: int > 0, borrado: str (1–64))`,
   `VaciarPapeleraPayload(partes: list[ItemPartePapelera] = [], lineas: list[ItemLineaPapelera]
-  = [], filtros: dict[str, str | None] = {})`, con `max_length=MAX_IDS_VACIAR` en cada lista.
+  = [], filtros: dict[str, str | None] = {})`, con `max_length=MAX_IDS_VACIAR` en cada lista:
+  una lista de más de 5000 entradas en bruto (repetidos incluidos) se rechaza ya al validar, con
+  el 422 de FastAPI, antes de quitar repetidos.
 - `POST /api/papelera/vaciar(payload: VaciarPapeleraPayload)`: sin cuerpo ⇒ 422 de FastAPI;
   quita repetidos; 0 elementos ⇒ 422 «No hay nada que vaciar»; más del tope sumando ⇒ 422
   «Demasiados elementos (N); el máximo es 5000: filtra para vaciar por partes»; `leer_filtro`
@@ -153,7 +156,7 @@ a borrar escribe otra: un elemento restaurado y re-borrado tras cargar la págin
 | Acción | Ruta (bajo `services/partes-front/`) | Qué |
 |---|---|---|
 | crear | `application/services/papelera_filtros.py` | §3 |
-| modificar | `infrastructure/database/parte_repository.py` | `list_papelera`, `vaciar_papelera`, `_sql_bloqueo_registros` |
+| modificar | `infrastructure/database/parte_repository.py` | `list_papelera`, `vaciar_papelera`, `_sql_bloqueo_lineas` (nuevo; el `_sql_bloqueo_registros` de F-089 no se toca) |
 | modificar | `interface_adapters/web/app.py` | §5 |
 | modificar | `templates/papelera.html`, `static/app.js`, `static/styles.css` | §6 |
 | crear | `tests/test_f091_filtros.py`, `test_f091_vaciar.py`, `test_f091_pagina.py`, `test_f091_papelera_js.py` | tests trazables `test_f091_rN_*` |
