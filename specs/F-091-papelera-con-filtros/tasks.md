@@ -21,4 +21,4 @@ Tests de sv4 desde `services/partes-front` (`python -m pytest tests/... -q`); SQ
 - [ ] T15: Cobertura de las líneas cambiadas y campaña de mutación de rigor crítico sobre `papelera_filtros.py`, `vaciar_papelera`, `_sql_bloqueo_registros`, `list_papelera` y la ruta POST; cada superviviente con test o justificación (`progress/mutacion_F-091.md`)  |  Verificación: informe sin `PENDIENTE`
 - [ ] T16: M1 en local contra la base local (datos sintéticos, dos obras, una línea `registrado`, dos pestañas)  |  Verificación: MANUAL (humano): pasos de M1 en design §9 y sus `SELECT count(*)` por obra antes y después
 - [ ] T17: M2 en producción tras desplegar sv4 (lo pide el humano)  |  Verificación: MANUAL (humano): pasos de M2 en design §9; resultado en `progress/`
-- [ ] T18: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`
+- [x] T18: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh`

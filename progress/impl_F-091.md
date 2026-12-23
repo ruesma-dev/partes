@@ -1,0 +1,197 @@
+# F-091 · Informe del implementer (`critico`)
+
+Rama `feature/F-091-papelera-con-filtros` (copia `partes-wt-f091`). Solo sv4. Spec aprobada
+por el humano el 2026-12-23 (D1–D6 en la opción (a)).
+
+## Qué cambió
+
+- **Papelera filtrada en el servidor**: `/papelera?obra=…&desde=…&hasta=…&trabajador=…&tipo=…&borrado_por=…`.
+  Desplegables con «Todos» y los valores de toda la papelera, fechas con selector de día,
+  «Filtrar» (sin JS), «Quitar filtros», títulos «(n de N)». Trabajador o tipo dejan la tabla de
+  partes vacía con el aviso de R5. Un parámetro no válido pinta el error, ninguna fila y ningún
+  botón. Sin filtros, la página es la de hoy (mismas filas, orden y títulos «(n)»).
+- **«Vaciar» borra lo que se ve**: el botón («Vaciar papelera» / «Vaciar lo filtrado») recoge las
+  filas pintadas con su firma (`data-borrado`), pide confirmación con el texto de R14 y manda UNA
+  petición `POST /api/papelera/vaciar` con `{partes, lineas, filtros}`. Por encima de 5000
+  visibles sale deshabilitado con el texto de R12.
+- **Servidor**: `vaciar_papelera(*, partes, lineas, filtro)` (sin listas no hay vaciado, R32) lee
+  el parte de cada línea, bloquea partes y después líneas (`FOR UPDATE`, por `id` ascendente,
+  bloques de 1000), y borra solo lo que sigue en la papelera con la misma firma y cumpliendo los
+  filtros; lo demás cuenta en `desfasados`, lo que vive fuera en `omitidos`. El retirado sin filas
+  solo se borra si es de las líneas vaciadas. Una transacción. Log INFO sin datos personales.
+
+## Ficheros (bajo `services/partes-front/` salvo indicación)
+
+- `application/services/papelera_filtros.py` (nuevo): núcleo puro (§3 del diseño).
+- `infrastructure/database/parte_repository.py`: `list_papelera(filtro=None)` (claves,
+  etiquetas, `worker_key`, totales, opciones, `selectinload`), `vaciar_papelera(*, partes,
+  lineas, filtro)`, `_sql_bloqueo_lineas`, `_bloques`, `BLOQUE_BLOQUEO = 1000`,
+  `_texto_filtros_log`, `_etiqueta_obra`.
+- `interface_adapters/web/app.py`: `ItemPartePapelera`, `ItemLineaPapelera`,
+  `VaciarPapeleraPayload`, `_sin_repetidos`, ruta POST con 422 y `GET /papelera` con filtros.
+- `templates/papelera.html`, `static/app.js` (`itemsPapelera`, `avisoVaciarPapelera`,
+  `resultadoVaciarPapelera`, `wirePapelera`; el bloque viejo de vaciar sale de `wireBorrado`),
+  `static/styles.css` (barra de filtros).
+- Tests nuevos: `tests/test_f091_filtros.py` (35), `test_f091_vaciar.py` (39),
+  `test_f091_pagina.py` (33), `test_f091_papelera_js.py` (19). Adaptados (R34, abajo).
+- `tests/dobles.py`: ayudantes `cuerpo_vaciar_visible(repo)` y `vaciar_lo_visible(repo)`.
+- `docs/ARCHITECTURE.md` (semántica 8) y, en el repositorio del ecosistema,
+  `C:/Users/pgris/PycharmProjects/azure-apps/partes.md` (§3.4 y la fila «Papelera»): commit
+  aparte `c2e7e7461f3a8010471bb4eff7915fe58cb9bbf9`, tras `git pull --rebase` (al día, sin
+  conflicto). **Sin push.**
+
+## Decisiones de diseño (dentro de la spec)
+
+1. **Etiqueta de obra de un parte**: «código · nombre» del parte, o «Sin obra» (lo que dice el
+   diseño), también cuando su clave es `agr-…`/`mixta-…`. En las opciones gana la primera
+   etiqueta que aparece (partes antes que líneas).
+2. **Etiqueta de trabajador sin nombre**: «(sin dato)», igual que «quién lo borró».
+3. **Orden de las opciones**: por etiqueta sin distinguir mayúsculas (`casefold`), y la clave
+   desempata.
+4. **Valor de filtro aplicado que ya no está entre las opciones** (p. ej. una obra ya vaciada):
+   el desplegable lo conserva seleccionado con la clave como texto, para que nunca diga «Todos»
+   mientras filtra.
+5. **Línea cuyo parte no quedó bloqueado** (cambió de parte entre la lectura del paso 1 y el
+   bloqueo de líneas): cuenta en `desfasados`. Es defensivo; no hay test que lo provoque (en
+   SQLite con una sola conexión no se puede intercalar otra transacción). Anotado para la
+   mutación.
+6. **Log R31**: solo los filtros con valor, `trabajador=sí`/`borrado_por=sí`; sin filtros,
+   `filtros=ninguno`. Sustituye al log de `omitidos` de antes (los recuentos van en la misma
+   línea).
+7. **Formato del 422**: los nuestros (`No hay nada que vaciar`, `Demasiados elementos (N)…`,
+   motivo del filtro) van como `{"ok": false, "error"}` (`_rechazo_ambito`). Los de validación
+   de Pydantic (cuerpo ausente, item mal formado, una lista de más de 5000) son el 422 estándar
+   de FastAPI; el JS enseña entonces el texto genérico de R18.
+8. **Tope y repetidos**: la ruta quita repetidos por id (gana el primero) y luego suma los dos
+   tipos contra `MAX_IDS_VACIAR` (R19). Por el `max_length` de cada lista (§5 del diseño), una
+   lista de más de 5000 entradas se rechaza aunque tras quitar repetidos fueran ≤ 5000. La
+   pantalla nunca manda repetidos; lo dejo dicho por si el reviewer lo ve contradictorio con R19.
+9. **`tipo_clave`/`borrado_clave`** no recortan espacios (un `tipo_hora` " " no existe en la
+   base); el filtro sí los recorta al leerlo.
+
+## Desviaciones respecto a la spec
+
+- **Nombre `_sql_bloqueo_lineas` en vez de `_sql_bloqueo_registros`** (design §4, T5, T6, T15).
+  `_sql_bloqueo_registros(documentos)` ya existía (F-089, `_juntas_ligadas` del deshacer:
+  bloquea las líneas de unos PARTES). Con el nombre del diseño, mi definición, más abajo en la
+  clase, pisaba la de F-089 y el deshacer se quedaba sin bloquear líneas. Lo destapó la traza RED
+  de T5. Renombrado (commit `d7a2a621`), la de F-089 queda intacta y
+  `test_f091_r21_no_pisa_el_bloqueo_de_lineas_de_f089` lo vigila. Misma SQL y mismo papel que
+  pide el diseño; solo cambia el nombre. La campaña de T15 debe apuntar a `_sql_bloqueo_lineas`.
+- Ninguna de alcance. T7 se commiteó antes que la ruta nueva: los 4 tests HTTP de F-004 pasaron a
+verde con T9 (comprobado: `4 passed` con `-k "vaciar or undo_ignora"`).
+
+## R34 · tests de vaciado adaptados (comprueban lo mismo)
+
+Todos pasan ahora «todo lo visible sin filtros», que es exactamente lo que vaciaba
+`vaciar_papelera()` sin argumentos (salvo el barrido global de retirados, que la ficha retira).
+
+- `test_f004_endpoints_congelados.py` (r9 undo ignora filas, r12 ×2, r18): `POST` con
+  `json=cuerpo_vaciar_visible(_repo)`; mismas aserciones.
+- `test_f010_r11_borrado_sin_sawarning.py` (×3): `vaciar_lo_visible(repo)`; la igualdad de dict
+  gana `"desfasados": 0` (clave nueva, valor 0).
+- `test_f019_portal.py::test_f019_r16_…`: igual, más `"desfasados": 0`.
+- `test_f061_papelera.py` (r9 ×2, r11 ×2, obs1): `vaciar_lo_visible`. `r11_vaciar_no_borra_lo_que_no_esta_retirado`
+  y `obs1_vaciar_no_borra_un_retirado_aprobado` siguen comprobando que esos partes no se borran;
+  con el barrido acotado (R27) ya no podrían borrarse por esa vía, así que son más débiles que
+  antes como guarda del barrido. La regla de `_borrar_retirados_sin_filas` (no aprobado, solo
+  retirado) la siguen cubriendo los `r10`/`obs1` de «Eliminar» y `test_f091_r27_*`.
+
+## Fase RED (trazas reales)
+
+T1 — `python -m pytest tests/test_f091_filtros.py -q` (antes de T2):
+```
+E   ImportError: cannot import name 'papelera_filtros' from 'application.services' (unknown location)
+ERROR tests/test_f091_filtros.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 2.49s
+```
+T3 — `python -m pytest tests/test_f091_vaciar.py -q` (antes de T4):
+```
+E       TypeError: ParteReviewRepository.list_papelera() takes 1 positional argument but 2 were given
+FAILED tests/test_f091_vaciar.py::test_f091_r2_parte_sin_obra_y_etiqueta - Ke...
+8 failed in 9.85s
+```
+T5 — mismo comando (antes de T6): `30 failed, 8 passed in 20.19s` (los 8 que pasaban eran los del
+listado, T3/T4). Traza de dos de ellos, reproducida con el `parte_repository.py` del commit de T5
+(`2eff7817`):
+```
+python -m pytest "tests/test_f091_vaciar.py::test_f091_r20_borra_solo_lo_pedido" "tests/test_f091_vaciar.py::test_f091_r21_sql_de_bloqueo_de_lineas_en_postgresql" -q
+E       TypeError: ParteReviewRepository.vaciar_papelera() got an unexpected keyword argument 'partes'
+E       AssertionError: assert 'parte_registros.id IN' in 'SELECT parte_registros.id \nFROM parte_registros \nWHERE parte_registros.document_id IN (__[POSTCOMPILE_document_id_1]) ORDER BY parte_registros.id FOR UPDATE'
+2 failed in 11.49s
+```
+(la segunda es la que reveló el choque de nombre con F-089: ver «Desviaciones»).
+T8 — `python -m pytest tests/test_f091_pagina.py -q` con la ruta vieja (`git stash` de `app.py`):
+```
+>       res = repository.vaciar_papelera()
+E       TypeError: ParteReviewRepository.vaciar_papelera() missing 3 required keyword-only arguments: 'partes', 'lineas', and 'filtro'
+FAILED tests/test_f091_pagina.py::test_f091_r1_filtro_obra_en_la_url - Assert...
+30 failed, 3 passed, 1 warning in 72.09s (0:01:12)
+```
+(los 3 que pasaban: R8 sin filtros, R11 papelera vacía y R33, que describen lo que no cambia).
+
+T10 — `python -m pytest tests/test_f091_papelera_js.py -q` (antes de T11):
+```
+>       assert m, f"app.js no define {nombre}"
+E       AssertionError: app.js no define itemsPapelera
+19 failed, 1 warning in 23.58s
+```
+
+## Salida de los tests (verde)
+
+- `tests/test_f091_filtros.py`: 35 passed. `test_f091_vaciar.py`: 39 passed.
+  `test_f091_pagina.py`: 33 passed. `test_f091_papelera_js.py`: 19 passed.
+- T7: `test_f004_endpoints_congelados.py test_f010_r11_… test_f019_portal.py test_f061_papelera.py`:
+  155 passed + los 4 HTTP de F-004 en verde tras T9.
+- T12 (raíz): `tests/test_f010_orm_models_gemelos.py tests/test_f024_borrado_no_congela_gemelos.py`:
+  24 passed. `git diff dev --stat` sin `orm_models.py`, `congelacion.py`, sv1, sv2, sv3, sv5 ni
+  `infra/`.
+- Guardián de F-047 (`test_f047_r23_ninguna_funcion_nueva_y_una_sola_variable`): cuenta las
+  funciones de `app.js`; se le añade `F091_FUNCIONES` (las cuatro nuevas), como hicieron F-086 y
+  F-089. Commit `aab28750`.
+- `node --check services/partes-front/static/app.js`: OK. Plantilla: la renderizan los 33 tests
+  de `TestClient` (parseo Jinja2 implícito).
+
+## Salida de `bash harness/init.sh`
+
+Verde en la tercera pasada (2026-12-23, `bash harness/init.sh` tal cual):
+```
+2638 passed, 50 skipped in 2203.68s (0:36:43)          <- suite de la raíz, con cobertura
+[OK] servicio sv4-front: pytest en verde (4734 passed, 1 skipped en 1:14:08, pasada anterior)
+[OK] sv1, sv2, sv3, sv5: pytest en verde (caché)
+[OK] PUERTA COBERTURA: 100.0% de 248 líneas cambiadas cubiertas (248/248, umbral 90%, nivel critico)
+[OK] PUERTA TAMAÑO: F-091 dentro de los topes (requirements 132/150, design 231/250, impl 180/220)
+[OK] PUERTA CARRIL: N/A (F-091 es de nivel critico: no declara límites)
+[OK] CAPA E2E: N/A (ningún servicio declara el bloque e2e)
+```
+Las dos pasadas anteriores, en rojo, y por qué:
+- 1ª: `test_f047_r23_…` (guardián de funciones de `app.js`, arreglado: arriba) y, en la raíz,
+  `test_f024_borrado_no_congela_gemelos.py` con el subproceso cerrado por `0xC0000005` (carga de
+  la máquina: otras sesiones corrían suites a la vez). Aislado: `4 passed in 15.41s`.
+- 2ª: en la raíz, `test_f019_plugin.py::test_f019_r1_mide_el_mapa_con_el_sha_de_head`
+  («la medición del mapa expiró a los 240 s», por la carga). Aislado: `18 passed in 153.35s`.
+- ruff: 1348 avisos (deuda previa; los de mis ficheros son `UP031` del estilo `%` que ya usan los
+  tests de node de F-085/F-086 y un `SIM103` en `_cumple_comun`).
+
+## Pendiente
+
+- **T15**: campaña de mutación (rigor crítico) sobre `papelera_filtros.py`, `vaciar_papelera`,
+  `_sql_bloqueo_lineas`, `list_papelera` y la ruta POST: en la pasada de campaña, tras el
+  APPROVED (regla del arnés). Sin `qa-e2e`: sv4 no declara bloque e2e.
+- **T16 (M1, humano, local)** y **T17 (M2, humano, producción tras desplegar sv4)**: pasos en
+  `design.md` §9. Nada contra producción hecho por el implementer.
+- Push de la rama y de `azure-apps` (commit `c2e7e746`): lo hace el humano.
+- Fuera de alcance (spec): permisos por usuario, cambios en restaurar/«Eliminar» uno a uno,
+  filtro por fecha de borrado, filtros en la sesión.
+
+## Evidencias
+
+| Evidencia | Valor |
+|---|---|
+| Tests de F-091 | 126 nuevos (35 + 39 + 33 + 19), todos en verde |
+| Suite completa | raíz 2638 passed / 50 skipped; sv4 4734 passed / 1 skipped; sv1–sv3 y sv5 en verde |
+| Cobertura de líneas cambiadas | 100.0 % (248/248), umbral 90 % |
+| Mutantes generados / supervivientes | PENDIENTE de la pasada de campaña (T15), por regla del arnés |
+| Tiempo de la suite | raíz 36 min 43 s; sv4 1 h 14 min (máquina muy cargada: varias sesiones a la vez) |
+| Capa e2e | N/A: sv4 no declara bloque `e2e` en `harness/servicios.json` (`CAPA E2E: N/A`) |
