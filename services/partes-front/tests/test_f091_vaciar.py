@@ -311,7 +311,7 @@ def test_f091_r30_restaurado_antes_no_se_borra() -> None:
 def test_f091_r23_linea_que_dejo_de_ser_suelta() -> None:
     """Su parte pasó a la papelera de partes tras cargar la página."""
     fabrica, repo, ids = _papelera_dos_obras()
-    partes, lineas = _pedidos(repo)
+    _partes, lineas = _pedidos(repo)
     _marcar_doc(fabrica, "act-a", is_active=False,
                 deleted_at_utc="2026-12-23T09:00:00+00:00")
     res = repo.vaciar_papelera(partes=[], lineas=lineas, filtro=SIN)
@@ -392,7 +392,7 @@ def test_f091_r23_cambian_la_obra_de_la_linea_tras_cargar() -> None:
     ("desde", "2026-12-21"), ("hasta", "2026-11-30"),
     ("borrado_por", "nadie@x"), ("obra", "obr-99")])
 def test_f091_r22_r23_cada_filtro_revalida(campo, valor) -> None:
-    fabrica, repo, _ids = _papelera_dos_obras()
+    _fabrica, repo, _ids = _papelera_dos_obras()
     partes, lineas = _pedidos(repo)
     res = repo.vaciar_papelera(partes=partes, lineas=lineas,
                                filtro=FiltroPapelera(**{campo: valor}))
