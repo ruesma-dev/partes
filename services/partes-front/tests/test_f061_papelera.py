@@ -16,7 +16,7 @@ from __future__ import annotations
 import warnings
 
 import pytest
-from dobles import FabricaSesionSqlite, sembrar_parte
+from dobles import FabricaSesionSqlite, sembrar_parte, vaciar_lo_visible
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.exc import SAWarning
@@ -219,7 +219,7 @@ def test_f061_r8_restaurar_parte_con_vivas_solo_el_parte() -> None:
 
 def test_f061_r9_vaciar_borra_el_retirado_sin_filas() -> None:
     fabrica, repo, _ids = _retirado([{}, {}])
-    res = repo.vaciar_papelera()
+    res = vaciar_lo_visible(repo)
     assert res["registros"] == 2
     assert res["partes_borrados"] == 1
     assert _doc(fabrica) is None
@@ -229,7 +229,7 @@ def test_f061_r9_retirado_con_fila_que_vive_fuera_sigue() -> None:
     """F-004 R12 / F-019 R16: la fila registrada se omite; el parte queda."""
     fabrica, repo, _ids = _retirado([{"estado": "registrado",
                                       "borrada": True}, {}])
-    res = repo.vaciar_papelera()
+    res = vaciar_lo_visible(repo)
     assert (res["registros"], res["omitidos"]) == (1, 1)
     assert res.get("partes_borrados", 0) == 0
     doc = _doc(fabrica)
@@ -251,7 +251,7 @@ def test_f061_r11_vaciar_no_borra_lo_que_no_esta_retirado() -> None:
     sembrar_parte(fabrica, [{}], document_id="d-con-fila")
     _marcar(fabrica, "d-con-fila", is_active=False,
             deleted_by="sin-lineas · ana")
-    res = ParteReviewRepository(fabrica).vaciar_papelera()
+    res = vaciar_lo_visible(ParteReviewRepository(fabrica))
     assert res.get("partes_borrados", 0) == 0
     for did in ("d-activo-vacio", "d-sv3", "d-otro", "d-con-fila"):
         assert _doc(fabrica, did) is not None, did
@@ -261,7 +261,7 @@ def test_f061_r11_la_papelera_de_partes_sigue_como_hoy() -> None:
     """Un parte de la papelera de partes se borra por su rama de siempre."""
     fabrica = FabricaSesionSqlite()
     sembrar_parte(fabrica, [{}], doc_en_papelera=True)
-    res = ParteReviewRepository(fabrica).vaciar_papelera()
+    res = vaciar_lo_visible(ParteReviewRepository(fabrica))
     assert res["documentos"] == 1
     assert res.get("partes_borrados", 0) == 0
 
@@ -308,7 +308,7 @@ def test_f061_obs1_vaciar_no_borra_un_retirado_aprobado() -> None:
     fabrica = FabricaSesionSqlite()
     _retirado_aprobado(fabrica, [{"borrada": True}])
     _retirado_aprobado(fabrica, [], document_id="d-sin-filas")
-    res = ParteReviewRepository(fabrica).vaciar_papelera()
+    res = vaciar_lo_visible(ParteReviewRepository(fabrica))
     assert res.get("partes_borrados", 0) == 0
     assert _doc(fabrica) is not None
     assert _doc(fabrica, "d-sin-filas") is not None
