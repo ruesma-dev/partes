@@ -207,12 +207,12 @@ base `partes`; M0 dirá el tamaño real de hoy.
 
 | Decisión | Opciones | Recomendado | Decidido |
 |---|---|---|---|
-| D1 Dónde se filtra | (a) en el servidor: `GET /papelera?obra=…`, la página pinta solo lo filtrado y la URL guarda los filtros; (b) en el navegador, ocultando filas (como los `.col-filter`) | (a): lo que se ve es lo que pintó el servidor, la misma función filtra y revalida el vaciado y se prueba sin navegador | |
-| D2 Vaciar sin lista de elementos | (a) desaparece: repositorio y endpoint exigen las listas; los tests viejos pasan los ids; (b) `vaciar_papelera()` sin argumentos sigue vaciando todo | (a): un POST sin cuerpo que lo borre todo es justo lo que se quiere evitar | |
-| D3 Tope por vaciado | (a) 5000 (partes + líneas sueltas), como F-022; (b) 1000; (c) sin tope, el navegador manda lotes (varias transacciones) | (a), revisable con M0 | |
-| D4 Revalidar los filtros en el servidor | (a) el POST lleva los filtros y lo que ya no los cumple se cuenta en `desfasados`; (b) solo ids y firma | (a): cubre una línea cuya obra cambió tras cargar, y R24 deja de depender del JS | |
-| D5 Qué fecha filtra | (a) la del parte o la línea (columna «Fecha»), `desde`–`hasta`; (b) además la de borrado | (a); la de borrado queda fuera | |
-| D6 Forma de los filtros | (a) desplegables con los valores presentes; (b) texto libre «contiene» | (a): una clave exacta no casa dos personas con nombre parecido sin que se note | |
+| D1 Dónde se filtra | (a) en el servidor: `GET /papelera?obra=…`, la página pinta solo lo filtrado y la URL guarda los filtros; (b) en el navegador, ocultando filas (como los `.col-filter`) | (a): lo que se ve es lo que pintó el servidor, la misma función filtra y revalida el vaciado y se prueba sin navegador || (a) recomendada, aprobada por el humano el 2026-12-23 («ok») |
+| D2 Vaciar sin lista de elementos | (a) desaparece: repositorio y endpoint exigen las listas; los tests viejos pasan los ids; (b) `vaciar_papelera()` sin argumentos sigue vaciando todo | (a): un POST sin cuerpo que lo borre todo es justo lo que se quiere evitar || (a) recomendada, aprobada por el humano el 2026-12-23 («ok») |
+| D3 Tope por vaciado | (a) 5000 (partes + líneas sueltas), como F-022; (b) 1000; (c) sin tope, el navegador manda lotes (varias transacciones) | (a), revisable con M0 || (a) recomendada, aprobada por el humano el 2026-12-23 («ok») |
+| D4 Revalidar los filtros en el servidor | (a) el POST lleva los filtros y lo que ya no los cumple se cuenta en `desfasados`; (b) solo ids y firma | (a): cubre una línea cuya obra cambió tras cargar, y R24 deja de depender del JS || (a) recomendada, aprobada por el humano el 2026-12-23 («ok») |
+| D5 Qué fecha filtra | (a) la del parte o la línea (columna «Fecha»), `desde`–`hasta`; (b) además la de borrado | (a); la de borrado queda fuera || (a) recomendada, aprobada por el humano el 2026-12-23 («ok») |
+| D6 Forma de los filtros | (a) desplegables con los valores presentes; (b) texto libre «contiene» | (a): una clave exacta no casa dos personas con nombre parecido sin que se note || (a) recomendada, aprobada por el humano el 2026-12-23 («ok») |
 
 ## 11. Riesgos y alternativas descartadas
 

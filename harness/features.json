@@ -1446,11 +1446,12 @@
       "priority": 1,
       "rigor": "critico",
       "sdd": true,
-      "status": "todo",
-      "spec": "en redacción (spec-author), pedida por el humano el 2026-12-22: «Lanza spec de las 2»",
+      "status": "in_progress",
+      "spec": "aprobada 2026-12-23 por el humano («ok», D1–D6 en la opción a recomendada); specs/F-091-papelera-con-filtros/",
       "branch": "feature/F-091-papelera-con-filtros",
       "description": "Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi obra» y, tras la PARADA 1, «d2 vaciar, limpia lo que haya en la vista, si esta filtrado por algo, solo vacia eso. añade filtros para otras columnas». Hoy /papelera lo enseña todo junto y «Vaciar papelera» (POST /api/papelera/vaciar, vaciar_papelera) borra definitivamente lo de todas las obras. SE HACE (solo sv4: parte_repository.py, web/app.py, papelera.html, app.js y tests): (1) filtros combinables por obra (con «Sin obra»), fecha, trabajador, tipo y quién lo borró; «mi obra» es la que se elige en el filtro, no hay obra asignada a cada usuario. (2) «Vaciar» borra solo lo que se ve: la pantalla manda los ids visibles de partes y de líneas y el servidor borra esos y ninguno más, comprobando que cada uno sigue en la papelera; lo que entre en ella después de cargar la página no se borra. El aviso dice cuántos partes y cuántas líneas se borran y con qué filtros. (3) Un filtro por una columna que una tabla no tiene (trabajador y tipo, en la de partes) deja esa tabla vacía, para que no se borren partes que el filtro no ha mirado. Un parte borrado cuenta en la obra del parte. Se conserva la regla de hoy: lo que sigue en Sigrid se omite y se cuenta (F-004 R12, F-019 R16), y el parte retirado que se queda sin filas se borra (F-061 R9), limitado a los partes de las líneas vaciadas. Rigor critico: disparador 2 de CHECKPOINTS.md, borrado definitivo en la base de producción. FUERA: permisos por usuario y cambios en restaurar o en eliminar uno a uno.",
       "acceptance": [
+        "Los criterios detallados son los requisitos de specs/F-091-papelera-con-filtros/requirements.md",
         "Los filtros por obra, fecha, trabajador, tipo y quién lo borró se combinan y dejan en las dos tablas solo lo que los cumple",
         "Con un filtro puesto, vaciar borra solo los partes y líneas visibles; lo de otras obras sigue en la papelera",
         "Sin filtros, vaciar borra todo lo que se ve, como hoy",
@@ -1458,7 +1459,8 @@
         "Un id que ya no está en la papelera, o que entró después de cargar la página, no se borra",
         "Lo que sigue en Sigrid se omite y se cuenta",
         "bash harness/init.sh en verde y APPROVED del reviewer"
-      ]
+      ],
+      "spec_aprobada": "2026-12-23"
     },
     {
       "id": "F-093",
