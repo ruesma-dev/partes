@@ -87,6 +87,7 @@ from application.services.papelera_filtros import (
     cumple_linea,
     cumple_parte,
 )
+from application.services.papelera_filtros import a_dict as a_dict_filtro
 from application.services.papelera_filtros import opciones as opciones_papelera
 from application.services.congelacion import MOTIVO_DOC_APROBADO
 from application.services import franquicia as fq
@@ -5992,55 +5993,142 @@ class ParteReviewRepository:
             session.commit()
         return True
 
-    def vaciar_papelera(self) -> dict:
-        """Hard-delete de TODO lo que esta en papelera (documentos + sus
-        registros, y lineas sueltas borradas).
+    #: F-091 (design §4): ids por `SELECT ... FOR UPDATE` al vaciar.
+    BLOQUE_BLOQUEO = 1000
 
-        F-004 R12: lo que tenga lineas `registrado` se OMITE y se cuenta
-        (`omitidos`). Vaciar la papelera es la accion mas destructiva del
-        portal; abortarla entera por un parte viejo la haria inservible,
-        pero llevarse la referencia a Sigrid es irreparable.
+    @staticmethod
+    def _sql_bloqueo_registros(ids):
+        """F-091 (R21): `SELECT ... FOR UPDATE` de esas lineas, por `id`
+        ascendente, releyendo lo que ya estuviera en la sesion (como
+        `_sql_bloqueo_documentos`). En SQLite el `FOR UPDATE` desaparece
+        al compilar."""
+        return (
+            select(ParteRegistroOrm)
+            .where(ParteRegistroOrm.id.in_(list(ids)))
+            .order_by(ParteRegistroOrm.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    @classmethod
+    def _bloques(cls, ids) -> list[list]:
+        orden = sorted(set(ids))
+        n = cls.BLOQUE_BLOQUEO
+        return [orden[i:i + n] for i in range(0, len(orden), n)]
+
+    @staticmethod
+    def _texto_filtros_log(filtro: FiltroPapelera) -> str:
+        """R31: obra, fechas y tipo con su valor; trabajador y quien lo
+        borro solo como «sí» (son una persona y un correo)."""
+        valores = a_dict_filtro(filtro)
+        partes = [f"{c}=sí" if c in ("trabajador", "borrado_por")
+                  else f"{c}={v}" for c, v in valores.items()]
+        return ",".join(partes) or "ninguno"
+
+    def vaciar_papelera(self, *, partes, lineas,
+                        filtro: FiltroPapelera) -> dict:
+        """F-091: borra DEFINITIVAMENTE lo que la pagina pinto, y nada mas.
+
+        `partes` y `lineas` son `(id, firma)`: la firma es el
+        `deleted_at_utc` que se vio (repetidos fuera, gana el primero).
+        Sin listas no hay vaciado (R32, D2). En UNA transaccion (R28):
+
+        1. lee el parte de cada linea pedida;
+        2. bloquea, por `id` ascendente, los partes pedidos y los de esas
+           lineas (el orden global de `restore_*`, `borrar_linea` y
+           `soft_delete_worker`: sin abrazo mortal), y despues las lineas
+           (R21);
+        3. un parte se borra solo si sigue en la papelera de partes, con
+           la misma firma y cumpliendo `filtro` (R22, R24); una linea,
+           solo si sigue en la papelera, su parte no esta en la de partes,
+           con la misma firma y cumpliendo `filtro` (R23). Si no, cuenta
+           en `desfasados` y no se toca (R26, R30);
+        4. lo que vive fuera (Sigrid o dedicacion) se queda y cuenta en
+           `omitidos` (F-004 R12, F-019 R16; R25);
+        5. el parte retirado de las lineas vaciadas que ya no conserva
+           ninguna fila se borra; ningun otro (F-061 R9; R27).
         """
+        pedidos_partes = dict()
+        for did, firma in partes:
+            pedidos_partes.setdefault(did, firma)
+        pedidas_lineas = dict()
+        for rid, firma in lineas:
+            pedidas_lineas.setdefault(rid, firma)
         docs_borrados = 0
         regs_borrados = 0
         omitidos = 0
+        desfasados = 0
         with self._session_factory.create_session() as session:
-            docs = session.execute(
-                select(ParteDocumentOrm).where(
-                    ParteDocumentOrm.deleted_at_utc.is_not(None)
-                )
-            ).scalars().all()
-            for d in docs:
-                if _tiene_linea_registrada(d):
+            # 1. El parte de cada linea pedida (sin bloqueo).
+            parte_de: dict[int, str] = {}
+            for bloque in self._bloques(pedidas_lineas):
+                for rid, did in session.execute(
+                        select(ParteRegistroOrm.id,
+                               ParteRegistroOrm.document_id)
+                        .where(ParteRegistroOrm.id.in_(bloque))).all():
+                    parte_de[rid] = did
+            # 2. Bloqueo: partes y, despues, lineas; por id ascendente.
+            docs: dict[str, ParteDocumentOrm] = {}
+            for bloque in self._bloques(set(pedidos_partes)
+                                        | set(parte_de.values())):
+                for d in self._bloquear_documentos(session, bloque):
+                    docs[d.id] = d
+            regs: dict[int, ParteRegistroOrm] = {}
+            for bloque in self._bloques(pedidas_lineas):
+                for r in session.execute(
+                        self._sql_bloqueo_registros(bloque)).scalars():
+                    regs[r.id] = r
+            # 3-4. Partes pedidos, comprobados con lo leido tras el bloqueo.
+            for did, firma in pedidos_partes.items():
+                doc = docs.get(did)
+                if (doc is None or doc.deleted_at_utc is None
+                        or doc.deleted_at_utc != firma
+                        or not cumple_parte(
+                            filtro, obra_key=self._obra_key_for_doc(doc),
+                            fecha=doc.fecha, deleted_by=doc.deleted_by)):
+                    desfasados += 1
+                    continue
+                if _tiene_linea_registrada(doc):
                     omitidos += 1
                     continue
                 # Sus lineas se van por la cascada del ORM (F-010 R11).
-                session.delete(d)
+                session.delete(doc)
                 docs_borrados += 1
-            # Lineas sueltas borradas cuyo doc no esta en papelera.
-            regs = session.execute(
-                select(ParteRegistroOrm)
-                .join(ParteDocumentOrm)
-                .where(ParteRegistroOrm.deleted_at_utc.is_not(None))
-                .where(ParteDocumentOrm.deleted_at_utc.is_(None))
-            ).scalars().all()
-            for r in regs:
-                if vive_fuera(r.sigrid_estado):   # F-019 R16
+            # 3-4. Lineas sueltas pedidas.
+            tocados: set[str] = set()
+            for rid, firma in pedidas_lineas.items():
+                reg = regs.get(rid)
+                # Su parte tiene que estar bloqueado (si la linea cambio de
+                # parte entre la lectura y el bloqueo, no lo esta).
+                doc = docs.get(reg.document_id) if reg is not None else None
+                if (reg is None or doc is None
+                        or reg.deleted_at_utc is None
+                        or reg.deleted_at_utc != firma
+                        or doc.deleted_at_utc is not None
+                        or not cumple_linea(
+                            filtro, obra_key=obra_key_for_registro(reg),
+                            worker_key=worker_key_for_registro(reg),
+                            fecha=reg.fecha, tipo_hora=reg.tipo_hora,
+                            deleted_by=reg.deleted_by)):
+                    desfasados += 1
+                    continue
+                if vive_fuera(reg.sigrid_estado):   # F-019 R16
                     omitidos += 1
                     continue
-                session.delete(r)
+                tocados.add(reg.document_id)
+                session.delete(reg)
                 regs_borrados += 1
-            # F-061 R9: el parte retirado que ya no conserva ninguna fila
-            # se borra fisicamente (barrido global, DA3).
-            partes_borrados = self._borrar_retirados_sin_filas(session)
+            # 5. F-061 R9, acotado a los partes de las lineas vaciadas.
+            partes_borrados = self._borrar_retirados_sin_filas(
+                session, sorted(tocados))
             session.commit()
-        if omitidos:
-            logger.info(
-                "[papelera] %s elemento(s) omitidos por estar en Sigrid",
-                omitidos,
-            )
+        logger.info(
+            "[papelera] vaciado: documentos=%s registros=%s omitidos=%s "
+            "desfasados=%s partes_borrados=%s filtros=%s", docs_borrados,
+            regs_borrados, omitidos, desfasados, partes_borrados,
+            self._texto_filtros_log(filtro))
         res = {"documentos": docs_borrados, "registros": regs_borrados,
-               "omitidos": omitidos}
+               "omitidos": omitidos, "desfasados": desfasados}
         # Solo si es > 0, como `EXCLUIDA_REPARTO`: el resultado de siempre
         # no cambia cuando no hay partes retirados que borrar.
         if partes_borrados:
