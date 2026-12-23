@@ -507,7 +507,7 @@ def test_f091_r21_bloquea_partes_y_despues_lineas(monkeypatch) -> None:
     partes, lineas = _pedidos(repo)
     llamadas: list[tuple[str, list]] = []
     doc_orig = ParteReviewRepository._sql_bloqueo_documentos
-    reg_orig = ParteReviewRepository._sql_bloqueo_registros
+    reg_orig = ParteReviewRepository._sql_bloqueo_lineas
 
     def _docs(ids_):
         llamadas.append(("partes", list(ids_)))
@@ -519,7 +519,7 @@ def test_f091_r21_bloquea_partes_y_despues_lineas(monkeypatch) -> None:
 
     monkeypatch.setattr(ParteReviewRepository, "_sql_bloqueo_documentos",
                         staticmethod(_docs))
-    monkeypatch.setattr(ParteReviewRepository, "_sql_bloqueo_registros",
+    monkeypatch.setattr(ParteReviewRepository, "_sql_bloqueo_lineas",
                         staticmethod(_regs))
     monkeypatch.setattr(ParteReviewRepository, "BLOQUE_BLOQUEO", 2)
     repo.vaciar_papelera(partes=partes, lineas=list(reversed(lineas)),
@@ -536,13 +536,22 @@ def test_f091_r21_bloque_por_defecto_de_mil() -> None:
     assert ParteReviewRepository.BLOQUE_BLOQUEO == 1000
 
 
+def test_f091_r21_no_pisa_el_bloqueo_de_lineas_de_f089() -> None:
+    """El de F-089 (deshacer) bloquea por PARTE; el de F-091, por línea."""
+    de_f089 = str(ParteReviewRepository._sql_bloqueo_registros(["b", "a"])
+                  .compile(dialect=postgresql.dialect()))
+    assert "parte_registros.document_id IN" in de_f089
+    assert ParteReviewRepository._sql_bloqueo_registros is not (
+        ParteReviewRepository._sql_bloqueo_lineas)
+
+
 def test_f091_r21_sql_de_bloqueo_de_lineas_en_postgresql() -> None:
-    sql = str(ParteReviewRepository._sql_bloqueo_registros([3, 1, 2])
+    sql = str(ParteReviewRepository._sql_bloqueo_lineas([3, 1, 2])
               .compile(dialect=postgresql.dialect()))
     assert "FOR UPDATE" in sql
     assert "ORDER BY parte_registros.id" in sql
     assert "parte_registros.id IN" in sql
-    stmt = ParteReviewRepository._sql_bloqueo_registros([1])
+    stmt = ParteReviewRepository._sql_bloqueo_lineas([1])
     assert stmt.get_execution_options().get("populate_existing") is True
 
 

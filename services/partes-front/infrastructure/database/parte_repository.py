@@ -5997,11 +5997,12 @@ class ParteReviewRepository:
     BLOQUE_BLOQUEO = 1000
 
     @staticmethod
-    def _sql_bloqueo_registros(ids):
+    def _sql_bloqueo_lineas(ids):
         """F-091 (R21): `SELECT ... FOR UPDATE` de esas lineas, por `id`
         ascendente, releyendo lo que ya estuviera en la sesion (como
         `_sql_bloqueo_documentos`). En SQLite el `FOR UPDATE` desaparece
-        al compilar."""
+        al compilar. No es `_sql_bloqueo_registros` (F-089), que bloquea
+        las lineas de unos PARTES y lo usa el deshacer."""
         return (
             select(ParteRegistroOrm)
             .where(ParteRegistroOrm.id.in_(list(ids)))
@@ -6076,7 +6077,7 @@ class ParteReviewRepository:
             regs: dict[int, ParteRegistroOrm] = {}
             for bloque in self._bloques(pedidas_lineas):
                 for r in session.execute(
-                        self._sql_bloqueo_registros(bloque)).scalars():
+                        self._sql_bloqueo_lineas(bloque)).scalars():
                     regs[r.id] = r
             # 3-4. Partes pedidos, comprobados con lo leido tras el bloqueo.
             for did, firma in pedidos_partes.items():
