@@ -202,3 +202,394 @@ def test_f091_r6_filtro_borrado_por() -> None:
     pap = repo.list_papelera(FiltroPapelera(borrado_por="sin-dato"))
     assert [d["document_id"] for d in pap["documentos"]] == ["p-b"]
     assert pap["registros"] == []
+
+
+# ============================== vaciado ================================ #
+
+def _pedidos(repo, filtro: FiltroPapelera = SIN):
+    """Lo que pinta la página con ese filtro: `(id, firma)` de cada fila."""
+    pap = repo.list_papelera(filtro)
+    return ([(d["document_id"], d["deleted_at_utc"])
+             for d in pap["documentos"]],
+            [(r["registro_id"], r["deleted_at_utc"])
+             for r in pap["registros"]])
+
+
+def _vaciar_lo_visible(repo, filtro: FiltroPapelera = SIN) -> dict:
+    partes, lineas = _pedidos(repo, filtro)
+    return repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=filtro)
+
+
+def _n_filas(fabrica, document_id: str) -> int:
+    with fabrica.create_session() as s:
+        return len(s.execute(select(ParteRegistroOrm.id).where(
+            ParteRegistroOrm.document_id == document_id)).all())
+
+
+def test_f091_r20_borra_solo_lo_pedido() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    res = _vaciar_lo_visible(repo, FiltroPapelera(obra="obr-10"))
+    assert res == {"documentos": 1, "registros": 1, "omitidos": 0,
+                   "desfasados": 0}
+    assert _doc(fabrica, "p-a") is None and _n_filas(fabrica, "p-a") == 0
+    assert _reg(fabrica, ids["suelta_a"]) is None
+    # La otra obra, intacta; y la línea viva del parte activo, también.
+    assert _doc(fabrica, "p-b") is not None
+    assert _n_filas(fabrica, "p-b") == 1
+    assert _reg(fabrica, ids["suelta_b"]) is not None
+    assert _reg(fabrica, ids["viva_a"]) is not None
+    assert _doc(fabrica, "act-a") is not None
+
+
+def test_f091_r20_sin_filtro_vacia_todo_lo_visible() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    res = _vaciar_lo_visible(repo)
+    assert res == {"documentos": 2, "registros": 2, "omitidos": 0,
+                   "desfasados": 0}
+    assert repo.count_papelera() == 0
+    assert _reg(fabrica, ids["viva_a"]) is not None
+
+
+def test_f091_r20_listas_vacias_no_borran_nada() -> None:
+    _f, repo, _ids = _papelera_dos_obras()
+    res = repo.vaciar_papelera(partes=[], lineas=[], filtro=SIN)
+    assert res == {"documentos": 0, "registros": 0, "omitidos": 0,
+                   "desfasados": 0}
+    assert repo.count_papelera() == 4
+
+
+def test_f091_r20_repetidos_cuentan_una_vez_gana_el_primero() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    firma_a = _doc(fabrica, "p-a").deleted_at_utc
+    firma_l = _reg(fabrica, ids["suelta_a"]).deleted_at_utc
+    res = repo.vaciar_papelera(
+        partes=[("p-a", firma_a), ("p-a", "otra")],
+        lineas=[(ids["suelta_a"], firma_l), (ids["suelta_a"], firma_l)],
+        filtro=SIN)
+    assert res == {"documentos": 1, "registros": 1, "omitidos": 0,
+                   "desfasados": 0}
+    res = repo.vaciar_papelera(partes=[("p-b", "otra"),
+                                       ("p-b", _doc(fabrica, "p-b")
+                                        .deleted_at_utc)],
+                               lineas=[], filtro=SIN)
+    assert res["desfasados"] == 1 and res["documentos"] == 0
+
+
+def test_f091_r22_r23_firma_distinta_no_se_toca() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    res = repo.vaciar_papelera(
+        partes=[("p-a", "2026-12-20T10:00:00")],
+        lineas=[(ids["suelta_a"], "2026-12-22T10:00:00+00:00 ")],
+        filtro=SIN)
+    assert res == {"documentos": 0, "registros": 0, "omitidos": 0,
+                   "desfasados": 2}
+    assert _doc(fabrica, "p-a") is not None
+    assert _reg(fabrica, ids["suelta_a"]) is not None
+
+
+def test_f091_r22_r23_no_existe_cuenta_desfasado() -> None:
+    _f, repo, _ids = _papelera_dos_obras()
+    res = repo.vaciar_papelera(partes=[("no-existe", "x")],
+                               lineas=[(999999, "x")], filtro=SIN)
+    assert res == {"documentos": 0, "registros": 0, "omitidos": 0,
+                   "desfasados": 2}
+
+
+def test_f091_r30_restaurado_antes_no_se_borra() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+    assert repo.restore_document(document_id="p-a") is True
+    assert repo.restore_registro(registro_id=ids["suelta_b"]) is True
+    res = repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=SIN)
+    assert res == {"documentos": 1, "registros": 1, "omitidos": 0,
+                   "desfasados": 2}
+    assert _doc(fabrica, "p-a").deleted_at_utc is None
+    assert _n_filas(fabrica, "p-a") == 2
+    assert _reg(fabrica, ids["suelta_b"]).deleted_at_utc is None
+
+
+def test_f091_r23_linea_que_dejo_de_ser_suelta() -> None:
+    """Su parte pasó a la papelera de partes tras cargar la página."""
+    fabrica, repo, ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+    _marcar_doc(fabrica, "act-a", is_active=False,
+                deleted_at_utc="2026-12-23T09:00:00+00:00")
+    res = repo.vaciar_papelera(partes=[], lineas=lineas, filtro=SIN)
+    assert res == {"documentos": 0, "registros": 1, "omitidos": 0,
+                   "desfasados": 1}
+    assert _reg(fabrica, ids["suelta_a"]) is not None
+    assert _doc(fabrica, "act-a") is not None
+
+
+def test_f091_r26_rebordado_con_otra_firma_no_se_borra() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+    repo.restore_registro(registro_id=ids["suelta_b"])
+    repo.borrar_linea(registro_id=ids["suelta_b"], by="ana@x")
+    nueva = _reg(fabrica, ids["suelta_b"]).deleted_at_utc
+    assert nueva and nueva != dict(lineas)[ids["suelta_b"]]
+    res = repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=SIN)
+    assert (res["registros"], res["desfasados"]) == (1, 1)
+    assert _reg(fabrica, ids["suelta_b"]) is not None
+
+
+def test_f091_r26_lo_que_entra_despues_no_se_borra() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+    repo.borrar_linea(registro_id=ids["viva_a"], by="ana@x")
+    sembrar_parte(fabrica, [{}], document_id="p-nuevo",
+                  doc_en_papelera=True)
+    res = repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=SIN)
+    assert res["documentos"] == 2 and res["registros"] == 2
+    assert _reg(fabrica, ids["viva_a"]).deleted_at_utc is not None
+    assert _doc(fabrica, "p-nuevo") is not None
+    assert repo.count_papelera() == 2
+
+
+def test_f091_r24_con_trabajador_o_tipo_no_borra_partes() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    partes, _lineas = _pedidos(repo)
+    for filtro in (FiltroPapelera(trabajador="rec-601"),
+                   FiltroPapelera(tipo="normal")):
+        res = repo.vaciar_papelera(partes=partes, lineas=[], filtro=filtro)
+        assert res == {"documentos": 0, "registros": 0, "omitidos": 0,
+                       "desfasados": 2}
+    assert _doc(fabrica, "p-a") is not None
+    assert _doc(fabrica, "p-b") is not None
+    filtro = FiltroPapelera(trabajador="rec-601")
+    res = _vaciar_lo_visible(repo, filtro)
+    assert res == {"documentos": 0, "registros": 1, "omitidos": 0,
+                   "desfasados": 0}
+    assert _reg(fabrica, ids["suelta_a"]) is None
+    assert _reg(fabrica, ids["suelta_b"]) is not None
+
+
+def test_f091_r22_r23_lo_que_no_cumple_los_filtros_enviados() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)       # todo, sin filtro
+    res = repo.vaciar_papelera(partes=partes, lineas=lineas,
+                               filtro=FiltroPapelera(obra="obr-20"))
+    assert res == {"documentos": 1, "registros": 1, "omitidos": 0,
+                   "desfasados": 2}
+    assert _doc(fabrica, "p-a") is not None
+    assert _reg(fabrica, ids["suelta_a"]) is not None
+    assert _doc(fabrica, "p-b") is None
+    assert _reg(fabrica, ids["suelta_b"]) is None
+
+
+def test_f091_r23_cambian_la_obra_de_la_linea_tras_cargar() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    filtro = FiltroPapelera(obra="obr-10")
+    partes, lineas = _pedidos(repo, filtro)
+    _marcar_reg(fabrica, ids["suelta_a"], obra_ide=30, obra_codigo="0300")
+    res = repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=filtro)
+    assert (res["documentos"], res["registros"], res["desfasados"]) == (
+        1, 0, 1)
+    assert _reg(fabrica, ids["suelta_a"]) is not None
+
+
+@pytest.mark.parametrize("campo, valor", [
+    ("desde", "2026-12-21"), ("hasta", "2026-11-30"),
+    ("borrado_por", "nadie@x"), ("obra", "obr-99")])
+def test_f091_r22_r23_cada_filtro_revalida(campo, valor) -> None:
+    fabrica, repo, _ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+    res = repo.vaciar_papelera(partes=partes, lineas=lineas,
+                               filtro=FiltroPapelera(**{campo: valor}))
+    assert res == {"documentos": 0, "registros": 0, "omitidos": 0,
+                   "desfasados": 4}
+    assert repo.count_papelera() == 4
+
+
+def test_f091_r25_vive_fuera_se_omite() -> None:
+    fabrica = FabricaSesionSqlite()
+    sembrar_parte(fabrica, [{"estado": "registrado"}, {}],
+                  document_id="p-reg", doc_en_papelera=True)
+    sembrar_parte(fabrica, [{"estado": "dedicacion"}],
+                  document_id="p-ded", doc_en_papelera=True)
+    sueltas = sembrar_parte(
+        fabrica, [{"estado": "registrado", "borrada": True},
+                  {"estado": "dedicacion", "borrada": True},
+                  {"estado": "pendiente", "borrada": True}, {}],
+        document_id="act")
+    repo = ParteReviewRepository(fabrica)
+    res = _vaciar_lo_visible(repo)
+    assert res == {"documentos": 0, "registros": 1, "omitidos": 4,
+                   "desfasados": 0}
+    assert _doc(fabrica, "p-reg") is not None
+    assert _n_filas(fabrica, "p-reg") == 2
+    assert _doc(fabrica, "p-ded") is not None
+    assert _reg(fabrica, sueltas[0]) is not None
+    assert _reg(fabrica, sueltas[1]) is not None
+    assert _reg(fabrica, sueltas[2]) is None
+
+
+def _retirar(repo, fabrica, document_id: str) -> list[int]:
+    ids = sembrar_parte(fabrica, [{}, {}], document_id=document_id)
+    for rid in ids:
+        repo.borrar_linea(registro_id=rid, by="ana@x")
+    doc = _doc(fabrica, document_id)
+    assert doc.is_active is False and doc.deleted_at_utc is None
+    return ids
+
+
+def test_f091_r27_borra_el_retirado_de_las_lineas_vaciadas() -> None:
+    fabrica = FabricaSesionSqlite()
+    repo = ParteReviewRepository(fabrica)
+    ids = _retirar(repo, fabrica, "ret-1")
+    res = _vaciar_lo_visible(repo)
+    assert res == {"documentos": 0, "registros": 2, "omitidos": 0,
+                   "desfasados": 0, "partes_borrados": 1}
+    assert _doc(fabrica, "ret-1") is None
+    assert all(_reg(fabrica, i) is None for i in ids)
+
+
+def test_f091_r27_no_borra_otro_retirado() -> None:
+    fabrica = FabricaSesionSqlite()
+    repo = ParteReviewRepository(fabrica)
+    ids_1 = _retirar(repo, fabrica, "ret-1")
+    ids_2 = _retirar(repo, fabrica, "ret-2")
+    # Un retirado sin filas que no viene de nada de lo vaciado.
+    sembrar_parte(fabrica, [], document_id="ret-vacio")
+    _marcar_doc(fabrica, "ret-vacio", is_active=False,
+                deleted_by="sin-lineas · ana@x")
+    firmas = {i: _reg(fabrica, i).deleted_at_utc for i in ids_1}
+    res = repo.vaciar_papelera(partes=[], lineas=list(firmas.items()),
+                               filtro=SIN)
+    assert res["partes_borrados"] == 1 and res["registros"] == 2
+    assert _doc(fabrica, "ret-1") is None
+    assert _doc(fabrica, "ret-2") is not None
+    assert all(_reg(fabrica, i) is not None for i in ids_2)
+    assert _doc(fabrica, "ret-vacio") is not None
+
+
+def test_f091_r27_retirado_al_que_le_queda_una_fila_sigue() -> None:
+    fabrica = FabricaSesionSqlite()
+    repo = ParteReviewRepository(fabrica)
+    ids = _retirar(repo, fabrica, "ret-1")
+    primera = (ids[0], _reg(fabrica, ids[0]).deleted_at_utc)
+    res = repo.vaciar_papelera(partes=[], lineas=[primera], filtro=SIN)
+    assert res == {"documentos": 0, "registros": 1, "omitidos": 0,
+                   "desfasados": 0}
+    assert _doc(fabrica, "ret-1") is not None
+
+
+def test_f091_r28_un_fallo_a_mitad_no_borra_nada(monkeypatch) -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+
+    def _falla(cls, session, ids=None):
+        session.flush()        # lo borrado ya está en la transacción
+        raise RuntimeError("fallo a mitad")
+
+    monkeypatch.setattr(ParteReviewRepository, "_borrar_retirados_sin_filas",
+                        classmethod(_falla))
+    with pytest.raises(RuntimeError, match="fallo a mitad"):
+        repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=SIN)
+    assert repo.count_papelera() == 4
+    assert _n_filas(fabrica, "p-a") == 2
+    assert _reg(fabrica, ids["suelta_a"]) is not None
+
+
+def test_f091_r30_dos_vaciados_con_las_mismas_listas() -> None:
+    _f, repo, _ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+    primero = repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=SIN)
+    segundo = repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=SIN)
+    assert primero == {"documentos": 2, "registros": 2, "omitidos": 0,
+                       "desfasados": 0}
+    assert segundo == {"documentos": 0, "registros": 0, "omitidos": 0,
+                       "desfasados": 4}
+
+
+def test_f091_r21_bloquea_partes_y_despues_lineas(monkeypatch) -> None:
+    _f, repo, ids = _papelera_dos_obras()
+    partes, lineas = _pedidos(repo)
+    llamadas: list[tuple[str, list]] = []
+    doc_orig = ParteReviewRepository._sql_bloqueo_documentos
+    reg_orig = ParteReviewRepository._sql_bloqueo_registros
+
+    def _docs(ids_):
+        llamadas.append(("partes", list(ids_)))
+        return doc_orig(ids_)
+
+    def _regs(ids_):
+        llamadas.append(("lineas", list(ids_)))
+        return reg_orig(ids_)
+
+    monkeypatch.setattr(ParteReviewRepository, "_sql_bloqueo_documentos",
+                        staticmethod(_docs))
+    monkeypatch.setattr(ParteReviewRepository, "_sql_bloqueo_registros",
+                        staticmethod(_regs))
+    monkeypatch.setattr(ParteReviewRepository, "BLOQUE_BLOQUEO", 2)
+    repo.vaciar_papelera(partes=partes, lineas=list(reversed(lineas)),
+                         filtro=SIN)
+    # Partes pedidos + partes de las líneas, ordenados y por bloques; luego
+    # las líneas, ordenadas y por bloques.
+    assert llamadas == [
+        ("partes", ["act-a", "act-b"]), ("partes", ["p-a", "p-b"]),
+        ("lineas", sorted([ids["suelta_a"], ids["suelta_b"]])),
+    ]
+
+
+def test_f091_r21_bloque_por_defecto_de_mil() -> None:
+    assert ParteReviewRepository.BLOQUE_BLOQUEO == 1000
+
+
+def test_f091_r21_sql_de_bloqueo_de_lineas_en_postgresql() -> None:
+    sql = str(ParteReviewRepository._sql_bloqueo_registros([3, 1, 2])
+              .compile(dialect=postgresql.dialect()))
+    assert "FOR UPDATE" in sql
+    assert "ORDER BY parte_registros.id" in sql
+    assert "parte_registros.id IN" in sql
+    stmt = ParteReviewRepository._sql_bloqueo_registros([1])
+    assert stmt.get_execution_options().get("populate_existing") is True
+
+
+def test_f091_r31_log_con_recuentos_y_sin_datos_personales(caplog) -> None:
+    _f, repo, _ids = _papelera_dos_obras()
+    filtro = FiltroPapelera(obra="obr-10", desde="2026-12-01",
+                            hasta="2026-12-31", borrado_por="luis@x")
+    partes, lineas = _pedidos(repo, filtro)
+    caplog.set_level(logging.INFO)
+    repo.vaciar_papelera(partes=partes, lineas=lineas, filtro=filtro)
+    (linea,) = [r.getMessage() for r in caplog.records
+                if "[papelera] vaciado" in r.getMessage()]
+    assert caplog.records[-1].levelno == logging.INFO
+    assert ("documentos=0 registros=1 omitidos=0 desfasados=0 "
+            "partes_borrados=0") in linea
+    assert ("filtros=obra=obr-10,desde=2026-12-01,hasta=2026-12-31,"
+            "borrado_por=sí") in linea
+    assert "luis" not in linea and "@" not in linea
+
+
+def test_f091_r31_log_trabajador_y_tipo(caplog) -> None:
+    _f, repo, _ids = _papelera_dos_obras()
+    filtro = FiltroPapelera(trabajador="rec-601", tipo="extra")
+    caplog.set_level(logging.INFO)
+    _vaciar_lo_visible(repo, filtro)
+    (linea,) = [r.getMessage() for r in caplog.records
+                if "[papelera] vaciado" in r.getMessage()]
+    assert "filtros=trabajador=sí,tipo=extra" in linea
+    assert "rec-601" not in linea and "Ana" not in linea
+
+
+def test_f091_r31_log_sin_filtros(caplog) -> None:
+    _f, repo, _ids = _papelera_dos_obras()
+    caplog.set_level(logging.INFO)
+    _vaciar_lo_visible(repo)
+    (linea,) = [r.getMessage() for r in caplog.records
+                if "[papelera] vaciado" in r.getMessage()]
+    assert linea.endswith("filtros=ninguno")
+    assert "documentos=2 registros=2" in linea
+
+
+def test_f091_r32_sin_listas_no_hay_vaciado() -> None:
+    _f, repo, _ids = _papelera_dos_obras()
+    with pytest.raises(TypeError):
+        repo.vaciar_papelera()
+    with pytest.raises(TypeError):
+        repo.vaciar_papelera([], [], SIN)
+    with pytest.raises(TypeError):
+        repo.vaciar_papelera(partes=[], lineas=[])
+    assert repo.count_papelera() == 4
