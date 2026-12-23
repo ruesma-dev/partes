@@ -185,11 +185,31 @@ Las dos pasadas anteriores, en rojo, y por qué:
 - Fuera de alcance (spec): permisos por usuario, cambios en restaurar/«Eliminar» uno a uno,
   filtro por fecha de borrado, filtros en la sesión.
 
+## Ciclo 1 (respuesta a `progress/review_F-091.md`, CHANGES_REQUESTED)
+
+- **Cambio 1 (R34)** `c688c680`: en `test_f061_r11_vaciar_no_borra_lo_que_no_esta_retirado` cada
+  parte lleva una línea borrada más; el vaciado la borra, el parte entra en el barrido y se
+  comprueba `registros == 4`, `partes_borrados == 0` y que siguen los cuatro. Igual en `obs1`
+  (`d-sin-filas` con una línea borrada; `registros == 2`).
+- **Cambio 2 (decisión 5)** `921e40d4`: `test_f091_r21_linea_que_cambio_de_parte_antes_del_bloqueo`
+  (`_bloquear_documentos` parcheado: mueve la línea a otro parte en la misma sesión antes del
+  bloqueo) ⇒ `desfasados == 1`, `registros == 0`, la línea sigue. Mutante a mano (quitar
+  `doc is None`): el test falla con `AttributeError: 'NoneType' object has no attribute
+  'deleted_at_utc'`.
+- **Observaciones 2 y 3 (solo spec)** `4abee3dc`: R19 y design §5 dicen que una lista de más
+  de 5000 entradas en bruto se rechaza al validar; design §4 paso 3, §7, T5, T6 y T15 nombran
+  `_sql_bloqueo_lineas` y aclaran que el `_sql_bloqueo_registros` de F-089 es otro.
+- **Observación 4 (log)**: no arreglada. Rechazar caracteres de control en `leer_filtro` es un
+  motivo nuevo de «filtro no válido» que R9 no recoge (cambia la spec). Queda anotada para el
+  líder: o se amplía R9, o `_texto_filtros_log` escapa el valor (`%r`).
+- Observación 1 (`progress/current.md`): del líder; no lo he tocado.
+- `ARNES_SIN_CACHE=1 bash harness/init.sh`: verde. Raíz 2638 passed; sv4 4735 passed; sv1–sv3, sv5 en verde; COBERTURA 100.0 % (248/248).
+
 ## Evidencias
 
 | Evidencia | Valor |
 |---|---|
-| Tests de F-091 | 126 nuevos (35 + 39 + 33 + 19), todos en verde |
+| Tests de F-091 | 127 nuevos (35 + 40 + 33 + 19), todos en verde |
 | Suite completa | raíz 2638 passed / 50 skipped; sv4 4734 passed / 1 skipped; sv1–sv3 y sv5 en verde |
 | Cobertura de líneas cambiadas | 100.0 % (248/248), umbral 90 % |
 | Mutantes generados / supervivientes | PENDIENTE de la pasada de campaña (T15), por regla del arnés |
