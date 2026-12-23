@@ -81,6 +81,13 @@ from application.services.parte_vacio import (
     motivo_exclusion_limpieza,
 )
 from application.services import partes_con_problemas as pcp
+from application.services.papelera_filtros import (
+    SIN_OBRA,
+    FiltroPapelera,
+    cumple_linea,
+    cumple_parte,
+)
+from application.services.papelera_filtros import opciones as opciones_papelera
 from application.services.congelacion import MOTIVO_DOC_APROBADO
 from application.services import franquicia as fq
 from application.services.reparto_aviso import (
@@ -5854,22 +5861,45 @@ class ParteReviewRepository:
         return n, congelados
 
     # ---- PAPELERA ---- #
-    def list_papelera(self) -> dict:
+    @staticmethod
+    def _etiqueta_obra(codigo, nombre, clave: str) -> str:
+        """F-091 (R7): «código · nombre» de la obra, o «Sin obra»."""
+        if clave == SIN_OBRA:
+            return "Sin obra"
+        return " · ".join(p for p in (codigo, nombre) if p) or clave
+
+    def list_papelera(self, filtro: FiltroPapelera | None = None) -> dict:
+        """La papelera: partes borrados y lineas sueltas, en el orden de
+        siempre (lo ultimo borrado, primero).
+
+        F-091: cada fila lleva su `obra_key` (la del portal), su etiqueta
+        y, las lineas, su `worker_key`. Con `filtro`, `documentos` y
+        `registros` son solo los que lo cumplen; `total_*` y `opciones`
+        son de TODA la papelera (R1, R7, R8).
+        """
         with self._session_factory.create_session() as session:
             docs = session.execute(
                 select(ParteDocumentOrm)
+                .options(selectinload(ParteDocumentOrm.registros))
                 .where(ParteDocumentOrm.deleted_at_utc.is_not(None))
                 .order_by(ParteDocumentOrm.deleted_at_utc.desc())
             ).scalars().all()
-            documentos = [{
-                "document_id": d.id,
-                "fecha": d.fecha,
-                "obra_codigo": d.obra_codigo,
-                "obra_nombre": d.obra_nombre or d.obra_nombre_leido,
-                "num_lineas": len(d.registros),
-                "deleted_at_utc": d.deleted_at_utc,
-                "deleted_by": d.deleted_by,
-            } for d in docs]
+            documentos = []
+            for d in docs:
+                clave = self._obra_key_for_doc(d)
+                nombre = d.obra_nombre or d.obra_nombre_leido
+                documentos.append({
+                    "document_id": d.id,
+                    "fecha": d.fecha,
+                    "obra_codigo": d.obra_codigo,
+                    "obra_nombre": nombre,
+                    "num_lineas": len(d.registros),
+                    "deleted_at_utc": d.deleted_at_utc,
+                    "deleted_by": d.deleted_by,
+                    "obra_key": clave,
+                    "obra_etiqueta": self._etiqueta_obra(
+                        d.obra_codigo, nombre, clave),
+                })
             # Lineas sueltas en papelera (su documento NO esta borrado).
             regs = session.execute(
                 select(ParteRegistroOrm)
@@ -5878,19 +5908,43 @@ class ParteReviewRepository:
                 .where(ParteDocumentOrm.deleted_at_utc.is_(None))
                 .order_by(ParteRegistroOrm.deleted_at_utc.desc())
             ).scalars().all()
-            registros = [{
-                "registro_id": r.id,
-                "fecha": r.fecha,
-                "trabajador": r.empleado_nombre or r.trabajador_nombre_leido,
-                "categoria": r.categoria,
-                "obra_codigo": r.obra_codigo,
-                "obra_nombre": r.obra_nombre,
-                "tipo_hora": r.tipo_hora,
-                "horas": r.horas,
-                "deleted_at_utc": r.deleted_at_utc,
-                "deleted_by": r.deleted_by,
-            } for r in regs]
-        return {"documentos": documentos, "registros": registros}
+            registros = []
+            for r in regs:
+                clave = obra_key_for_registro(r)
+                registros.append({
+                    "registro_id": r.id,
+                    "fecha": r.fecha,
+                    "trabajador": (r.empleado_nombre
+                                   or r.trabajador_nombre_leido),
+                    "categoria": r.categoria,
+                    "obra_codigo": r.obra_codigo,
+                    "obra_nombre": r.obra_nombre,
+                    "tipo_hora": r.tipo_hora,
+                    "horas": r.horas,
+                    "deleted_at_utc": r.deleted_at_utc,
+                    "deleted_by": r.deleted_by,
+                    "obra_key": clave,
+                    "obra_etiqueta": (
+                        rotulo_entrada(r)[0] if es_de_entrada(r)
+                        else self._etiqueta_obra(
+                            r.obra_codigo, r.obra_nombre, clave)),
+                    "worker_key": worker_key_for_registro(r),
+                })
+        res = {"documentos": documentos, "registros": registros,
+               "total_documentos": len(documentos),
+               "total_registros": len(registros),
+               "opciones": opciones_papelera(documentos, registros)}
+        if filtro is not None and filtro.activo:
+            res["documentos"] = [
+                d for d in documentos if cumple_parte(
+                    filtro, obra_key=d["obra_key"], fecha=d["fecha"],
+                    deleted_by=d["deleted_by"])]
+            res["registros"] = [
+                r for r in registros if cumple_linea(
+                    filtro, obra_key=r["obra_key"],
+                    worker_key=r["worker_key"], fecha=r["fecha"],
+                    tipo_hora=r["tipo_hora"], deleted_by=r["deleted_by"])]
+        return res
 
     def count_papelera(self) -> int:
         p = self.list_papelera()
