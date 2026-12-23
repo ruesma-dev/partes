@@ -3,8 +3,8 @@
 
 Tests de sv4 desde `services/partes-front` (`python -m pytest tests/... -q`); SQLite en memoria con el ORM real (`tests/dobles.py`), sin red ni PostgreSQL, datos sintéticos y `SAWarning` como error (patrón `test_f061_papelera.py`). Nombres `test_f091_rN_*`.
 
-- [ ] T0: M0, solo lectura, antes de T1: la SELECT de design §9 contra la base `partes` de producción; resultado (solo recuentos por obra, sin nombres) en `progress/`; si el total pasa de 5000, parar y revisar D3 con el humano  |  Verificación: MANUAL (líder): `psql` con la regla de firewall que crea el humano
-- [ ] T1: Tests RED del núcleo puro (R2–R6, R9, R24 en su parte pura, R7 opciones y etiquetas, `describir`, `a_dict`) en `tests/test_f091_filtros.py`  |  Verificación: `python -m pytest tests/test_f091_filtros.py -q` falla (no existe el módulo)
+- [x] T0: M0, solo lectura, antes de T1: la SELECT de design §9 contra la base `partes` de producción; resultado (solo recuentos por obra, sin nombres) en `progress/`; si el total pasa de 5000, parar y revisar D3 con el humano  |  Verificación: MANUAL (líder): `psql` con la regla de firewall que crea el humano
+- [x] T1: Tests RED del núcleo puro (R2–R6, R9, R24 en su parte pura, R7 opciones y etiquetas, `describir`, `a_dict`) en `tests/test_f091_filtros.py`  |  Verificación: `python -m pytest tests/test_f091_filtros.py -q` falla (no existe el módulo)
 - [ ] T2: `application/services/papelera_filtros.py` (design §3)  |  Verificación: T1 en verde
 - [ ] T3: Tests RED del listado filtrado en el repositorio (R1–R6, totales y opciones sin filtrar, mismo orden sin filtro, `count_papelera` igual) en `tests/test_f091_vaciar.py` (bloque «listado»)  |  Verificación: falla antes de T4
 - [ ] T4: `list_papelera(filtro=None)` con claves, etiquetas, totales, opciones y `selectinload` (design §4)  |  Verificación: T3 en verde; `python -m pytest tests -k "papelera or f061" -q` en verde
