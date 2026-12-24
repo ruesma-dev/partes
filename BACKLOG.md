@@ -3,11 +3,13 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **90 features**, 20 abiertas y 70 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 6 en To do, 12 en Backlog y 70 en Done.
+Resumen: **90 features**, 20 abiertas y 70 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 12 en Backlog y 70 en Done.
 
 ## Review
 
-_Nada esperando revisión._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | humano | aprobada 2026-12-23 por el humano («ok», D1–D6 en la opción a recomendada); specs/F-091-papelera-con-filtros/ | 1 | critico | `feature/F-091-papelera-con-filtros` |
 
 ## Blocked
 
@@ -15,9 +17,7 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | implementer | aprobada 2026-12-23 por el humano («ok», D1–D6 en la opción a recomendada); specs/F-091-papelera-con-filtros/ | 1 | critico | `feature/F-091-papelera-con-filtros` |
+_Ninguna feature en implementación._
 
 ## Spec aprobada
 
@@ -134,7 +134,7 @@ Express cerradas por mes: 2026-11: 1
 
 ### F-091 · La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve
 
-estado **en curso** · spec aprobada el 2026-12-23 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-091-papelera-con-filtros`
+estado **en revisión humana** · spec aprobada el 2026-12-23 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-091-papelera-con-filtros`
 
 **Spec**: aprobada 2026-12-23 por el humano («ok», D1–D6 en la opción a recomendada); specs/F-091-papelera-con-filtros/
 
