@@ -440,6 +440,21 @@ def test_f091_r19_item_mal_formado_422(entorno) -> None:
     assert espia.llamadas == 0
 
 
+def test_f091_r19_limites_de_los_items() -> None:
+    """Id de parte de 1 carácter y firma de 64 valen; firma de 65, no."""
+    cliente, repo, _f, ids = _montar()
+    for cuerpo in ({"partes": [{"id": "x", "borrado": "b"}]},
+                   {"lineas": [{"id": ids["sa"], "borrado": "b" * 64}]},
+                   {"partes": [{"id": "x" * 36, "borrado": "b" * 64}]}):
+        r = cliente.post("/api/papelera/vaciar", json=cuerpo)
+        assert r.status_code == 200, cuerpo
+        assert r.json()["desfasados"] == 1, cuerpo
+    r = cliente.post("/api/papelera/vaciar",
+                     json={"lineas": [{"id": ids["sa"], "borrado": "b" * 65}]})
+    assert r.status_code == 422
+    _sin_tocar(repo)
+
+
 def test_f091_r24_post_con_tipo_no_borra_partes() -> None:
     cliente, repo, fabrica, ids = _montar()
     cuerpo = _cuerpo(repo)            # todo lo visible sin filtro

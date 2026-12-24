@@ -63,10 +63,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `@dataclass(frozen=False)`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (completado por el implementer, 2026-12-24)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real (menor). Ningún test intentaba modificar un `FiltroPapelera` ni lo usaba como clave; el mismo filtro filtra la página y revalida el vaciado, y el diseño (§3) lo pide inmutable.
+> Decisión: Test nuevo `test_f091_filtro_inmutable` (`tests/test_f091_filtros.py`): asignar lanza `FrozenInstanceError` y el filtro es hashable. Reproducido a mano: con `frozen=False`, `1 failed`; restaurado, verde.
 
 ### 2. `services/partes-front/infrastructure/database/parte_repository.py:5919` [logico]
 
@@ -74,10 +74,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `and r.trabajador_nombre_leido),`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (completado por el implementer, 2026-12-24)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. Los datos sintéticos siembran `trabajador_nombre_leido` igual a `empleado_nombre`, así que `a or b` y `a and b` daban lo mismo. La etiqueta del trabajador debe preferir el nombre de la ficha y caer al leído solo sin ficha.
+> Decisión: Test nuevo `test_f091_r13_trabajador_prefiere_la_ficha_al_nombre_leido` (`tests/test_f091_vaciar.py`), con nombre leído distinto y con ficha vacía. Reproducido a mano: con `and`, `1 failed`; restaurado, verde.
 
 ### 3. `services/partes-front/infrastructure/database/parte_repository.py:6104` [veracidad]
 
@@ -85,10 +85,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `doc = docs.get(reg.document_id) if reg else None`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (completado por el implementer, 2026-12-24)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Equivalente. `reg` es `None` o una instancia del ORM (`ParteRegistroOrm` no define `__bool__` ni `__len__`), que siempre es verdadera: `if reg is not None` y `if reg` no se distinguen con ningún dato.
+> Decisión: Mutante equivalente: no hay test posible. Se deja como está.
 
 ### 4. `services/partes-front/infrastructure/database/parte_repository.py:6108` [veracidad]
 
@@ -96,10 +96,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `or doc.deleted_at_utc`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (completado por el implementer, 2026-12-24)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real, en un dato que sv4 no escribe: un parte con `deleted_at_utc` igual a `""`. El listado lo cuenta en la papelera de partes (`is_not(None)`) y no lista sus líneas como sueltas; el original (`is not None`) lo trata igual y no vacía la línea. El mutante (veracidad) la vaciaría, en contra de lo que pintó la página.
+> Decisión: Test nuevo `test_f091_r23_parte_con_borrado_vacio_no_deja_suelta_la_linea` (`tests/test_f091_vaciar.py`). Reproducido a mano: mutado, `1 failed`; restaurado, verde.
 
 ### 5. `services/partes-front/interface_adapters/web/app.py:367` [entero]
 
@@ -107,10 +107,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `id: str = Field(min_length=2, max_length=36)`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (completado por el implementer, 2026-12-24)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real en el borde. Los tests probaban el id vacío (0 caracteres, rechazado por los dos) pero ninguno el de 1 carácter, que el diseño (§5) admite (`str (1–36)`).
+> Decisión: Test nuevo `test_f091_r19_limites_de_los_items` (`tests/test_f091_pagina.py`): id de 1 y de 36 caracteres aceptados (200, `desfasados` 1). Reproducido a mano: con `min_length=2`, `1 failed`; restaurado, verde.
 
 ### 6. `services/partes-front/interface_adapters/web/app.py:374` [entero]
 
@@ -118,10 +118,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `borrado: str = Field(min_length=1, max_length=65)`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (completado por el implementer, 2026-12-24)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real en el borde. El caso de firma de 65 caracteres existía, pero solo para el item de PARTE (`:368`); el de LÍNEA (`:374`) no tenía ninguno.
+> Decisión: Mismo test `test_f091_r19_limites_de_los_items`: firma de línea de 64 aceptada y de 65 rechazada con 422. Reproducido a mano: con `max_length=65`, `1 failed`; restaurado, verde.
 
 ### 7. `services/partes-front/interface_adapters/web/app.py:4496` [veracidad]
 
@@ -129,10 +129,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `"hay_filtro": filtro.activo or error_filtro,`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis (completado por el implementer, 2026-12-24)
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Equivalente. `error_filtro` es `None` o el `motivo` de `FiltroNoValido`, y `leer_filtro` solo lanza con motivos literales no vacíos (largo, fecha no válida, `desde` posterior). Una cadena no vacía es verdadera: `error_filtro is not None` y `error_filtro` coinciden siempre.
+> Decisión: Mutante equivalente: no hay test posible. Se deja como está.
 
 ## No muertos: código de salida
 

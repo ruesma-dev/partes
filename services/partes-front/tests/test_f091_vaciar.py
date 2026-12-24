@@ -157,6 +157,16 @@ def test_f091_r2_parte_sin_obra_y_etiqueta() -> None:
     assert [x["document_id"] for x in pap["documentos"]] == ["p-sin"]
 
 
+def test_f091_r13_trabajador_prefiere_la_ficha_al_nombre_leido() -> None:
+    fabrica, repo, ids = _papelera_dos_obras()
+    _marcar_reg(fabrica, ids["suelta_a"], trabajador_nombre_leido="ANA LEIDA")
+    _marcar_reg(fabrica, ids["suelta_b"], empleado_nombre=None,
+                trabajador_nombre_leido="LUIS LEIDO")
+    lin = {r["registro_id"]: r for r in repo.list_papelera()["registros"]}
+    assert lin[ids["suelta_a"]]["trabajador"] == "Ana"
+    assert lin[ids["suelta_b"]]["trabajador"] == "LUIS LEIDO"
+
+
 def test_f091_r1_filtro_obra_en_las_dos_tablas() -> None:
     _f, repo, ids = _papelera_dos_obras()
     pap = repo.list_papelera(FiltroPapelera(obra="obr-10"))
@@ -319,6 +329,18 @@ def test_f091_r23_linea_que_dejo_de_ser_suelta() -> None:
                    "desfasados": 1}
     assert _reg(fabrica, ids["suelta_a"]) is not None
     assert _doc(fabrica, "act-a") is not None
+
+
+def test_f091_r23_parte_con_borrado_vacio_no_deja_suelta_la_linea() -> None:
+    """Un `deleted_at_utc` "" en el parte lo lista en la papelera de partes
+    (`is_not(None)`), así que su línea no es suelta: no se vacía."""
+    fabrica, repo, ids = _papelera_dos_obras()
+    _partes, lineas = _pedidos(repo)
+    _marcar_doc(fabrica, "act-a", deleted_at_utc="")
+    pedida = [(rid, f) for rid, f in lineas if rid == ids["suelta_a"]]
+    res = repo.vaciar_papelera(partes=[], lineas=pedida, filtro=SIN)
+    assert (res["registros"], res["desfasados"]) == (0, 1)
+    assert _reg(fabrica, ids["suelta_a"]) is not None
 
 
 def test_f091_r26_rebordado_con_otra_firma_no_se_borra() -> None:

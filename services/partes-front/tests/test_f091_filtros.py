@@ -119,6 +119,15 @@ def test_f091_r9_motivos_legibles() -> None:
         leer_filtro({"trabajador": "z" * 300})
 
 
+def test_f091_filtro_inmutable() -> None:
+    """El mismo filtro filtra la página y revalida el vaciado: no cambia."""
+    import dataclasses
+    f = FiltroPapelera(obra="obr-10")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        f.obra = "obr-20"  # type: ignore[misc]
+    assert hash(f) == hash(FiltroPapelera(obra="obr-10"))
+
+
 def test_f091_activo_y_solo_lineas() -> None:
     for campo in pf.CAMPOS:
         valor = "2026-12-01" if campo in ("desde", "hasta") else "v"
