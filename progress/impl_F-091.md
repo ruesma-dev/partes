@@ -150,7 +150,8 @@ E       AssertionError: app.js no define itemsPapelera
 
 Última, tras la pasada de campaña (`ARNES_SIN_CACHE=1 bash harness/init.sh` tal cual):
 ```
-INIT_BLOQUE
+raíz 2638 passed, 50 skipped (30:28); sv4 4739 passed, 1 skipped (43:44); sv1, sv2, sv3, sv5 en verde
+[OK] PUERTA COBERTURA 100.0% (248/248, umbral 90%) · [OK] TAMAÑO (impl 218/220) · CARRIL N/A · CAPA E2E N/A
 ```
 Las dos primeras pasadas (2026-12-23), en rojo, y por qué:
 - 1ª: `test_f047_r23_…` (guardián de funciones de `app.js`, arreglado: arriba) y, en la raíz,
@@ -211,8 +212,8 @@ Las dos primeras pasadas (2026-12-23), en rojo, y por qué:
 | Evidencia | Valor |
 |---|---|
 | Tests de F-091 | 131 nuevos (36 + 42 + 34 + 19), todos en verde |
-| Suite completa | raíz 2638 passed / 50 skipped; sv4 4734 passed / 1 skipped; sv1–sv3 y sv5 en verde |
+| Suite completa | raíz 2638 passed / 50 skipped; sv4 4739 passed / 1 skipped; sv1–sv3 y sv5 en verde (sin caché, 2026-12-24) |
 | Cobertura de líneas cambiadas | 100.0 % (248/248), umbral 90 % |
 | Mutantes generados / supervivientes | 150 generados, 89 evaluados: 82 muertos, 7 supervivientes (2 equivalentes, 5 tapados con test y muertos a mano), 0 timeouts |
-| Tiempo de la suite | raíz 36 min 43 s; sv4 1 h 14 min (máquina muy cargada: varias sesiones a la vez) |
+| Tiempo de la suite | raíz 30 min 28 s; sv4 43 min 44 s (máquina cargada: varias sesiones a la vez) |
 | Capa e2e | N/A: sv4 no declara bloque `e2e` en `harness/servicios.json` (`CAPA E2E: N/A`) |
