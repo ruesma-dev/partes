@@ -26,4 +26,4 @@ Tests sin red ni base real (SQLite de `dobles.py` y `RepositorioFake`), salvo M2
 - [ ] T17: campaña de mutación sobre lo tocado (rigor crítico), informe en `progress/mutacion_F-096.md`  |  Verificación: cero supervivientes sin justificación escrita para el humano
 - [ ] T18: MANUAL M2 (humano, PostgreSQL local): `cd services/partes-front; $env:PG_TEST_URL = "postgresql://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest tests/test_f096_carrera_pg.py -q`  |  Verificación: MANUAL (humano): pasa, dos órdenes × 20 repeticiones
 - [ ] T19: MANUAL M1 y M4 (líder, solo lectura, tras desplegar sv3 y sv4) y M3 opcional (humano), comandos en `design.md` §10  |  Verificación: MANUAL (humano): resultados anotados en `progress/current.md`
-- [ ] T20: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` termina en verde
+- [x] T20: Ejecutar `bash harness/init.sh` en verde  |  Verificación: `bash harness/init.sh` termina en verde
