@@ -64,6 +64,88 @@ class RepartoPendienteError(CongeladoError):
         super().__init__(MOTIVO_APROBAR_CON_REPARTO)
 
 
+# ---- F-096: sacar una linea del grupo anula el reparto pendiente ---- #
+
+#: Estados que sv4 pasa a `obsoleto` cuando una linea de `ids_grupo` sale
+#: del grupo (R1). `aplicando` no: rechaza la accion (R6).
+ESTADOS_ANULABLES = (ESTADO_PENDIENTE, ESTADO_RECHAZADO)
+
+MOTIVO_BORRAR_APLICANDO = (
+    "hay un reajuste de reparto en Sigrid en curso o sin confirmar en ese "
+    "dia: vuelve a pulsar «Aplicar» o espera")
+
+#: Tolerancia de horas de la foto (R16), la de las comprobaciones de F-046.
+TOLERANCIA_HORAS = 1e-6
+
+
+class RepartoEnCursoError(CongeladoError):
+    """R6 (D5 a): la accion sacaria del grupo una linea de un reparto
+    `aplicando`; se rechaza entera (409) sin escribir nada."""
+
+    def __init__(self) -> None:
+        super().__init__(MOTIVO_BORRAR_APLICANDO)
+
+
+def _ids(valores) -> set[int]:
+    return {int(v) for v in valores or [] if v is not None}
+
+
+def repartos_afectados(filas: Iterable[Mapping],
+                       ids_salen) -> tuple[list[int], list[int]]:
+    """R1, R4-R6: `(anulables, en_curso)`: los ids de las filas (`id`,
+    `estado`, `ids_grupo`) con alguno de `ids_salen` en su `ids_grupo`,
+    `pendiente`/`rechazado` en el primero y `aplicando` en el segundo,
+    ordenados. Una linea fuera de `ids_grupo` (anadida despues o extra
+    automatica de lo libre) no cuenta, ni los demas estados."""
+    salen = _ids(ids_salen)
+    anulables: set[int] = set()
+    en_curso: set[int] = set()
+    for fila in filas:
+        if not salen & _ids(fila.get("ids_grupo")):
+            continue
+        estado = fila.get("estado")
+        if estado in ESTADOS_ANULABLES:
+            anulables.add(int(fila["id"]))
+        elif estado == ESTADO_APLICANDO:
+            en_curso.add(int(fila["id"]))
+    return sorted(anulables), sorted(en_curso)
+
+
+def _norm(texto) -> str:
+    """Tipo de hora o estado en Sigrid, como `_estado_norm` de sv4."""
+    return (texto or "").strip().lower()
+
+
+def diferencia_foto(foto: Mapping, actuales: Mapping) -> str | None:
+    """R16: la primera linea de `foto` (por id) que no sigue como la dejo
+    sv3 al proponer, con su motivo; None si todas coinciden.
+
+    `foto[str(id)]` y `actuales[id]` = `{horas, tipo_hora, sigrid_estado}`;
+    una linea que falta en `actuales` (papelera, parte inactivo) difiere.
+    Las lineas de `actuales` que no estan en la foto no cuentan: las
+    nuevas del dia las rechaza la comprobacion de F-046. sv4 no rehace la
+    firma de sv3 (R19): solo compara columnas guardadas."""
+    por_id = {int(k): v for k, v in actuales.items()}
+    for rid in sorted(int(k) for k in foto):
+        f = foto.get(str(rid)) or foto.get(rid) or {}
+        a = por_id.get(rid)
+        if a is None:
+            motivo = "ya no esta en el portal"
+        elif abs(float(a.get("horas") or 0.0)
+                 - float(f.get("horas") or 0.0)) > TOLERANCIA_HORAS:
+            motivo = (f"horas {float(f.get('horas') or 0.0):g} -> "
+                      f"{float(a.get('horas') or 0.0):g}")
+        elif _norm(a.get("tipo_hora")) != _norm(f.get("tipo_hora")):
+            motivo = "tipo de hora"
+        elif _norm(a.get("sigrid_estado")) != _norm(f.get("sigrid_estado")):
+            motivo = "estado en Sigrid"
+        else:
+            continue
+        return (f"la linea {rid} cambio desde la propuesta ({motivo}): "
+                "espera al recalculo")
+    return None
+
+
 #: `sigrid_estado` de una linea que esta en Sigrid (la edita sv5).
 REGISTRADO = "registrado"
 
