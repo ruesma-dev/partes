@@ -340,6 +340,28 @@ def sembrar_parte(
     return ids
 
 
+def cuerpo_vaciar_visible(repo) -> dict:
+    """F-091 (R34): el cuerpo de `POST /api/papelera/vaciar` con TODO lo
+    que la papelera pinta sin filtros (`(id, firma)` de cada fila), que es
+    lo que vaciaba `vaciar_papelera()` sin argumentos antes de F-091."""
+    pap = repo.list_papelera()
+    return {"partes": [{"id": d["document_id"], "borrado": d["deleted_at_utc"]}
+                       for d in pap["documentos"]],
+            "lineas": [{"id": r["registro_id"], "borrado": r["deleted_at_utc"]}
+                       for r in pap["registros"]],
+            "filtros": {}}
+
+
+def vaciar_lo_visible(repo) -> dict:
+    """F-091 (R34): `vaciar_papelera` con todo lo que se ve sin filtros."""
+    from application.services.papelera_filtros import FiltroPapelera
+    cuerpo = cuerpo_vaciar_visible(repo)
+    return repo.vaciar_papelera(
+        partes=[(p["id"], p["borrado"]) for p in cuerpo["partes"]],
+        lineas=[(r["id"], r["borrado"]) for r in cuerpo["lineas"]],
+        filtro=FiltroPapelera())
+
+
 def datos_registros(fabrica: FabricaSesionSqlite,
                     ids: list[int]) -> dict[int, dict]:
     """Campos que una edicion tocaria, para comprobar que NO se tocaron."""

@@ -51,6 +51,14 @@ from application.services.sincronizar_ambito import (
     motivo_no_sincronizable,
 )
 from application.services.parte_vacio import DuplicadoActivoError
+from application.services.papelera_filtros import (
+    MAX_IDS_VACIAR,
+    FiltroNoValido,
+    FiltroPapelera,
+    a_dict as filtro_a_dict,
+    describir as describir_filtro,
+    leer_filtro,
+)
 from application.services.partes_con_problemas import (
     TEXTOS as TEXTOS_PROBLEMAS,
     ChoqueRecuperarError,
@@ -352,6 +360,28 @@ class AplicarSincronizarPayload(BaseModel):
     accion: str
     ambito: dict[str, Any]
     items: list[ItemSincronizarPayload] = Field(min_length=1)
+
+
+class ItemPartePapelera(BaseModel):
+    """F-091 (R16): un parte que la papelera pinto, con su firma."""
+    id: str = Field(min_length=1, max_length=36)
+    borrado: str = Field(min_length=1, max_length=64)
+
+
+class ItemLineaPapelera(BaseModel):
+    """F-091 (R16): una linea suelta que la papelera pinto, con su firma."""
+    id: int = Field(gt=0)
+    borrado: str = Field(min_length=1, max_length=64)
+
+
+class VaciarPapeleraPayload(BaseModel):
+    """F-091 (R16, R19): lo que se ve y los filtros con que se vio. El
+    tope sumando los dos tipos lo valida la ruta, tras quitar repetidos."""
+    partes: list[ItemPartePapelera] = Field(default_factory=list,
+                                            max_length=MAX_IDS_VACIAR)
+    lineas: list[ItemLineaPapelera] = Field(default_factory=list,
+                                            max_length=MAX_IDS_VACIAR)
+    filtros: dict[str, str | None] = Field(default_factory=dict)
 
 
 class EstadoAprobacionPayload(BaseModel):
@@ -4410,22 +4440,67 @@ def build_app(
             {"ok": repository.hard_delete_document(document_id=document_id)}
         )
 
+    def _sin_repetidos(items) -> list[tuple]:
+        """F-091 (R19): `(id, firma)` sin ids repetidos; gana el primero."""
+        vistos: dict = {}
+        for item in items:
+            vistos.setdefault(item.id, (item.id, item.borrado))
+        return list(vistos.values())
+
     @app.post("/api/papelera/vaciar", include_in_schema=False)
-    def api_papelera_vaciar() -> JSONResponse:
-        res = repository.vaciar_papelera()
+    def api_papelera_vaciar(payload: VaciarPapeleraPayload) -> JSONResponse:
+        """F-091: borra lo que la pagina pinto, y solo eso (R19, R29).
+
+        Sin cuerpo, FastAPI responde 422; sin elementos, por encima del
+        tope o con filtros no validos, 422 sin llamar al repositorio.
+        """
+        partes = _sin_repetidos(payload.partes)
+        lineas = _sin_repetidos(payload.lineas)
+        total = len(partes) + len(lineas)
+        if total == 0:
+            return _rechazo_ambito("No hay nada que vaciar")
+        if total > MAX_IDS_VACIAR:
+            return _rechazo_ambito(
+                f"Demasiados elementos ({total}); el máximo es "
+                f"{MAX_IDS_VACIAR}: filtra para vaciar por partes")
+        try:
+            filtro = leer_filtro(payload.filtros)
+        except FiltroNoValido as exc:
+            return _rechazo_ambito(exc.motivo)
+        res = repository.vaciar_papelera(partes=partes, lineas=lineas,
+                                         filtro=filtro)
         return JSONResponse({"ok": True, **res})
 
     @app.get("/papelera", response_class=HTMLResponse)
     def papelera(
         request: Request, message: str | None = Query(default=None)
     ) -> HTMLResponse:
-        pap = repository.list_papelera()
+        # F-091 (R1, R9): los filtros viajan en la URL; uno no valido
+        # pinta el error, ninguna fila y ningun boton «Vaciar».
+        error_filtro = None
+        try:
+            filtro = leer_filtro(request.query_params)
+        except FiltroNoValido as exc:
+            filtro, error_filtro = FiltroPapelera(), exc.motivo
+        pap = repository.list_papelera(filtro)
+        documentos = [] if error_filtro else pap["documentos"]
+        registros = [] if error_filtro else pap["registros"]
         context = {
             "request": request,
             "title": settings.app_title,
-            "documentos": pap["documentos"],
-            "registros": pap["registros"],
+            "documentos": documentos,
+            "registros": registros,
             "message": message,
+            "error_filtro": error_filtro,
+            "filtro": filtro_a_dict(filtro),
+            "hay_filtro": filtro.activo or error_filtro is not None,
+            "solo_lineas": filtro.solo_lineas,
+            "opciones": pap["opciones"],
+            "filtros_texto": describir_filtro(filtro, pap["opciones"]),
+            "total_documentos": pap["total_documentos"],
+            "total_registros": pap["total_registros"],
+            "visibles": len(documentos) + len(registros),
+            "max_ids": MAX_IDS_VACIAR,
         }
         return templates.TemplateResponse(
             request=request, name="papelera.html", context=context

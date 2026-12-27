@@ -26,7 +26,7 @@ from __future__ import annotations
 import warnings
 
 import pytest
-from dobles import FabricaSesionSqlite, sembrar_parte
+from dobles import FabricaSesionSqlite, sembrar_parte, vaciar_lo_visible
 from infrastructure.database.orm_models import ParteDocumentOrm, ParteRegistroOrm
 from infrastructure.database.parte_repository import ParteReviewRepository
 from sqlalchemy import select
@@ -69,7 +69,7 @@ def test_f010_r11_vaciar_papelera_no_emite_sawarning(sin_avisos) -> None:
                   document_id="doc-papelera-2", doc_en_papelera=True)
     repo = ParteReviewRepository(fabrica)
 
-    resultado = repo.vaciar_papelera()
+    resultado = vaciar_lo_visible(repo)
 
     assert resultado["documentos"] == 2
     assert resultado["omitidos"] == 0
@@ -88,9 +88,10 @@ def test_f010_r11_vaciar_papelera_con_lineas_sueltas_no_emite_sawarning(
     )
     repo = ParteReviewRepository(fabrica)
 
-    resultado = repo.vaciar_papelera()
+    resultado = vaciar_lo_visible(repo)
 
-    assert resultado == {"documentos": 0, "registros": 1, "omitidos": 0}
+    assert resultado == {"documentos": 0, "registros": 1, "omitidos": 0,
+                         "desfasados": 0}
     assert _contar(fabrica) == (1, 1)
 
 
@@ -108,7 +109,7 @@ def test_f010_r11_lo_congelado_se_sigue_omitiendo_sin_avisos(sin_avisos) -> None
                   document_id="doc-libre", doc_en_papelera=True)
     repo = ParteReviewRepository(fabrica)
 
-    resultado = repo.vaciar_papelera()
+    resultado = vaciar_lo_visible(repo)
 
     assert resultado["documentos"] == 1
     assert resultado["omitidos"] == 1

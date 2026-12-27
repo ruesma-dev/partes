@@ -81,6 +81,14 @@ from application.services.parte_vacio import (
     motivo_exclusion_limpieza,
 )
 from application.services import partes_con_problemas as pcp
+from application.services.papelera_filtros import (
+    SIN_OBRA,
+    FiltroPapelera,
+    cumple_linea,
+    cumple_parte,
+)
+from application.services.papelera_filtros import a_dict as a_dict_filtro
+from application.services.papelera_filtros import opciones as opciones_papelera
 from application.services.congelacion import MOTIVO_DOC_APROBADO
 from application.services import franquicia as fq
 from application.services.reparto_aviso import (
@@ -5854,22 +5862,45 @@ class ParteReviewRepository:
         return n, congelados
 
     # ---- PAPELERA ---- #
-    def list_papelera(self) -> dict:
+    @staticmethod
+    def _etiqueta_obra(codigo, nombre, clave: str) -> str:
+        """F-091 (R7): «código · nombre» de la obra, o «Sin obra»."""
+        if clave == SIN_OBRA:
+            return "Sin obra"
+        return " · ".join(p for p in (codigo, nombre) if p) or clave
+
+    def list_papelera(self, filtro: FiltroPapelera | None = None) -> dict:
+        """La papelera: partes borrados y lineas sueltas, en el orden de
+        siempre (lo ultimo borrado, primero).
+
+        F-091: cada fila lleva su `obra_key` (la del portal), su etiqueta
+        y, las lineas, su `worker_key`. Con `filtro`, `documentos` y
+        `registros` son solo los que lo cumplen; `total_*` y `opciones`
+        son de TODA la papelera (R1, R7, R8).
+        """
         with self._session_factory.create_session() as session:
             docs = session.execute(
                 select(ParteDocumentOrm)
+                .options(selectinload(ParteDocumentOrm.registros))
                 .where(ParteDocumentOrm.deleted_at_utc.is_not(None))
                 .order_by(ParteDocumentOrm.deleted_at_utc.desc())
             ).scalars().all()
-            documentos = [{
-                "document_id": d.id,
-                "fecha": d.fecha,
-                "obra_codigo": d.obra_codigo,
-                "obra_nombre": d.obra_nombre or d.obra_nombre_leido,
-                "num_lineas": len(d.registros),
-                "deleted_at_utc": d.deleted_at_utc,
-                "deleted_by": d.deleted_by,
-            } for d in docs]
+            documentos = []
+            for d in docs:
+                clave = self._obra_key_for_doc(d)
+                nombre = d.obra_nombre or d.obra_nombre_leido
+                documentos.append({
+                    "document_id": d.id,
+                    "fecha": d.fecha,
+                    "obra_codigo": d.obra_codigo,
+                    "obra_nombre": nombre,
+                    "num_lineas": len(d.registros),
+                    "deleted_at_utc": d.deleted_at_utc,
+                    "deleted_by": d.deleted_by,
+                    "obra_key": clave,
+                    "obra_etiqueta": self._etiqueta_obra(
+                        d.obra_codigo, nombre, clave),
+                })
             # Lineas sueltas en papelera (su documento NO esta borrado).
             regs = session.execute(
                 select(ParteRegistroOrm)
@@ -5878,19 +5909,43 @@ class ParteReviewRepository:
                 .where(ParteDocumentOrm.deleted_at_utc.is_(None))
                 .order_by(ParteRegistroOrm.deleted_at_utc.desc())
             ).scalars().all()
-            registros = [{
-                "registro_id": r.id,
-                "fecha": r.fecha,
-                "trabajador": r.empleado_nombre or r.trabajador_nombre_leido,
-                "categoria": r.categoria,
-                "obra_codigo": r.obra_codigo,
-                "obra_nombre": r.obra_nombre,
-                "tipo_hora": r.tipo_hora,
-                "horas": r.horas,
-                "deleted_at_utc": r.deleted_at_utc,
-                "deleted_by": r.deleted_by,
-            } for r in regs]
-        return {"documentos": documentos, "registros": registros}
+            registros = []
+            for r in regs:
+                clave = obra_key_for_registro(r)
+                registros.append({
+                    "registro_id": r.id,
+                    "fecha": r.fecha,
+                    "trabajador": (r.empleado_nombre
+                                   or r.trabajador_nombre_leido),
+                    "categoria": r.categoria,
+                    "obra_codigo": r.obra_codigo,
+                    "obra_nombre": r.obra_nombre,
+                    "tipo_hora": r.tipo_hora,
+                    "horas": r.horas,
+                    "deleted_at_utc": r.deleted_at_utc,
+                    "deleted_by": r.deleted_by,
+                    "obra_key": clave,
+                    "obra_etiqueta": (
+                        rotulo_entrada(r)[0] if es_de_entrada(r)
+                        else self._etiqueta_obra(
+                            r.obra_codigo, r.obra_nombre, clave)),
+                    "worker_key": worker_key_for_registro(r),
+                })
+        res = {"documentos": documentos, "registros": registros,
+               "total_documentos": len(documentos),
+               "total_registros": len(registros),
+               "opciones": opciones_papelera(documentos, registros)}
+        if filtro is not None and filtro.activo:
+            res["documentos"] = [
+                d for d in documentos if cumple_parte(
+                    filtro, obra_key=d["obra_key"], fecha=d["fecha"],
+                    deleted_by=d["deleted_by"])]
+            res["registros"] = [
+                r for r in registros if cumple_linea(
+                    filtro, obra_key=r["obra_key"],
+                    worker_key=r["worker_key"], fecha=r["fecha"],
+                    tipo_hora=r["tipo_hora"], deleted_by=r["deleted_by"])]
+        return res
 
     def count_papelera(self) -> int:
         p = self.list_papelera()
@@ -5938,55 +5993,143 @@ class ParteReviewRepository:
             session.commit()
         return True
 
-    def vaciar_papelera(self) -> dict:
-        """Hard-delete de TODO lo que esta en papelera (documentos + sus
-        registros, y lineas sueltas borradas).
+    #: F-091 (design §4): ids por `SELECT ... FOR UPDATE` al vaciar.
+    BLOQUE_BLOQUEO = 1000
 
-        F-004 R12: lo que tenga lineas `registrado` se OMITE y se cuenta
-        (`omitidos`). Vaciar la papelera es la accion mas destructiva del
-        portal; abortarla entera por un parte viejo la haria inservible,
-        pero llevarse la referencia a Sigrid es irreparable.
+    @staticmethod
+    def _sql_bloqueo_lineas(ids):
+        """F-091 (R21): `SELECT ... FOR UPDATE` de esas lineas, por `id`
+        ascendente, releyendo lo que ya estuviera en la sesion (como
+        `_sql_bloqueo_documentos`). En SQLite el `FOR UPDATE` desaparece
+        al compilar. No es `_sql_bloqueo_registros` (F-089), que bloquea
+        las lineas de unos PARTES y lo usa el deshacer."""
+        return (
+            select(ParteRegistroOrm)
+            .where(ParteRegistroOrm.id.in_(list(ids)))
+            .order_by(ParteRegistroOrm.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    @classmethod
+    def _bloques(cls, ids) -> list[list]:
+        orden = sorted(set(ids))
+        n = cls.BLOQUE_BLOQUEO
+        return [orden[i:i + n] for i in range(0, len(orden), n)]
+
+    @staticmethod
+    def _texto_filtros_log(filtro: FiltroPapelera) -> str:
+        """R31: obra, fechas y tipo con su valor; trabajador y quien lo
+        borro solo como «sí» (son una persona y un correo)."""
+        valores = a_dict_filtro(filtro)
+        partes = [f"{c}=sí" if c in ("trabajador", "borrado_por")
+                  else f"{c}={v}" for c, v in valores.items()]
+        return ",".join(partes) or "ninguno"
+
+    def vaciar_papelera(self, *, partes, lineas,
+                        filtro: FiltroPapelera) -> dict:
+        """F-091: borra DEFINITIVAMENTE lo que la pagina pinto, y nada mas.
+
+        `partes` y `lineas` son `(id, firma)`: la firma es el
+        `deleted_at_utc` que se vio (repetidos fuera, gana el primero).
+        Sin listas no hay vaciado (R32, D2). En UNA transaccion (R28):
+
+        1. lee el parte de cada linea pedida;
+        2. bloquea, por `id` ascendente, los partes pedidos y los de esas
+           lineas (el orden global de `restore_*`, `borrar_linea` y
+           `soft_delete_worker`: sin abrazo mortal), y despues las lineas
+           (R21);
+        3. un parte se borra solo si sigue en la papelera de partes, con
+           la misma firma y cumpliendo `filtro` (R22, R24); una linea,
+           solo si sigue en la papelera, su parte no esta en la de partes,
+           con la misma firma y cumpliendo `filtro` (R23). Si no, cuenta
+           en `desfasados` y no se toca (R26, R30);
+        4. lo que vive fuera (Sigrid o dedicacion) se queda y cuenta en
+           `omitidos` (F-004 R12, F-019 R16; R25);
+        5. el parte retirado de las lineas vaciadas que ya no conserva
+           ninguna fila se borra; ningun otro (F-061 R9; R27).
         """
+        pedidos_partes = dict()
+        for did, firma in partes:
+            pedidos_partes.setdefault(did, firma)
+        pedidas_lineas = dict()
+        for rid, firma in lineas:
+            pedidas_lineas.setdefault(rid, firma)
         docs_borrados = 0
         regs_borrados = 0
         omitidos = 0
+        desfasados = 0
         with self._session_factory.create_session() as session:
-            docs = session.execute(
-                select(ParteDocumentOrm).where(
-                    ParteDocumentOrm.deleted_at_utc.is_not(None)
-                )
-            ).scalars().all()
-            for d in docs:
-                if _tiene_linea_registrada(d):
+            # 1. El parte de cada linea pedida (sin bloqueo).
+            parte_de: dict[int, str] = {}
+            for bloque in self._bloques(pedidas_lineas):
+                for rid, did in session.execute(
+                        select(ParteRegistroOrm.id,
+                               ParteRegistroOrm.document_id)
+                        .where(ParteRegistroOrm.id.in_(bloque))).all():
+                    parte_de[rid] = did
+            # 2. Bloqueo: partes y, despues, lineas; por id ascendente.
+            docs: dict[str, ParteDocumentOrm] = {}
+            for bloque in self._bloques(set(pedidos_partes)
+                                        | set(parte_de.values())):
+                for d in self._bloquear_documentos(session, bloque):
+                    docs[d.id] = d
+            regs: dict[int, ParteRegistroOrm] = {}
+            for bloque in self._bloques(pedidas_lineas):
+                for r in session.execute(
+                        self._sql_bloqueo_lineas(bloque)).scalars():
+                    regs[r.id] = r
+            # 3-4. Partes pedidos, comprobados con lo leido tras el bloqueo.
+            for did, firma in pedidos_partes.items():
+                doc = docs.get(did)
+                if (doc is None or doc.deleted_at_utc is None
+                        or doc.deleted_at_utc != firma
+                        or not cumple_parte(
+                            filtro, obra_key=self._obra_key_for_doc(doc),
+                            fecha=doc.fecha, deleted_by=doc.deleted_by)):
+                    desfasados += 1
+                    continue
+                if _tiene_linea_registrada(doc):
                     omitidos += 1
                     continue
                 # Sus lineas se van por la cascada del ORM (F-010 R11).
-                session.delete(d)
+                session.delete(doc)
                 docs_borrados += 1
-            # Lineas sueltas borradas cuyo doc no esta en papelera.
-            regs = session.execute(
-                select(ParteRegistroOrm)
-                .join(ParteDocumentOrm)
-                .where(ParteRegistroOrm.deleted_at_utc.is_not(None))
-                .where(ParteDocumentOrm.deleted_at_utc.is_(None))
-            ).scalars().all()
-            for r in regs:
-                if vive_fuera(r.sigrid_estado):   # F-019 R16
+            # 3-4. Lineas sueltas pedidas.
+            tocados: set[str] = set()
+            for rid, firma in pedidas_lineas.items():
+                reg = regs.get(rid)
+                # Su parte tiene que estar bloqueado (si la linea cambio de
+                # parte entre la lectura y el bloqueo, no lo esta).
+                doc = docs.get(reg.document_id) if reg is not None else None
+                if (reg is None or doc is None
+                        or reg.deleted_at_utc is None
+                        or reg.deleted_at_utc != firma
+                        or doc.deleted_at_utc is not None
+                        or not cumple_linea(
+                            filtro, obra_key=obra_key_for_registro(reg),
+                            worker_key=worker_key_for_registro(reg),
+                            fecha=reg.fecha, tipo_hora=reg.tipo_hora,
+                            deleted_by=reg.deleted_by)):
+                    desfasados += 1
+                    continue
+                if vive_fuera(reg.sigrid_estado):   # F-019 R16
                     omitidos += 1
                     continue
-                session.delete(r)
+                tocados.add(reg.document_id)
+                session.delete(reg)
                 regs_borrados += 1
-            # F-061 R9: el parte retirado que ya no conserva ninguna fila
-            # se borra fisicamente (barrido global, DA3).
-            partes_borrados = self._borrar_retirados_sin_filas(session)
+            # 5. F-061 R9, acotado a los partes de las lineas vaciadas.
+            partes_borrados = self._borrar_retirados_sin_filas(
+                session, sorted(tocados))
             session.commit()
-        if omitidos:
-            logger.info(
-                "[papelera] %s elemento(s) omitidos por estar en Sigrid",
-                omitidos,
-            )
+        logger.info(
+            "[papelera] vaciado: documentos=%s registros=%s omitidos=%s "
+            "desfasados=%s partes_borrados=%s filtros=%s", docs_borrados,
+            regs_borrados, omitidos, desfasados, partes_borrados,
+            self._texto_filtros_log(filtro))
         res = {"documentos": docs_borrados, "registros": regs_borrados,
-               "omitidos": omitidos}
+               "omitidos": omitidos, "desfasados": desfasados}
         # Solo si es > 0, como `EXCLUIDA_REPARTO`: el resultado de siempre
         # no cambia cuando no hay partes retirados que borrar.
         if partes_borrados:

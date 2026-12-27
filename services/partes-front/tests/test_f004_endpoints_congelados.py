@@ -27,7 +27,12 @@ from infrastructure.sigrid.sigrid_lookup_client import (
 )
 from interface_adapters.web import app as app_mod
 from interface_adapters.web.app import build_app
-from tests.dobles import FabricaSesionSqlite, datos_registros, sembrar_parte
+from tests.dobles import (
+    FabricaSesionSqlite,
+    cuerpo_vaciar_visible,
+    datos_registros,
+    sembrar_parte,
+)
 
 LIBRE = {"estado": None, "horas": 8.0}
 APROBADO_MOTIVO = "aprobado"
@@ -659,7 +664,8 @@ def test_f004_r9_el_undo_ignora_las_filas_que_ya_no_existen(
     cliente.post(f"/api/registro/{ids[0]}/delete")
     cliente.post("/documents/doc-f004/delete", data={"back": "/partes"},
                  follow_redirects=False)
-    assert cliente.post("/api/papelera/vaciar").json()["omitidos"] == 0
+    assert cliente.post("/api/papelera/vaciar",
+                         json=cuerpo_vaciar_visible(_repo)).json()["omitidos"] == 0
     cuerpo = cliente.post("/api/undo").json()
     assert cuerpo["ok"] is True
     assert cuerpo["omitidos"] == 0
@@ -731,7 +737,8 @@ def test_f004_r12_vaciar_papelera_omite_lo_registrado_y_lo_cuenta(
         [{"estado": "registrado"}, {"estado": None}], doc_en_papelera=True)
     sembrar_parte(fabrica, [{"estado": "omitido"}], document_id="doc-libre",
                   doc_en_papelera=True)
-    cuerpo = cliente.post("/api/papelera/vaciar").json()
+    cuerpo = cliente.post("/api/papelera/vaciar",
+                         json=cuerpo_vaciar_visible(_repo)).json()
     assert cuerpo["documentos"] == 1          # solo el que no toca Sigrid
     assert cuerpo["omitidos"] == 1
     assert _doc(fabrica) is not None          # el congelado sigue ahi
@@ -747,7 +754,8 @@ def test_f004_r12_vaciar_papelera_omite_la_linea_suelta_registrada(
     cliente, _repo, fabrica, _ids = montaje(
         [{"estado": "registrado", "borrada": True},
          {"estado": "omitido", "borrada": True}])
-    cuerpo = cliente.post("/api/papelera/vaciar").json()
+    cuerpo = cliente.post("/api/papelera/vaciar",
+                         json=cuerpo_vaciar_visible(_repo)).json()
     assert cuerpo["registros"] == 1
     assert cuerpo["omitidos"] == 1
     assert _num_lineas(fabrica) == 1
@@ -757,7 +765,8 @@ def test_f004_r18_vaciar_papelera_sin_nada_registrado_vacia_del_todo(
         montaje) -> None:
     cliente, _repo, fabrica, _ids = montaje(
         [{"estado": "omitido"}], doc_en_papelera=True)
-    cuerpo = cliente.post("/api/papelera/vaciar").json()
+    cuerpo = cliente.post("/api/papelera/vaciar",
+                         json=cuerpo_vaciar_visible(_repo)).json()
     assert (cuerpo["documentos"], cuerpo["omitidos"]) == (1, 0)
     assert _num_lineas(fabrica) == 0
 

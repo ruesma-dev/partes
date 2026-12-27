@@ -1,0 +1,821 @@
+{
+ "version": 1,
+ "criterio": "codigo_1",
+ "fiable": true,
+ "feature": "F-091",
+ "sha": "699ab83bbcf236ed0de23cec03641cc190e6ba1c",
+ "nivel": "critico",
+ "regla": {
+  "por_linea": true,
+  "fraccion": 0.6,
+  "suelo": 100,
+  "techo": 300,
+  "origen": "nivel"
+ },
+ "semilla": 20261030,
+ "generados": 150,
+ "candidatos": 89,
+ "evaluados": [
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 22,
+   "col": 17,
+   "operador": "entero",
+   "original": "MAX_IDS_VACIAR = 5000",
+   "mutado": "MAX_IDS_VACIAR = 5001",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 34,
+   "col": 18,
+   "operador": "entero",
+   "original": "MAX_LARGO_VALOR = 200",
+   "mutado": "MAX_LARGO_VALOR = 201",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 53,
+   "col": 18,
+   "operador": "booleano",
+   "original": "@dataclass(frozen=True)",
+   "mutado": "@dataclass(frozen=False)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 71,
+   "col": 36,
+   "operador": "logico",
+   "original": "return bool(self.trabajador or self.tipo)",
+   "mutado": "return bool(self.trabajador and self.tipo)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 75,
+   "col": 7,
+   "operador": "not",
+   "original": "if not _RE_FECHA.fullmatch(texto):",
+   "mutado": "if _RE_FECHA.fullmatch(texto):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 76,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 80,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 81,
+   "col": 11,
+   "operador": "booleano",
+   "original": "return True",
+   "mutado": "return False",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 92,
+   "col": 17,
+   "operador": "comparacion",
+   "original": "if bruto is None:",
+   "mutado": "if bruto is not None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 95,
+   "col": 11,
+   "operador": "not",
+   "original": "if not texto:",
+   "mutado": "if texto:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 97,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if len(texto) > MAX_LARGO_VALOR:",
+   "mutado": "if not (len(texto) > MAX_LARGO_VALOR):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 103,
+   "col": 17,
+   "operador": "comparacion",
+   "original": "if campo in valores and not _es_fecha(valores[campo]):",
+   "mutado": "if campo not in valores and not _es_fecha(valores[campo]):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 107,
+   "col": 13,
+   "operador": "logico",
+   "original": "if desde and hasta and desde > hasta:",
+   "mutado": "if desde or hasta and desde > hasta:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 119,
+   "col": 21,
+   "operador": "logico",
+   "original": "return tipo_hora or TIPO_NORMAL",
+   "mutado": "return tipo_hora and TIPO_NORMAL",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 123,
+   "col": 22,
+   "operador": "logico",
+   "original": "return deleted_by or SIN_DATO",
+   "mutado": "return deleted_by and SIN_DATO",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 128,
+   "col": 30,
+   "operador": "entero",
+   "original": "texto = str(valor or \"\")[:10]",
+   "mutado": "texto = str(valor or \"\")[:11]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 129,
+   "col": 20,
+   "operador": "ternario",
+   "original": "return texto if _es_fecha(texto) else None",
+   "mutado": "return texto if not _es_fecha(texto) else None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 134,
+   "col": 27,
+   "operador": "comparacion",
+   "original": "if f.obra and obra_key != f.obra:",
+   "mutado": "if f.obra and obra_key == f.obra:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 135,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 136,
+   "col": 15,
+   "operador": "logico",
+   "original": "if f.desde or f.hasta:",
+   "mutado": "if f.desde and f.hasta:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 138,
+   "col": 15,
+   "operador": "comparacion",
+   "original": "if iso is None:",
+   "mutado": "if iso is not None:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 139,
+   "col": 19,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 140,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if f.desde and iso < f.desde:",
+   "mutado": "if not (f.desde and iso < f.desde):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 141,
+   "col": 19,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 142,
+   "col": 19,
+   "operador": "logico",
+   "original": "if f.hasta and iso > f.hasta:",
+   "mutado": "if f.hasta or iso > f.hasta:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 143,
+   "col": 19,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 144,
+   "col": 21,
+   "operador": "logico",
+   "original": "if f.borrado_por and borrado_clave(deleted_by) != f.borrado_por:",
+   "mutado": "if f.borrado_por or borrado_clave(deleted_by) != f.borrado_por:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 145,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 146,
+   "col": 11,
+   "operador": "booleano",
+   "original": "return True",
+   "mutado": "return False",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 152,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if f.solo_lineas:",
+   "mutado": "if not f.solo_lineas:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 153,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 162,
+   "col": 35,
+   "operador": "comparacion",
+   "original": "if f.trabajador and worker_key != f.trabajador:",
+   "mutado": "if f.trabajador and worker_key == f.trabajador:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 163,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 164,
+   "col": 40,
+   "operador": "comparacion",
+   "original": "if f.tipo and tipo_clave(tipo_hora) != f.tipo:",
+   "mutado": "if f.tipo and tipo_clave(tipo_hora) == f.tipo:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 165,
+   "col": 15,
+   "operador": "booleano",
+   "original": "return False",
+   "mutado": "return True",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 175,
+   "col": 53,
+   "operador": "entero",
+   "original": "return sorted(vistas.items(), key=lambda kv: (kv[1].casefold(), kv[0]))",
+   "mutado": "return sorted(vistas.items(), key=lambda kv: (kv[2].casefold(), kv[0]))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 188,
+   "col": 23,
+   "operador": "aritmetico",
+   "original": "for fila in partes + lineas:",
+   "mutado": "for fila in partes - lineas:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 190,
+   "col": 59,
+   "operador": "comparacion",
+   "original": "obra.setdefault(clave, _ETIQUETA_SIN_OBRA if clave == SIN_OBRA",
+   "mutado": "obra.setdefault(clave, _ETIQUETA_SIN_OBRA if clave != SIN_OBRA",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 191,
+   "col": 56,
+   "operador": "logico",
+   "original": "else (fila.get(\"obra_etiqueta\") or clave))",
+   "mutado": "else (fila.get(\"obra_etiqueta\") and clave))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 193,
+   "col": 62,
+   "operador": "comparacion",
+   "original": "borrado.setdefault(quien, _ETIQUETA_SIN_DATO if quien == SIN_DATO",
+   "mutado": "borrado.setdefault(quien, _ETIQUETA_SIN_DATO if quien != SIN_DATO",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 197,
+   "col": 53,
+   "operador": "logico",
+   "original": "fila.get(\"trabajador\") or _ETIQUETA_SIN_DATO)",
+   "mutado": "fila.get(\"trabajador\") and _ETIQUETA_SIN_DATO)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 205,
+   "col": 32,
+   "operador": "entero",
+   "original": "return f\"{iso[8:10]}/{iso[5:7]}/{iso[0:4]}\"",
+   "mutado": "return f\"{iso[8:10]}/{iso[5:8]}/{iso[0:4]}\"",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 217,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if f.obra:",
+   "mutado": "if not f.obra:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 218,
+   "col": 30,
+   "operador": "aritmetico",
+   "original": "partes.append(\"Obra \" + etiqueta(\"obra\", f.obra))",
+   "mutado": "partes.append(\"Obra \" - etiqueta(\"obra\", f.obra))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 219,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if f.desde and f.hasta:",
+   "mutado": "if not (f.desde and f.hasta):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 221,
+   "col": 9,
+   "operador": "negacion",
+   "original": "elif f.desde:",
+   "mutado": "elif not f.desde:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 223,
+   "col": 9,
+   "operador": "negacion",
+   "original": "elif f.hasta:",
+   "mutado": "elif not f.hasta:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 225,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if f.trabajador:",
+   "mutado": "if not f.trabajador:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 226,
+   "col": 36,
+   "operador": "aritmetico",
+   "original": "partes.append(\"Trabajador \" + etiqueta(\"trabajador\", f.trabajador))",
+   "mutado": "partes.append(\"Trabajador \" - etiqueta(\"trabajador\", f.trabajador))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 227,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if f.tipo:",
+   "mutado": "if not f.tipo:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 228,
+   "col": 30,
+   "operador": "aritmetico",
+   "original": "partes.append(\"Tipo \" + etiqueta(\"tipo\", f.tipo))",
+   "mutado": "partes.append(\"Tipo \" - etiqueta(\"tipo\", f.tipo))",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 229,
+   "col": 7,
+   "operador": "negacion",
+   "original": "if f.borrado_por:",
+   "mutado": "if not f.borrado_por:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/application/services/papelera_filtros.py",
+   "linea": 230,
+   "col": 37,
+   "operador": "aritmetico",
+   "original": "partes.append(\"Borrado por \" + etiqueta(\"borrado_por\",",
+   "mutado": "partes.append(\"Borrado por \" - etiqueta(\"borrado_por\",",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 5868,
+   "col": 17,
+   "operador": "comparacion",
+   "original": "if clave == SIN_OBRA:",
+   "mutado": "if clave != SIN_OBRA:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 5870,
+   "col": 61,
+   "operador": "logico",
+   "original": "return \" · \".join(p for p in (codigo, nombre) if p) or clave",
+   "mutado": "return \" · \".join(p for p in (codigo, nombre) if p) and clave",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 5891,
+   "col": 39,
+   "operador": "logico",
+   "original": "nombre = d.obra_nombre or d.obra_nombre_leido",
+   "mutado": "nombre = d.obra_nombre and d.obra_nombre_leido",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 5919,
+   "col": 35,
+   "operador": "logico",
+   "original": "or r.trabajador_nombre_leido),",
+   "mutado": "and r.trabajador_nombre_leido),",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 5929,
+   "col": 48,
+   "operador": "ternario",
+   "original": "rotulo_entrada(r)[0] if es_de_entrada(r)",
+   "mutado": "rotulo_entrada(r)[0] if not es_de_entrada(r)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 5938,
+   "col": 18,
+   "operador": "comparacion",
+   "original": "if filtro is not None and filtro.activo:",
+   "mutado": "if filtro is None and filtro.activo:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 5997,
+   "col": 21,
+   "operador": "entero",
+   "original": "BLOQUE_BLOQUEO = 1000",
+   "mutado": "BLOQUE_BLOQUEO = 1001",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6011,
+   "col": 49,
+   "operador": "booleano",
+   "original": ".execution_options(populate_existing=True)",
+   "mutado": ".execution_options(populate_existing=False)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6018,
+   "col": 26,
+   "operador": "aritmetico",
+   "original": "return [orden[i:i + n] for i in range(0, len(orden), n)]",
+   "mutado": "return [orden[i:i - n] for i in range(0, len(orden), n)]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6025,
+   "col": 34,
+   "operador": "comparacion",
+   "original": "partes = [f\"{c}=sí\" if c in (\"trabajador\", \"borrado_por\")",
+   "mutado": "partes = [f\"{c}=sí\" if c not in (\"trabajador\", \"borrado_por\")",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6027,
+   "col": 32,
+   "operador": "logico",
+   "original": "return \",\".join(partes) or \"ninguno\"",
+   "mutado": "return \",\".join(partes) and \"ninguno\"",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6061,
+   "col": 21,
+   "operador": "entero",
+   "original": "desfasados = 0",
+   "mutado": "desfasados = 1",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6085,
+   "col": 32,
+   "operador": "logico",
+   "original": "if (doc is None or doc.deleted_at_utc is None",
+   "mutado": "if (doc is None and doc.deleted_at_utc is None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6086,
+   "col": 24,
+   "operador": "logico",
+   "original": "or doc.deleted_at_utc != firma",
+   "mutado": "and doc.deleted_at_utc != firma",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6087,
+   "col": 27,
+   "operador": "not",
+   "original": "or not cumple_parte(",
+   "mutado": "or cumple_parte(",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6090,
+   "col": 34,
+   "operador": "entero",
+   "original": "desfasados += 1",
+   "mutado": "desfasados += 2",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6092,
+   "col": 19,
+   "operador": "negacion",
+   "original": "if _tiene_linea_registrada(doc):",
+   "mutado": "if not _tiene_linea_registrada(doc):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6104,
+   "col": 51,
+   "operador": "veracidad",
+   "original": "doc = docs.get(reg.document_id) if reg is not None else None",
+   "mutado": "doc = docs.get(reg.document_id) if reg else None",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6105,
+   "col": 39,
+   "operador": "comparacion",
+   "original": "if (reg is None or doc is None",
+   "mutado": "if (reg is None or doc is not None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6106,
+   "col": 46,
+   "operador": "comparacion",
+   "original": "or reg.deleted_at_utc is None",
+   "mutado": "or reg.deleted_at_utc is not None",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6107,
+   "col": 24,
+   "operador": "logico",
+   "original": "or reg.deleted_at_utc != firma",
+   "mutado": "and reg.deleted_at_utc != firma",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6108,
+   "col": 27,
+   "operador": "veracidad",
+   "original": "or doc.deleted_at_utc is not None",
+   "mutado": "or doc.deleted_at_utc",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6109,
+   "col": 27,
+   "operador": "not",
+   "original": "or not cumple_linea(",
+   "mutado": "or cumple_linea(",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6114,
+   "col": 31,
+   "operador": "aritmetico",
+   "original": "desfasados += 1",
+   "mutado": "desfasados -= 1",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/infrastructure/database/parte_repository.py",
+   "linea": 6116,
+   "col": 19,
+   "operador": "negacion",
+   "original": "if vive_fuera(reg.sigrid_estado):   # F-019 R16",
+   "mutado": "if not vive_fuera(reg.sigrid_estado):   # F-019 R16",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 367,
+   "col": 31,
+   "operador": "entero",
+   "original": "id: str = Field(min_length=1, max_length=36)",
+   "mutado": "id: str = Field(min_length=2, max_length=36)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 368,
+   "col": 50,
+   "operador": "entero",
+   "original": "borrado: str = Field(min_length=1, max_length=64)",
+   "mutado": "borrado: str = Field(min_length=1, max_length=65)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 373,
+   "col": 23,
+   "operador": "entero",
+   "original": "id: int = Field(gt=0)",
+   "mutado": "id: int = Field(gt=1)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 374,
+   "col": 50,
+   "operador": "entero",
+   "original": "borrado: str = Field(min_length=1, max_length=64)",
+   "mutado": "borrado: str = Field(min_length=1, max_length=65)",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4459,
+   "col": 28,
+   "operador": "aritmetico",
+   "original": "total = len(partes) + len(lineas)",
+   "mutado": "total = len(partes) - len(lineas)",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4460,
+   "col": 20,
+   "operador": "entero",
+   "original": "if total == 0:",
+   "mutado": "if total == 1:",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4462,
+   "col": 11,
+   "operador": "negacion",
+   "original": "if total > MAX_IDS_VACIAR:",
+   "mutado": "if not (total > MAX_IDS_VACIAR):",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4486,
+   "col": 27,
+   "operador": "ternario",
+   "original": "documentos = [] if error_filtro else pap[\"documentos\"]",
+   "mutado": "documentos = [] if not error_filtro else pap[\"documentos\"]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4487,
+   "col": 26,
+   "operador": "ternario",
+   "original": "registros = [] if error_filtro else pap[\"registros\"]",
+   "mutado": "registros = [] if not error_filtro else pap[\"registros\"]",
+   "veredicto": "muerto"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4496,
+   "col": 43,
+   "operador": "veracidad",
+   "original": "\"hay_filtro\": filtro.activo or error_filtro is not None,",
+   "mutado": "\"hay_filtro\": filtro.activo or error_filtro,",
+   "veredicto": "superviviente"
+  },
+  {
+   "fichero": "services/partes-front/interface_adapters/web/app.py",
+   "linea": 4502,
+   "col": 40,
+   "operador": "aritmetico",
+   "original": "\"visibles\": len(documentos) + len(registros),",
+   "mutado": "\"visibles\": len(documentos) - len(registros),",
+   "veredicto": "muerto"
+  }
+ ]
+}

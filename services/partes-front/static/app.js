@@ -2137,7 +2137,7 @@ var FiltrosSesion = (function () {
         if (!d || !d.congelados) alert("No se pudo borrar la persona.");
       });
     });
-    // PAPELERA: restaurar / eliminar (documento y línea) + vaciar.
+    // PAPELERA: restaurar / eliminar (documento y línea). Vaciar: wirePapelera.
     _bindClick("[data-restore-doc]", function (btn) {
       btn.disabled = true;
       _postJSON("/api/documento/" + btn.getAttribute("data-restore-doc") + "/restore")
@@ -2178,22 +2178,109 @@ var FiltrosSesion = (function () {
           if (d && d.error) alert(d.error);   // F-004 R12/R16
         });
     });
-    var vaciar = document.getElementById("papelera-vaciar");
-    if (vaciar) {
-      vaciar.addEventListener("click", function () {
-        if (!confirm("Vaciar la papelera?\nSe eliminará DEFINITIVAMENTE todo su contenido. No se puede deshacer.")) return;
-        vaciar.disabled = true;
-        _postJSON("/api/papelera/vaciar")
-          .then(function (d) {
-            if (d && d.omitidos) {   // F-004 R12
-              alert(d.omitidos + " elemento(s) siguen en la papelera: "
-                    + "tienen lineas registradas en Sigrid y borrarlas "
-                    + "perderia la referencia a lo escrito alli.");
-            }
-            if (d && d.ok) window.location.reload(); else vaciar.disabled = false;
-          });
+  }
+
+  // F-091 (R13, R16): las filas que la papelera pintó, con su firma
+  // (`data-borrado`). Es exactamente lo que «Vaciar» manda al servidor.
+  function itemsPapelera(raiz) {
+    var partes = [], lineas = [], lineasDePartes = 0;
+    raiz.querySelectorAll("tr[data-document-id]").forEach(function (tr) {
+      partes.push({ id: tr.getAttribute("data-document-id"),
+                    borrado: tr.getAttribute("data-borrado") });
+      lineasDePartes += parseInt(tr.getAttribute("data-num-lineas"), 10) || 0;
+    });
+    raiz.querySelectorAll("tr[data-registro-id]").forEach(function (tr) {
+      lineas.push({ id: parseInt(tr.getAttribute("data-registro-id"), 10),
+                    borrado: tr.getAttribute("data-borrado") });
+    });
+    return { partes: partes, lineas: lineas, lineasDePartes: lineasDePartes };
+  }
+
+  // F-091 (R14): el aviso antes de vaciar, con lo que se va a borrar y con
+  // qué filtros. `filtrosTexto` vacío = sin filtros.
+  function avisoVaciarPapelera(items, filtrosTexto) {
+    return [
+      filtrosTexto ? "¿Vaciar lo filtrado?" : "¿Vaciar la papelera?",
+      "Se eliminarán DEFINITIVAMENTE:",
+      "· " + items.partes.length + " parte(s) (con " + items.lineasDePartes
+        + " línea(s) en total)",
+      "· " + items.lineas.length + " línea(s) suelta(s)",
+      filtrosTexto ? "Filtros: " + filtrosTexto
+                   : "Sin filtros: todo lo que ves en la papelera",
+      "Lo que siga en Sigrid o en dedicación se queda.",
+      "Lo que entre en la papelera después de cargar esta página no se borra.",
+      "No se puede deshacer."
+    ].join("\n");
+  }
+
+  // F-091 (R17): lo borrado, lo omitido por vivir fuera y lo desfasado.
+  function resultadoVaciarPapelera(d) {
+    var n = function (v) { return Number(v) || 0; };
+    var texto = "Borrados: " + n(d.documentos) + " parte(s) y "
+      + n(d.registros) + " línea(s) suelta(s)";
+    if (n(d.partes_borrados)) {
+      texto += ", y " + n(d.partes_borrados)
+        + " parte(s) retirado(s) sin filas";
+    }
+    texto += ".";
+    if (n(d.omitidos)) {   // F-004 R12, F-019 R16
+      texto += "\n" + n(d.omitidos) + " elemento(s) siguen en la papelera: "
+        + "están en Sigrid o en dedicación.";
+    }
+    if (n(d.desfasados)) {
+      texto += "\n" + n(d.desfasados) + " elementos ya no estaban en la "
+        + "papelera o cambiaron desde que cargaste la página: no se han "
+        + "tocado.";
+    }
+    return texto;
+  }
+
+  // F-091: los filtros de la papelera (R10) y «Vaciar» de lo visible
+  // (R14-R18). UNA petición con las filas pintadas y los filtros.
+  function wirePapelera() {
+    var form = document.querySelector("[data-papelera-filtros]");
+    if (form) {
+      form.querySelectorAll("select, input[type=date]").forEach(function (el) {
+        el.addEventListener("change", function () { form.submit(); });
       });
     }
+    var vaciar = document.getElementById("papelera-vaciar");
+    if (!vaciar || vaciar.disabled) return;   // R12: por encima del tope
+    vaciar.addEventListener("click", function () {
+      var raiz = document.querySelector("[data-papelera]") || document;
+      var items = itemsPapelera(raiz);
+      var texto = vaciar.getAttribute("data-filtros-texto") || "";
+      if (!confirm(avisoVaciarPapelera(items, texto))) return;   // R15
+      var filtros = {};
+      try {
+        filtros = JSON.parse(vaciar.getAttribute("data-filtros") || "{}") || {};
+      } catch (e) {
+        filtros = {};
+      }
+      var fallo = "No se pudo vaciar: recarga y vuelve a intentarlo";
+      vaciar.disabled = true;
+      fetch("/api/papelera/vaciar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json",
+                   Accept: "application/json" },
+        body: JSON.stringify({ partes: items.partes, lineas: items.lineas,
+                               filtros: filtros })
+      }).then(function (r) {
+        return r.json().then(function (d) { return d || {}; },
+                             function () { return {}; });
+      }).then(function (d) {
+        if (d.ok) {   // R17
+          alert(resultadoVaciarPapelera(d));
+          window.location.reload();
+          return;
+        }
+        vaciar.disabled = false;   // R18
+        alert(typeof d.error === "string" && d.error ? d.error : fallo);
+      }).catch(function () {
+        vaciar.disabled = false;
+        alert(fallo);
+      });
+    });
   }
 
   // ----- Crear parte (calendario + combos) ----- //
@@ -3550,6 +3637,7 @@ var FiltrosSesion = (function () {
     wireUndo();
     wireConciliacion();
     wireBorrado();
+    wirePapelera();
     wirePartidaEdit();
     wireBulkSelect();
     wireNuevoParte();

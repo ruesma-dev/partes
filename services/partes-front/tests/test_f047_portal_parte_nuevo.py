@@ -237,6 +237,11 @@ F086_FUNCIONES = ("corregirClaseVista",)
 #: líneas separadas (R25). Se descuenta como `F052_PANEL`.
 F089_FUNCIONES = ("avisoDeshacer",)
 
+#: Funciones que añade F-091 (T11, design §6): la papelera filtrada y
+#: «Vaciar» de lo visible (R10, R14-R18). Se descuentan como `F052_PANEL`.
+F091_FUNCIONES = ("itemsPapelera", "avisoVaciarPapelera",
+                  "resultadoVaciarPapelera", "wirePapelera")
+
 @pytest.mark.parametrize("nombre", sorted(HUELLAS))
 def test_f047_r23_lo_de_f043_no_cambia(nombre) -> None:
     texto = _funcion(_js(), nombre)
@@ -264,9 +269,11 @@ def test_f047_r23_ninguna_funcion_nueva_y_una_sola_variable() -> None:
         F086_FUNCIONES)
     assert sorted(n for n in nombres if n in F089_FUNCIONES) == sorted(
         F089_FUNCIONES)
+    assert sorted(n for n in nombres if n in F091_FUNCIONES) == sorted(
+        F091_FUNCIONES)
     assert len(nombres) - len(F052_PANEL) - len(F068_CONCILIAR) - len(
         F084_PROBLEMAS) - len(F088_CONFLICTOS) - len(F086_FUNCIONES) - len(
-        F089_FUNCIONES) == 301
+        F089_FUNCIONES) - len(F091_FUNCIONES) == 301
     variables = [l for l in js.split("\n") if l.startswith("  var recalculo")]
     assert variables == [
         "  var recalculoVigilados = {};        // document_id -> fecha (ISO)",
