@@ -80,26 +80,20 @@ T17 (mutación) va en la pasada de campaña; T18 y T19 son MANUAL; T20 abajo.
 
 ## Desviaciones y decisiones, justificadas
 
-1. **Firmas públicas intactas.** El design §4 pedía «tupla ampliada» en
-   `delete_document`, `soft_delete_obra`, `soft_delete_worker` y los borrados
-   definitivos, adaptando los tests que desempaquetan. Lo que hice: cada uno
-   conserva su retorno y delega en una variante `*_con_anulacion`, que es la
-   que usa el portal. Motivo: los tests de F-010, F-024, F-061 y F-091
-   comparan esos retornos (`is True`, `== (1, 0)`) y R25 pide no tocarlos.
-   El efecto es el mismo y ningún test de otra feature cambia por esto.
-2. **`borrar_linea` sin anulación** devuelve el dict de F-061 tal cual
-   (`test_f061_r1_la_ultima_linea_retira_el_parte` lo compara entero). Las
-   claves `repartos_anulados` y `recalcular` solo aparecen si anuló algo. La
+1. **Firmas públicas intactas.** El design §4 pedía «tupla ampliada» en los
+   borrados de parte, obra, trabajador y definitivos. Cada uno conserva su
+   retorno y delega en `*_con_anulacion`, que es la que usa el portal: los
+   tests de F-010, F-024, F-061 y F-091 comparan esos retornos y R25 pide no
+   tocarlos. Coste: los tres retoques de F-017/F-050 de «Ficheros».
+2. **`borrar_linea` sin anulación** devuelve el dict de F-061 tal cual; las
+   claves `repartos_anulados` y `recalcular` solo salen si anuló algo. La
    ruta siempre responde `repartos_anulados` y retira `recalcular`.
-3. **`guardar_repartos` (sv3)** añade la clave `descartados` solo si hubo
-   alguno, porque los tests de F-046 comparan el dict entero.
-   `conciliar_todos` siempre expone `repartos_descartados`.
-4. **Orden dentro de «Aplicar».** La foto se compara después de «líneas
-   nuevas» y «faltan líneas», y antes de la espera, para que los 409 de F-046
-   salgan igual que siempre.
-5. **R13 (editar no anula)** está probado con `update_registro` (horas, tipo),
-   `update_parte_fecha` y `update_parte_obra`. No he escrito test de
-   `set_registro_hora` ni de reasignar trabajador: no tocan el código nuevo.
+3. **`guardar_repartos` (sv3)** añade `descartados` solo si hubo alguno (F-046
+   compara el dict entero); `conciliar_todos` siempre da `repartos_descartados`.
+4. **Orden en «Aplicar».** La foto va tras «líneas nuevas» y «faltan líneas» y
+   antes de la espera: los 409 de F-046 salen igual que siempre.
+5. **R13 (editar no anula)**: probado con `update_registro`, `update_parte_fecha` y
+   `update_parte_obra`; `set_registro_hora` y reasignar no tocan el código nuevo.
 6. **Lo que no cambió tras F-091**: `vaciar_papelera` y `list_papelera` siguen
    intactos (R3 encaja: sus líneas ya están fuera). `_sql_bloqueo_registros`
    y `_sql_bloqueo_lineas` no se tocan. No apareció ningún choque con la spec.
@@ -223,5 +217,4 @@ FAILED tests/test_f096_aplicar.py::test_f096_r15_lo_escrito_mientras_se_esperaba
 FAILED tests/test_f096_aplicar.py::test_f096_r15_aplicar_doble_reutiliza_las_reservas_del_primero
 2 failed, 14 passed, 1 warning in 9.98s
 ```
-- En la rama: 16 passed. `bash harness/init.sh`: **ENTORNO LISTO**. Raíz 2638/50; sv4 4890/41
-  en 4170.28 s. `PUERTA COBERTURA` 98.6 % (272/276). Tamaño, carril y e2e en OK/N/A.
+- Rama: 16 passed. `init.sh` **ENTORNO LISTO**: raíz 2638/50, sv4 4890/41 (4170.28 s), cobertura 98.6 % (272/276).
