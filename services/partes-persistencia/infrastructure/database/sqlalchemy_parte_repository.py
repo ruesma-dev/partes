@@ -1220,7 +1220,7 @@ class SqlAlchemyParteRepository:
         se toca un `aplicando`/`aplicado`, ni nace un pendiente mientras el
         grupo tenga uno de esos. `mantenidos`: ids `rechazado` que la pasada
         repartio en residual (R14)."""
-        propuestos = obsoletos = n_mant = 0
+        propuestos = obsoletos = n_mant = descartados = 0
         with self._session_factory.create_session() as session:
             for p in propuestas:
                 filas = session.execute(
@@ -1249,6 +1249,18 @@ class SqlAlchemyParteRepository:
                         obsoletos += 1
                 if cambios is None or quedan:
                     continue
+                fuera = self._ids_fuera_del_grupo(
+                    session, cambios.get("ids_grupo") or [])
+                if fuera:
+                    # F-096 (R23): sv4 pudo sacar una linea del grupo
+                    # (papelera, parte inactivo) durante la pasada.
+                    logger.warning(
+                        "[reparto] reparto descartado recurso=%s fecha=%s: "
+                        "lineas fuera del grupo %s (la siguiente pasada "
+                        "lo recalcula).", p["recurso_ide"], p["fecha_int"],
+                        fuera)
+                    descartados += 1
+                    continue
                 ahora = self._ahora()
                 session.add(RepartoPendienteOrm(
                     recurso_ide=int(p["recurso_ide"]),
@@ -1263,8 +1275,27 @@ class SqlAlchemyParteRepository:
                              REPARTO_MANTENIDO):
                     n_mant += 1
             session.commit()
-        return {"propuestos": propuestos, "obsoletos": obsoletos,
-                "mantenidos": n_mant}
+        res = {"propuestos": propuestos, "obsoletos": obsoletos,
+               "mantenidos": n_mant}
+        if descartados:   # F-096 (R23): solo si hubo (la forma de F-046).
+            res["descartados"] = descartados
+        return res
+
+    @staticmethod
+    def _ids_fuera_del_grupo(session, ids) -> list[int]:
+        """F-096 (R23): los ids de `ids_grupo` que ya no son del grupo: no
+        existen, estan en la papelera o su parte no esta activo."""
+        pedidos = sorted({int(i) for i in ids})
+        if not pedidos:
+            return []
+        dentro = set(session.scalars(
+            select(ParteRegistroOrm.id)
+            .join(ParteDocumentOrm,
+                  ParteDocumentOrm.id == ParteRegistroOrm.document_id)
+            .where(ParteRegistroOrm.id.in_(pedidos))
+            .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+            .where(ParteDocumentOrm.is_active.is_(True))))
+        return [i for i in pedidos if i not in dentro]
 
     def _cas(self, session, reparto_id: int, desde: tuple[str, ...],
              hasta: str) -> bool:

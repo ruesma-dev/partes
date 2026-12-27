@@ -610,14 +610,18 @@ class RecursoConciliador:
                 "repartos_mantenidos": int(guardado.get("mantenidos", 0)),
                 "repartos_descuadrados": int(
                     materializacion.get("descuadrados", 0)),
+                # F-096 (R23): pendientes que no nacieron por tener ya
+                # lineas fuera del grupo.
+                "repartos_descartados": int(guardado.get("descartados", 0)),
             })
             logger.info(
                 "[recurso-concil] reajuste: propuestos=%s materializados=%s "
-                "mantenidos=%s descuadrados=%s",
+                "mantenidos=%s descuadrados=%s descartados=%s",
                 resultado["repartos_propuestos"],
                 resultado["repartos_materializados"],
                 resultado["repartos_mantenidos"],
-                resultado["repartos_descuadrados"])
+                resultado["repartos_descuadrados"],
+                resultado["repartos_descartados"])
         return resultado
 
     def _calcular_y_escribir(self, lectura, juntas: list[Junta],
