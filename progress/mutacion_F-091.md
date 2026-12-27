@@ -146,3 +146,7 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 | `services/partes-front/interface_adapters/web/app.py:374` | entero | superviviente | 0 |
 | `services/partes-front/interface_adapters/web/app.py:4496` | veracidad | superviviente | 0 |
 
+
+## Aceptación del humano
+
+OK del humano el 2026-12-27 («Ok») a la PARADA 2, a los dos equivalentes (`parte_repository.py:6104` y `app.py:4496`) y a dejar el log R31 como está.

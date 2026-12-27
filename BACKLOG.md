@@ -3,13 +3,11 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **90 features**, 20 abiertas y 70 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 12 en Backlog y 70 en Done.
+Resumen: **90 features**, 19 abiertas y 71 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 6 en To do, 12 en Backlog y 71 en Done.
 
 ## Review
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | humano | aprobada 2026-12-23 por el humano («ok», D1–D6 en la opción a recomendada); specs/F-091-papelera-con-filtros/ | 1 | critico | `feature/F-091-papelera-con-filtros` |
+_Nada esperando revisión._
 
 ## Blocked
 
@@ -57,6 +55,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
+| F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | 2026-12-27 | 2026-12-27 | Sin desplegar (sv4). Faltan M1 (humano, local, opcional) y M2 (humano, producción tras desplegar; el líder compara con la base solo leyendo), design.md §9. | 1 | critico |
 | F-095 | El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA | 2026-12-17 | 2026-12-17 | Desplegar sv3 y sv4 (humano). Tras la siguiente ingesta, M1 (líder, solo lectura): las 13 libres de la 0730 en CI.01.10 y las 13 registradas en CI.01.09. Propuesta abierta: añadir text_match.py y partida_catalog.py a la lista cerrada de duplicados. | 1 | critico |
 | F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) | 2026-12-12 | 2026-12-12 | Desplegada el 2026-12-12/13 (sv2 r20261212183013, sv3 r20261213201357). Faltan: T21 (líder, tras la siguiente ingesta), T24, T25, T26 (reinicio del servidor) y T27 (fotos), del humano. | 1 | critico |
 | F-090 | El calendario de respaldo de sv3 lleva los festivos comunes a Madrid, Sevilla y Tomares | 2026-12-11 | 2026-12-11 | Desplegada el 2026-12-13 con F-092 (sv3 r20261213201357). | 1 | critico |
@@ -131,14 +130,6 @@ _Ninguna feature en implementación._
 Express cerradas por mes: 2026-11: 1
 
 ## Detalle
-
-### F-091 · La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve
-
-estado **en revisión humana** · spec aprobada el 2026-12-23 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-091-papelera-con-filtros`
-
-**Spec**: aprobada 2026-12-23 por el humano («ok», D1–D6 en la opción a recomendada); specs/F-091-papelera-con-filtros/
-
-Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi obra» y, tras la PARADA 1, «d2 vaciar, limpia lo que haya en la vista, si esta filtrado por algo, solo vacia eso. añade filtros para otras columnas». Hoy /papelera lo enseña todo junto y «Vaciar papelera» (POST /api/papelera/vaciar, vaciar_papelera) borra definitivamente lo de todas las obras. SE HACE (solo sv4: parte_repository.py, web/app.py, papelera.html, app.js y tests): (1) filtros combinables por obra (con «Sin obra»), fecha, trabajador, tipo y quién lo borró; «mi obra» es la que se elige en el filtro, no hay obra asignada a cada usuario. (2) «Vaciar» borra solo lo que se ve: la pantalla manda los ids visibles de partes y de líneas y el servidor borra esos y ninguno más, comprobando que cada uno sigue en la papelera; lo que entre en ella después de cargar la página no se borra. El aviso dice cuántos partes y cuántas líneas se borran y con qué filtros. (3) Un filtro por una columna que una tabla no tiene (trabajador y tipo, en la de partes) deja esa tabla vacía, para que no se borren partes que el filtro no ha mirado. Un parte borrado cuenta en la obra del parte. Se conserva la regla de hoy: lo que sigue en Sigrid se omite y se cuenta (F-004 R12, F-019 R16), y el parte retirado que se queda sin filas se borra (F-061 R9), limitado a los partes de las líneas vaciadas. Rigor critico: disparador 2 de CHECKPOINTS.md, borrado definitivo en la base de producción. FUERA: permisos por usuario y cambios en restaurar o en eliminar uno a uno.
 
 ### F-093 · Partida sugerida por IA cuando no se encuentra de otra forma o el casado es de baja confianza
 
@@ -295,6 +286,16 @@ estado **pendiente** · prioridad 17 · rigor `estandar` · SDD sí · rama `fea
 **Spec**: sin spec
 
 Decisión pendiente de F-058/F-063, aparcada por el humano el 2026-11-16 con prioridad baja («dejalo para el final»). Desde F-058, `_post_sql_read` de sv2 abre una conexión nueva por llamada: medido en local el 2026-10-26, ~1,1 s por consulta frente a ~90-120 ms con la conexión reutilizada (el coste es el TLS, no la consulta). A ESTUDIAR: medir primero en producción (M4 de F-058, Log Analytics) si el tiempo real dentro de Azure lo justifica; si sí, reutilizar el cliente httpx en sv2 (opción B de F-063 T10).
+
+### F-091 · La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve
+
+estado **terminada** · cerrada el 2026-12-27 · spec aprobada el 2026-12-23 · OK del humano el 2026-12-27 · prioridad 1 · rigor `critico` · SDD sí · rama `feature/F-091-papelera-con-filtros`
+
+**Spec**: aprobada 2026-12-23 por el humano («ok», D1–D6 en la opción a recomendada); specs/F-091-papelera-con-filtros/
+
+**Pendiente**: Sin desplegar (sv4). Faltan M1 (humano, local, opcional) y M2 (humano, producción tras desplegar; el líder compara con la base solo leyendo), design.md §9.
+
+Pedida por el humano el 2026-12-11: «filtrar papelera por obra y borrar solo mi obra» y, tras la PARADA 1, «d2 vaciar, limpia lo que haya en la vista, si esta filtrado por algo, solo vacia eso. añade filtros para otras columnas». Hoy /papelera lo enseña todo junto y «Vaciar papelera» (POST /api/papelera/vaciar, vaciar_papelera) borra definitivamente lo de todas las obras. SE HACE (solo sv4: parte_repository.py, web/app.py, papelera.html, app.js y tests): (1) filtros combinables por obra (con «Sin obra»), fecha, trabajador, tipo y quién lo borró; «mi obra» es la que se elige en el filtro, no hay obra asignada a cada usuario. (2) «Vaciar» borra solo lo que se ve: la pantalla manda los ids visibles de partes y de líneas y el servidor borra esos y ninguno más, comprobando que cada uno sigue en la papelera; lo que entre en ella después de cargar la página no se borra. El aviso dice cuántos partes y cuántas líneas se borran y con qué filtros. (3) Un filtro por una columna que una tabla no tiene (trabajador y tipo, en la de partes) deja esa tabla vacía, para que no se borren partes que el filtro no ha mirado. Un parte borrado cuenta en la obra del parte. Se conserva la regla de hoy: lo que sigue en Sigrid se omite y se cuenta (F-004 R12, F-019 R16), y el parte retirado que se queda sin filas se borra (F-061 R9), limitado a los partes de las líneas vaciadas. Rigor critico: disparador 2 de CHECKPOINTS.md, borrado definitivo en la base de producción. FUERA: permisos por usuario y cambios en restaurar o en eliminar uno a uno.
 
 ### F-095 · El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA
 
