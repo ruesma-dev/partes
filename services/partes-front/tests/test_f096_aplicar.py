@@ -207,13 +207,18 @@ def test_f096_r15_lo_escrito_mientras_se_esperaba_el_bloqueo_cuenta(
     original = ParteReviewRepository._bloquear_documentos
 
     def borrado_concurrente(self, session, ids):
+        # Sin sincronizar el mapa de identidad: como una transaccion ajena,
+        # el reparto ya cargado en la sesion sigue `pendiente` hasta que
+        # «Aplicar» lo relee tras el bloqueo (revision de F-096, RM7 m5).
         docs = original(self, session, ids)
         session.execute(update(ParteRegistroOrm)
                         .where(ParteRegistroOrm.id == libre)
-                        .values(deleted_at_utc="2026-12-17T08:54Z"))
+                        .values(deleted_at_utc="2026-12-17T08:54Z")
+                        .execution_options(synchronize_session=False))
         session.execute(update(RepartoPendienteOrm)
                         .where(RepartoPendienteOrm.id == rid)
-                        .values(estado="obsoleto"))
+                        .values(estado="obsoleto")
+                        .execution_options(synchronize_session=False))
         return docs
 
     monkeypatch.setattr(ParteReviewRepository, "_bloquear_documentos",
@@ -225,6 +230,43 @@ def test_f096_r15_lo_escrito_mientras_se_esperaba_el_bloqueo_cuenta(
     # sesion y se deshace con ella).
     fila = _fila(fabrica, rid)
     assert (fila.estado, fila.decision) == ("pendiente", None)
+
+
+def test_f096_r15_aplicar_doble_reutiliza_las_reservas_del_primero(
+        monkeypatch):
+    """R15 y R34, doble clic: el primer «Aplicar» confirma `aplicando` con
+    sus reservas mientras el segundo espera el bloqueo; el segundo relee el
+    reparto y reutiliza esas reservas, sin reservar ids nuevos (si no,
+    sv5 recibiria dos ids distintos para la misma extra nueva)."""
+    fabrica, repo, rid, (base, _e, _l, _le) = _montar()
+    with fabrica.create_session() as s:
+        fila = s.get(RepartoPendienteOrm, rid)
+        datos = json.loads(fila.cambios)
+        nueva = _cambio(None, base, "extra", 0.0, 3.0)
+        nueva["codigo_hora_extra"] = "HE"
+        datos["cambios"].append(nueva)
+        fila.cambios = json.dumps(datos)
+        s.commit()
+    reservas_del_primero = {str(base): 9001}
+    original = ParteReviewRepository._bloquear_documentos
+
+    def primer_aplicar(self, session, ids):
+        docs = original(self, session, ids)
+        session.execute(update(RepartoPendienteOrm)
+                        .where(RepartoPendienteOrm.id == rid)
+                        .values(estado="aplicando", decision="aplicar",
+                                resultado=json.dumps(
+                                    {"reservas": reservas_del_primero}))
+                        .execution_options(synchronize_session=False))
+        return docs
+
+    monkeypatch.setattr(ParteReviewRepository, "_bloquear_documentos",
+                        primer_aplicar)
+    repo.iniciar_aplicacion(rid, actor=ACTOR)
+    monkeypatch.undo()
+    fila = _fila(fabrica, rid)
+    assert fila.estado == "aplicando"
+    assert json.loads(fila.resultado)["reservas"] == reservas_del_primero
 
 
 def test_f096_r15_espera_con_los_partes_ya_bloqueados():
