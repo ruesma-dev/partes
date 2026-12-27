@@ -60,13 +60,13 @@ def _grupo() -> list[dict]:
     """Base registrada 8 + extra automatica registrada -4 (0678) y una
     ordinaria libre de otra obra con 8 h (0704)."""
     return [
-        registro(1, fecha_int=FECHA, horas=8.0, horas_orig=4.0,
+        registro(1, dni=None, fecha_int=FECHA, horas=8.0, horas_orig=4.0,
                  sigrid_estado="registrado", document_id="doc-678",
                  obra_ide=678),
-        registro(2, fecha_int=FECHA, horas=-4.0, tipo="extra",
+        registro(2, dni=None, fecha_int=FECHA, horas=-4.0, tipo="extra",
                  extra_auto=True, sigrid_estado="Registrado ",
                  document_id="doc-678", obra_ide=678, line_index=1),
-        registro(3, fecha_int=FECHA, horas=8.0, document_id="doc-704",
+        registro(3, dni=None, fecha_int=FECHA, horas=8.0, document_id="doc-704",
                  obra_ide=704),
     ]
 
@@ -120,7 +120,7 @@ def test_f096_r20_ajuste_de_un_id_fuera_del_grupo_no_entra_en_la_foto():
 
 
 def test_f096_r20_horas_vacias_son_cero():
-    regs = [registro(7, fecha_int=FECHA, horas=None)]  # type: ignore[arg-type]
+    regs = [registro(7, dni=None, fecha_int=FECHA, horas=None)]  # type: ignore[arg-type]
     p = PropuestaDia(cuadra=True, paso=0.5, ajustes=(), cambios=())
     datos = RecursoConciliador._cambios_reparto(p, regs, HORA_EXT)
     assert datos["foto"]["7"]["horas"] == 0.0

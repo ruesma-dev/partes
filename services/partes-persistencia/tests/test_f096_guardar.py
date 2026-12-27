@@ -149,14 +149,14 @@ def test_f096_r23_sin_cambios_no_se_comprueba_nada(fabrica):
 # ------------------------------- el doble ------------------------------- #
 
 def test_f096_r23_repositorio_fake_tiene_la_misma_guarda():
-    regs = [registro(1, fecha_int=FECHA, horas=8.0),
-            registro(2, fecha_int=FECHA, horas=1.0,
+    regs = [registro(1, dni=None, fecha_int=FECHA, horas=8.0),
+            registro(2, dni=None, fecha_int=FECHA, horas=1.0,
                      deleted_at_utc="2026-12-17T08:54:00Z")]
     fake = RepositorioFake(regs)
     res = fake.guardar_repartos([_prop([1, 2]), _prop([1], "b" * 64),
                                  _prop([1, 3], "c" * 64)], [])
     assert res["descartados"] == 2 and res["propuestos"] == 1
-    fake_inactivo = RepositorioFake([dict(registro(1, fecha_int=FECHA,
+    fake_inactivo = RepositorioFake([dict(registro(1, dni=None, fecha_int=FECHA,
                                                    horas=8.0),
                                           doc_activo=False)])
     assert fake_inactivo.guardar_repartos(
