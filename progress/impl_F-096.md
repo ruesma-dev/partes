@@ -18,8 +18,7 @@ T17 (mutación) va en la pasada de campaña; T18 y T19 son MANUAL; T20 abajo.
     se pierden.
   - Con un reparto `aplicando`, `RepartoEnCursoError`: la acción da 409 y no
     escribe nada. En el formulario del parte, redirección con el motivo.
-  - Vaciar la papelera y borrar definitivamente lo que ya estaba en ella no
-    tocan ningún reparto.
+  - Vaciar la papelera o borrar lo que ya estaba en ella no toca repartos.
 - **Recálculo y respuestas (R10, R11).** Motivo `anula_reparto`. Se pide con
   seguimiento compartido para los partes no tocados que quedan en el grupo.
   Si no hay ninguno, va sin seguimiento con el parte tocado. Si no queda
@@ -32,9 +31,7 @@ T17 (mutación) va en la pasada de campaña; T18 y T19 son MANUAL; T20 abajo.
   `ids_grupo`. Después, en este orden: relee el reparto, hace las
   comprobaciones de F-046, compara con `foto` y mira la espera (F-043, ya con
   los partes bloqueados). Por último, CAS y reservas. sv5 sigue fuera.
-  - Si no hay `foto`, hay WARNING y se aplican solo las comprobaciones de
-    F-046.
-  - Los mensajes de 409 de F-046 no cambian.
+  - Sin `foto`, WARNING y solo lo de F-046, cuyos mensajes de 409 no cambian.
 - **sv3 (R20–R23).** `_cambios_reparto` añade `foto`. Por cada id: las
   `horas_norm` del ajuste en las ordinarias libres ajustadas y las horas
   leídas en el resto, más el tipo de hora y el estado en Sigrid leídos.
@@ -65,7 +62,7 @@ T17 (mutación) va en la pasada de campaña; T18 y T19 son MANUAL; T20 abajo.
   `tests/dobles.py` (la guarda del doble).
 - Tests nuevos: sv3 `test_f096_foto.py` (13) y `test_f096_guardar.py` (10).
   sv4 `test_f096_reparto_aviso.py` (27), `test_f096_anular.py` (106),
-  `test_f096_aplicar.py` (15), `test_f096_caso_real.py` (2) y
+  `test_f096_aplicar.py` (16), `test_f096_caso_real.py` (2) y
   `test_f096_carrera_pg.py` (40, se saltan sin `PG_TEST_URL`).
 - Tests de otras features retocados. Por lo que R11 añade a las
   respuestas (la excepción de R25): `test_f061_borrado.py` (dos `==`),
@@ -207,3 +204,24 @@ F-046 aplicar y bordes: 82 passed; T14 2 passed, 40 skipped.
 | Mutación | sin lanzar: va en la pasada de campaña, tras el APPROVED (T17) |
 | Tiempo de la suite | raíz 2276.75 s; sv4 2591.18 s; sv3 146.52 s (con la máquina muy cargada por otras sesiones) |
 | Capa e2e | `CAPA E2E: N/A (ningún servicio declara el bloque e2e)` |
+
+## Ciclo 1 (review CHANGES_REQUESTED, RM7 m5)
+
+Solo tests: el código de producción no cambia (commit `4a17979b`).
+- `test_f096_aplicar.py`: los dos `update` del espía `borrado_concurrente` van con
+  `synchronize_session=False`. Test nuevo, `r15_aplicar_doble_reutiliza_las_reservas_del_primero`:
+  el espía deja el reparto `aplicando` con `reservas` previas, sin sincronizar, y el segundo
+  «Aplicar» las reutiliza. Repasé los demás espías de `test_f096_*.py` y ninguno escribe en la
+  misma sesión (el de R8 de `_anular` solo anota el orden).
+- RED: m5 (sin la relectura de `iniciar_aplicacion`), aplicada en una copia del scratchpad que
+  después borré, con `python -m pytest tests/test_f096_aplicar.py -q`:
+```
+E         Expected regex: 'ya no esta pendiente'
+E         Actual message: 'faltan lineas del dia (3): recarga la pagina'
+E       AssertionError: assert {'1': 5} == {'1': 9001}
+FAILED tests/test_f096_aplicar.py::test_f096_r15_lo_escrito_mientras_se_esperaba_el_bloqueo_cuenta
+FAILED tests/test_f096_aplicar.py::test_f096_r15_aplicar_doble_reutiliza_las_reservas_del_primero
+2 failed, 14 passed, 1 warning in 9.98s
+```
+- En la rama: 16 passed. `bash harness/init.sh`: **ENTORNO LISTO**. Raíz 2638/50; sv4 4890/41
+  en 4170.28 s. `PUERTA COBERTURA` 98.6 % (272/276). Tamaño, carril y e2e en OK/N/A.
