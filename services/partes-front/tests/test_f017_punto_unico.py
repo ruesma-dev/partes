@@ -297,7 +297,11 @@ def test_f017_todos_los_puntos_de_escritura_usan_el_helper() -> None:
     siete de F-089 (R16, R17: firman el `solicitado_por` del recalculo que
     ahora piden obra, extra de la matriz, codigo de hora sin cambio de
     clase, partida y edicion de linea, las dos de restaurar y «+ Nuevo»;
-    spec aprobada por el humano el 2026-12-09): treinta y tres.
+    spec aprobada por el humano el 2026-12-09): treinta y tres. Y las dos
+    de los borrados definitivos `POST /api/registro/{id}/hard-delete` y
+    `POST /api/documento/{id}/hard-delete` (F-096 R4, R10: firman
+    `resultado.anulado.por` del reparto anulado y el `solicitado_por` del
+    recalculo; spec aprobada por el humano el 2026-12-23): treinta y cinco.
 
     Las nueve: aprobar documento, borrar documento, borrar linea, borrar
     obra, borrar trabajador, alta manual, preflight, aprobar sincrono y
@@ -310,4 +314,4 @@ def test_f017_todos_los_puntos_de_escritura_usan_el_helper() -> None:
     encargan los tests de R11.
     """
     fuente = _fuente(APP)
-    assert fuente.count("_actor(request)") == 33
+    assert fuente.count("_actor(request)") == 35
