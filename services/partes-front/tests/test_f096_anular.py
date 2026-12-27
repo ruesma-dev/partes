@@ -127,7 +127,7 @@ def _montar(libres=1, **kw):
 
 def _borrar_linea(repo, fabrica, libre):
     res = repo.borrar_linea(registro_id=libre, by=ACTOR)
-    return res["repartos_anulados"]
+    return res.get("repartos_anulados", [])
 
 
 def _borrar_parte(repo, fabrica, libre):
@@ -278,7 +278,7 @@ def test_f096_r4_linea_fuera_de_ids_grupo_no_anula():
     rid = _reparto(fabrica, [base, extra, libre])     # `tardia`, despues
     repo = ParteReviewRepository(fabrica)
     res = repo.borrar_linea(registro_id=tardia, by=ACTOR)
-    assert res["ok"] is True and res["repartos_anulados"] == []
+    assert res["ok"] is True and res.get("repartos_anulados", []) == []
     assert _fila(fabrica, rid).estado == "pendiente"
 
 
@@ -288,7 +288,7 @@ def test_f096_r4_otro_dia_u_otro_recurso_no_anula():
     otro_dia = _reparto(fabrica, [base, extra, libre], fecha=FECHA + 1)
     repo = ParteReviewRepository(fabrica)
     assert repo.borrar_linea(registro_id=libre,
-                             by=ACTOR)["repartos_anulados"] == []
+                             by=ACTOR).get("repartos_anulados", []) == []
     assert _fila(fabrica, otro_dia).estado == "pendiente"
 
 
@@ -364,7 +364,7 @@ def test_f096_r7_cas_si_otro_ya_lo_cambio_no_se_toca(monkeypatch):
     monkeypatch.setattr(ParteReviewRepository, "_filas_reparto",
                         staticmethod(_lectura_vieja))
     res = repo.borrar_linea(registro_id=libre, by=ACTOR)
-    assert res["ok"] is True and res["repartos_anulados"] == []
+    assert res["ok"] is True and res.get("repartos_anulados", []) == []
     assert _reg(fabrica, libre).deleted_at_utc is not None
     fila = _fila(fabrica, rid)
     assert fila.estado == "mantenido"
@@ -503,4 +503,281 @@ def test_f096_r2_los_metodos_de_siempre_devuelven_lo_de_siempre():
     fabrica, repo, (_b, _e, (libre,)), rid = _montar()
     assert repo.delete_document(document_id="doc-721",
                                 deleted_by=ACTOR) is True
+    assert _fila(fabrica, rid).estado == "obsoleto"
+
+
+# ============================ rutas (R10-R14) ============================ #
+# `build_app` con el repositorio REAL sobre SQLite y un doble del
+# publicador del recalculo: ni PostgreSQL, ni red, ni Storage.
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from application.services.reparto_aviso import (  # noqa: E402
+    MOTIVO_BORRAR_APLICANDO,
+)
+from config.settings import Settings  # noqa: E402
+from interface_adapters.web.app import build_app  # noqa: E402
+
+ACTOR_WEB = "local:revisor"
+ANULA = "anula_reparto"
+
+
+class RecalculoFake:
+    def __init__(self):
+        self.pedidos: list[tuple[str, str, str | None]] = []
+
+    def pedir(self, *, document_id, motivo, solicitado_por):
+        self.pedidos.append((document_id, motivo, solicitado_por))
+
+
+def _portal(fabrica):
+    recalculo = RecalculoFake()
+    app = build_app(Settings(_env_file=None),
+                    repository=ParteReviewRepository(fabrica),
+                    recalculo_publisher=recalculo)
+    return TestClient(app), recalculo
+
+
+def _pedido(fabrica, did) -> str | None:
+    return _doc(fabrica, did).recalculo_pedido_id
+
+
+def _anula(recalculo) -> list[tuple]:
+    return [p for p in recalculo.pedidos if p[1] == ANULA]
+
+
+# ----------------------------------- R10 ----------------------------------- #
+
+def test_f096_r10_compartido_para_los_partes_que_quedan_en_el_grupo():
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar()
+    cliente, recalculo = _portal(fabrica)
+    r = cliente.post(f"/api/registro/{libre}/delete")
+    assert r.status_code == 200
+    datos = r.json()
+    assert datos["repartos_anulados"] == [rid]
+    assert "recalcular" not in datos
+    assert datos["recalculo"]
+    assert recalculo.pedidos == [("doc-678", ANULA, ACTOR_WEB)]
+    assert _pedido(fabrica, "doc-678") is not None     # con seguimiento
+    assert _pedido(fabrica, "doc-721") is None
+
+
+def test_f096_r10_solo_queda_el_tocado_sin_seguimiento():
+    fabrica = FabricaSesionSqlite()
+    (libre, otra) = sembrar_parte(fabrica, [{"horas": 5.0}, {"horas": 4.0}],
+                                  document_id="doc-721", obra_ide=721,
+                                  **SINTETICO)
+    rid = _reparto(fabrica, [libre, otra])
+    cliente, recalculo = _portal(fabrica)
+    datos = cliente.post(f"/api/registro/{libre}/delete").json()
+    assert datos["repartos_anulados"] == [rid] and datos["recalculo"]
+    assert recalculo.pedidos == [("doc-721", ANULA, ACTOR_WEB)]
+    assert _pedido(fabrica, "doc-721") is None          # sin seguimiento
+    # Y se puede seguir borrando en ese parte (F-043 R38 no lo frena).
+    assert cliente.post(f"/api/registro/{otra}/delete").json()["ok"] is True
+
+
+def test_f096_r10_no_queda_ninguna_ningun_recalculo():
+    fabrica = FabricaSesionSqlite()
+    (libre,) = sembrar_parte(fabrica, [{"horas": 5.0}],
+                             document_id="doc-721", obra_ide=721,
+                             **SINTETICO)
+    rid = _reparto(fabrica, [libre])
+    cliente, recalculo = _portal(fabrica)
+    datos = cliente.post(f"/api/registro/{libre}/delete").json()
+    assert datos["repartos_anulados"] == [rid]
+    assert "recalculo" not in datos and recalculo.pedidos == []
+
+
+def test_f096_r10_sin_anulacion_no_se_pide_nada():
+    fabrica = FabricaSesionSqlite()
+    (libre,) = sembrar_parte(fabrica, [{"horas": 5.0}], **SINTETICO)
+    cliente, recalculo = _portal(fabrica)
+    datos = cliente.post(f"/api/registro/{libre}/delete").json()
+    assert datos["repartos_anulados"] == []
+    assert "recalculo" not in datos and recalculo.pedidos == []
+
+
+@pytest.mark.parametrize("ruta", [
+    "/api/obra/obr-721/delete",
+    "TRABAJADOR",
+    "/api/documento/doc-721/hard-delete",
+    "LINEA_DEFINITIVA",
+])
+def test_f096_r10_r11_rutas_json_anulan_y_piden(ruta):
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar()
+    if ruta == "TRABAJADOR":
+        ruta = f"/api/trabajador/{_clave_trabajador(fabrica, libre)}/delete"
+    elif ruta == "LINEA_DEFINITIVA":
+        ruta = f"/api/registro/{libre}/hard-delete"
+    cliente, recalculo = _portal(fabrica)
+    r = cliente.post(ruta)
+    assert r.status_code == 200, r.text
+    datos = r.json()
+    assert datos["ok"] is True
+    assert datos["repartos_anulados"] == [rid] and datos["recalculo"]
+    assert recalculo.pedidos == [("doc-678", ANULA, ACTOR_WEB)]
+    anulado = json.loads(_fila(fabrica, rid).resultado)["anulado"]
+    assert anulado["por"] == ACTOR_WEB
+
+
+def test_f096_r11_rutas_json_sin_anulacion_lista_vacia():
+    fabrica = FabricaSesionSqlite()
+    sembrar_parte(fabrica, [{"horas": 5.0}], document_id="doc-721",
+                  obra_ide=721, **SINTETICO)
+    cliente, recalculo = _portal(fabrica)
+    for ruta in ("/api/obra/obr-721/delete",
+                 "/api/documento/doc-721/hard-delete"):
+        datos = cliente.post(ruta).json()
+        assert datos["repartos_anulados"] == [] and "recalculo" not in datos
+    assert recalculo.pedidos == []
+
+
+# ----------------------------------- R6 ----------------------------------- #
+
+@pytest.mark.parametrize("ruta", [
+    "LINEA", "/api/obra/obr-721/delete", "TRABAJADOR",
+    "/api/documento/doc-721/hard-delete", "LINEA_DEFINITIVA",
+])
+def test_f096_r6_rutas_json_con_aplicando_dan_409(ruta):
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar(estado="aplicando")
+    ruta = {"LINEA": f"/api/registro/{libre}/delete",
+            "LINEA_DEFINITIVA": f"/api/registro/{libre}/hard-delete",
+            "TRABAJADOR": (f"/api/trabajador/"
+                           f"{_clave_trabajador(fabrica, libre)}/delete"),
+            }.get(ruta, ruta)
+    cliente, recalculo = _portal(fabrica)
+    r = cliente.post(ruta)
+    assert r.status_code == 409
+    assert r.json()["error"] == MOTIVO_BORRAR_APLICANDO
+    assert not _fuera(fabrica, libre)
+    assert _fila(fabrica, rid).estado == "aplicando"
+    assert recalculo.pedidos == []
+
+
+# ------------------------- formulario del parte ------------------------- #
+
+def test_f096_r11_formulario_del_parte_lo_dice_en_el_mensaje():
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar()
+    cliente, recalculo = _portal(fabrica)
+    r = cliente.post("/documents/doc-721/delete", data={"back": "/partes"},
+                     follow_redirects=False)
+    assert r.status_code in (302, 303)
+    destino = r.headers["location"]
+    assert "papelera" in destino and "reajuste" in destino
+    assert _fila(fabrica, rid).estado == "obsoleto"
+    assert recalculo.pedidos == [("doc-678", ANULA, ACTOR_WEB)]
+
+
+def test_f096_r6_formulario_del_parte_con_aplicando_redirige_con_motivo():
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar(estado="aplicando")
+    cliente, recalculo = _portal(fabrica)
+    r = cliente.post("/documents/doc-721/delete", data={"back": "/partes"},
+                     follow_redirects=False)
+    assert r.status_code in (302, 303)
+    assert "reajuste" in r.headers["location"]
+    assert _doc(fabrica, "doc-721").is_active is True
+    assert _fila(fabrica, rid).estado == "aplicando"
+    assert recalculo.pedidos == []
+
+
+def test_f096_r11_formulario_sin_anulacion_mensaje_de_siempre():
+    fabrica = FabricaSesionSqlite()
+    sembrar_parte(fabrica, [{"horas": 5.0}], document_id="doc-721",
+                  obra_ide=721, **SINTETICO)
+    cliente, recalculo = _portal(fabrica)
+    r = cliente.post("/documents/doc-721/delete", data={"back": "/partes"},
+                     follow_redirects=False)
+    assert "reajuste" not in r.headers["location"]
+    assert recalculo.pedidos == []
+
+
+# --------------------------- deshacer (R10, R11) --------------------------- #
+
+def _entrada_undo(fabrica, action, **payload) -> None:
+    datos = {"registros": [], "documents": [], "aliases": []}
+    datos.update(payload)
+    with fabrica.create_session() as s:
+        s.add(UndoLogOrm(created_at_utc="2026-12-17T08:00:00+00:00",
+                         action=action, description="sintetica",
+                         payload=json.dumps(datos), undone=False))
+        s.commit()
+
+
+def test_f096_r10_deshacer_celda_anula_sin_pedir_otro_recalculo():
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar()
+    _entrada_undo(fabrica, "celda_edit", creadas=[libre])
+    cliente, recalculo = _portal(fabrica)
+    datos = cliente.post("/api/undo").json()
+    assert datos["ok"] is True and datos["repartos_anulados"] == [rid]
+    assert _fila(fabrica, rid).estado == "obsoleto"
+    assert _anula(recalculo) == []
+    assert {p[1] for p in recalculo.pedidos} == {"deshacer_edicion_celda"}
+
+
+def test_f096_r10_deshacer_recuperar_anula_sin_pedir_otro_recalculo():
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar()
+    _entrada_undo(fabrica, "parte_recuperar", reactivados=["doc-721"])
+    cliente, recalculo = _portal(fabrica)
+    datos = cliente.post("/api/undo").json()
+    assert datos["ok"] is True and datos["repartos_anulados"] == [rid]
+    assert _doc(fabrica, "doc-721").is_active is False
+    assert _anula(recalculo) == []
+
+
+def test_f096_r6_deshacer_con_aplicando_da_409_y_no_deshace():
+    fabrica, _repo, (_b, _e, (libre,)), rid = _montar(estado="aplicando")
+    _entrada_undo(fabrica, "celda_edit", creadas=[libre])
+    cliente, _recalculo = _portal(fabrica)
+    r = cliente.post("/api/undo")
+    assert r.status_code == 409
+    assert r.json()["error"] == MOTIVO_BORRAR_APLICANDO
+    assert not _fuera(fabrica, libre)
+    with fabrica.create_session() as s:
+        assert s.scalars(select(UndoLogOrm.undone)).all() == [False]
+
+
+def test_f096_r11_deshacer_sin_anulacion_lista_vacia():
+    fabrica = FabricaSesionSqlite()
+    (libre,) = sembrar_parte(fabrica, [{"horas": 5.0}], **SINTETICO)
+    _entrada_undo(fabrica, "celda_edit", creadas=[libre])
+    cliente, _recalculo = _portal(fabrica)
+    assert cliente.post("/api/undo").json()["repartos_anulados"] == []
+
+
+# ----------------------------------- R13 ----------------------------------- #
+
+def test_f096_r13_editar_no_anula():
+    fabrica, repo, (_b, _e, (libre,)), rid = _montar()
+    repo.update_registro(registro_id=libre, horas=6.0)
+    repo.update_registro(registro_id=libre, tipo_hora="extra")
+    repo.update_parte_fecha(document_id="doc-721", fecha_iso="2026-03-03",
+                            fecha_int=20260303)
+    repo.update_parte_obra(document_id="doc-721", obra_ide=722,
+                           obra_codigo="0722", obra_nombre="Obra sintetica")
+    fila = _fila(fabrica, rid)
+    assert fila.estado == "pendiente"
+    assert "anulado" not in json.loads(fila.resultado)
+
+
+# ----------------------------------- R14 ----------------------------------- #
+
+def test_f096_r14_restaurar_no_resucita_el_anulado():
+    fabrica, repo, (_b, _e, (libre,)), rid = _montar()
+    cliente, recalculo = _portal(fabrica)
+    cliente.post(f"/api/registro/{libre}/delete")
+    r = cliente.post(f"/api/registro/{libre}/restore").json()
+    assert r["ok"] is True
+    assert _reg(fabrica, libre).deleted_at_utc is None
+    assert _fila(fabrica, rid).estado == "obsoleto"
+    assert recalculo.pedidos[-1] == ("doc-721", "restaurar_papelera",
+                                     ACTOR_WEB)
+
+
+def test_f096_r14_restaurar_el_parte_no_resucita_el_anulado():
+    fabrica, repo, (_b, _e, (libre,)), rid = _montar()
+    cliente, _recalculo = _portal(fabrica)
+    cliente.post("/documents/doc-721/delete", data={"back": "/partes"},
+                 follow_redirects=False)
+    assert cliente.post("/api/documento/doc-721/restore").json()["ok"]
     assert _fila(fabrica, rid).estado == "obsoleto"
