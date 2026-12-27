@@ -31,7 +31,7 @@ from application.services.congelacion import (
 )
 from infrastructure.database.orm_models import ParteRegistroOrm
 from infrastructure.database.parte_repository import ParteReviewRepository
-from tests.dobles import FabricaSesionSqlite
+from tests.dobles import FabricaSesionSqlite, vaciar_lo_visible
 from tests.test_f025_aprobacion import sembrar
 
 
@@ -138,8 +138,9 @@ def test_f019_r16_vaciar_la_papelera_respeta_dedicacion() -> None:
     (suelta,) = sembrar(fabrica, [{"estado": "dedicacion", "borrada": True}],
                         doc="d3")
     (libre,) = sembrar(fabrica, [{"borrada": True}], doc="d4")
-    resultado = ParteReviewRepository(fabrica).vaciar_papelera()
-    assert resultado == {"documentos": 1, "registros": 1, "omitidos": 2}
+    resultado = vaciar_lo_visible(ParteReviewRepository(fabrica))
+    assert resultado == {"documentos": 1, "registros": 1, "omitidos": 2,
+                         "desfasados": 0}
     with fabrica.create_session() as s:
         assert s.get(ParteRegistroOrm, suelta) is not None
         assert s.get(ParteRegistroOrm, libre) is None

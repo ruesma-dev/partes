@@ -1097,3 +1097,9 @@ tr[data-reparto="pendiente"] td { box-shadow: inset 3px 0 0 var(--warn-border); 
 .badge.motivo { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn); }
 .badge.motivo-sustituido { background: var(--info-soft); border-color: var(--info-border); color: var(--info-ink); }
 .problemas-grupo .inline-form { display: inline; }
+
+/* F-091: barra de filtros de la papelera; se parte en varias filas en móvil. */
+.papelera-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 18px; }
+.papelera-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--steel); }
+.papelera-filtros select, .papelera-filtros input[type=date] { min-width: 9rem; max-width: 18rem; }
+.papelera-vaciar { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 28rem; text-align: right; }

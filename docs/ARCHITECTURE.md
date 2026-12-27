@@ -478,7 +478,18 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    devuelve también sus líneas. Al vaciar la papelera, y al «Eliminar» su
    última fila, el parte retirado que no conserva **ninguna** fila se
    borra físicamente (decisión del humano); el que conserva filas que
-   viven fuera sigue retirado. Borrar una obra y «Borrar parte» siguen
+   viven fuera sigue retirado. **Vaciar es de lo visible (F-091, sv4)**:
+   `/papelera` se filtra en el servidor (obra, fecha, trabajador, tipo y
+   quién lo borró, en la URL; trabajador o tipo dejan vacía la tabla de
+   partes) y «Vaciar» manda cada parte y línea suelta pintados con su
+   firma (el `deleted_at_utc` que se vio) y los filtros (tope 5000). En
+   una transacción, el servidor bloquea (`FOR UPDATE`, por `id`) los
+   partes y después las líneas, y borra solo lo que sigue en la papelera
+   con la misma firma y cumpliendo los filtros; lo demás no se toca y
+   cuenta en `desfasados`, y lo que vive fuera, en `omitidos`. Sin la
+   lista no hay vaciado. El parte retirado sin filas se borra solo si es
+   de las líneas vaciadas (ya no hay barrido global). Borrar una obra y
+   «Borrar parte» siguen
    mandando el parte a la papelera de partes. `/partes` cuenta solo las
    líneas vivas y marca con «Sin líneas» el parte activo sin ninguna.
    **Parte sustituido y pestaña «Problemas» (F-084)**: el reemplazo de sv3
