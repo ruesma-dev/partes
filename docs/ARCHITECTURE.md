@@ -276,6 +276,21 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    no viajan y no se aprueba el parte. La pasada de sv3 corre bajo un
    candado consultivo de PostgreSQL (`pg_try_advisory_lock`, sesión propia,
    ≤ `CANDADO_CONCILIAR_ESPERA_S`).
+   **F-096 · sacar una línea del grupo anula el reparto al momento**: toda
+   acción de sv4 que manda a la papelera una línea de `ids_grupo` o deja
+   inactivo su parte (línea, parte, obra o trabajador a la papelera,
+   deshacer una celda o «Recuperar parte», borrado definitivo de algo aún
+   activo) pasa el reparto `pendiente`/`rechazado` a `obsoleto` por CAS en
+   su MISMA transacción, con los partes bloqueados antes (`FOR UPDATE`,
+   por id) y la traza en `resultado.anulado` (quién, cuándo, acción, ids);
+   con un reparto `aplicando` la acción entera da 409. Después pide UN
+   recálculo con motivo `anula_reparto` (con seguimiento para los otros
+   partes del grupo; sin él si solo queda el tocado). Vaciar la papelera
+   no toca repartos. sv3 deja en `cambios.foto` lo que escribió para cada
+   id del grupo al proponer y no crea un `pendiente` con líneas ya fuera
+   (`repartos_descartados`); «Aplicar» hace sus comprobaciones, la foto,
+   la espera y el CAS en una transacción con los partes bloqueados, y sv5
+   va fuera de ella.
    El reparto solo lo calcula sv3 (`conciliar_todos`, que recalcula todo lo
    activo no congelado) y solo cuando le llega un mensaje por
    `q-persistencia`. **F-042**: además de cada ingesta de sv2, lo dispara
@@ -435,7 +450,8 @@ contexto añade `embedded_in` (la cadena de correos). El correo va a
    copias porque la base es una) y `dedicacion_bandeja` (F-019, la bandeja
    de salida hacia dedicación; la escribe solo sv4, semántica 15) y
    `reparto_pendiente` (F-046: la propone y materializa sv3, la decide sv4
-   por CAS sobre `estado`; sin nombres ni DNIs) y `franquicia_ajuste`
+   por CAS sobre `estado` y, desde F-096, sv4 también la anula a
+   `obsoleto`; sin nombres ni DNIs) y `franquicia_ajuste`
    (F-056: el ajuste de franquicia de un recurso y periodo; lo decide y lo
    cierra solo sv4, por CAS sobre `estado` e índice único por recurso y
    periodo; sv3 solo la declara; semántica 21) — detalle
