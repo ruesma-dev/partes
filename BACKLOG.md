@@ -3,11 +3,13 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **90 features**, 19 abiertas y 71 terminadas. Por columna: 0 en Review, 0 en Blocked, 1 en In progress, 1 en Spec aprobada, 5 en To do, 12 en Backlog y 71 en Done.
+Resumen: **90 features**, 19 abiertas y 71 terminadas. Por columna: 1 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 12 en Backlog y 71 en Done.
 
 ## Review
 
-_Nada esperando revisión._
+| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
+|---|---|---|---|---|---|---|
+| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | reviewer | aprobada 2026-12-23 por el humano («ok», D1 a, D2 a, D3 b, D4 a, D5 a, D6 a, D7 a); F-091 integrada el 2026-12-27; specs/F-096-papelera-anula-reparto/ | 2 | critico | `feature/F-096-papelera-anula-reparto` |
 
 ## Blocked
 
@@ -15,9 +17,7 @@ _Ninguna feature bloqueada._
 
 ## In progress
 
-| # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
-|---|---|---|---|---|---|---|
-| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | implementer | aprobada 2026-12-23 por el humano («ok», D1 a, D2 a, D3 b, D4 a, D5 a, D6 a, D7 a); F-091 integrada el 2026-12-27; specs/F-096-papelera-anula-reparto/ | 2 | critico | `feature/F-096-papelera-anula-reparto` |
+_Ninguna feature en implementación._
 
 ## Spec aprobada
 
@@ -170,7 +170,7 @@ Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678
 
 ### F-096 · Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella
 
-estado **en curso** · spec aprobada el 2026-12-23 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-096-papelera-anula-reparto`
+estado **en QA / revisión** · spec aprobada el 2026-12-23 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-096-papelera-anula-reparto`
 
 **Spec**: aprobada 2026-12-23 por el humano («ok», D1 a, D2 a, D3 b, D4 a, D5 a, D6 a, D7 a); F-091 integrada el 2026-12-27; specs/F-096-papelera-anula-reparto/
 
