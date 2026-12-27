@@ -1,10 +1,10 @@
 <!-- progress/review_F-096.md -->
-Revisión completa (pasada 1, principal) de `feature/F-096-papelera-anula-reparto` en `71c94886`, contra `dev` `f1879470`
+Revisión incremental desde 71c94886 (pasada 2), en `399c92bf`. Pasada 1: revisión completa en `71c94886` contra `dev` `f1879470`.
 
 # F-096 · Revisión (reviewer, 2026-12-27)
 
-**Veredicto: CHANGES_REQUESTED** (ciclo 1 de 2): un test que no vigila lo que dice (RM7) y
-`progress/current.md` desfasado (C2/C4). Lo demás queda dado por bueno; la pasada 2, solo el delta.
+**Veredicto vigente: APPROVED en `399c92bf`** (pasada 2, sección «Revisión 2»). Pasada 1: CHANGES_REQUESTED
+(ciclo 1 de 2), por un test que no vigilaba lo que decía (RM7) y por `progress/current.md`.
 
 **Rigor:** `critico`, declarado. Exige fase RED, cobertura ≥ 90 %, mutación con 0 supervivientes
 sin justificar y RM1–RM7. e2e informativa, N/A. El diff no toca `harness/rigor.local.json`.
@@ -61,46 +61,13 @@ Su espía escribe con `update()` en la MISMA sesión y sincroniza el mapa de ide
 pasa con relectura y sin ella. Con `.execution_options(synchronize_session=False)` en esos dos
 `update`, el test sigue en verde sobre el código actual y en rojo con m5 (comprobado).
 
-## Lo que se pidió mirar
+## Lo que se pidió mirar y cobertura requisito → test
 
-1. **Bloqueos.** Las 8 acciones bloquean los partes en una tanda, por id ascendente, antes de leer
-   repartos. El orden es siempre partes → reparto → líneas.
-   - «Aplicar» bloquea los partes de `ids_grupo` y los activos del grupo, que todo borrado de
-     una línea del grupo comparte: la carrera comprobar → `aplicando` queda cerrada (m1, m3).
-   - sv3 (solo `parte_registros`) y el vaciado de F-091 (tandas ordenadas, sin repartos) no forman
-     ciclo. Riesgo residual: observación 1.
-2. **Desviación 1.** Ninguna ruta llama a la versión sin anulación, y los métodos de siempre
-   delegan en ella. Fuera de las rutas solo queda `sincronizar_ambito.py:483`. Usa
-   `borrar_linea`: anula y trata el `RepartoEnCursoError` como descartado, pero ni pide el
-   recálculo de R10 ni devuelve `repartos_anulados` (observación 2; R2 no la incluía).
-3. **Tests ajenos retocados.** Ninguno pierde lo que vigilaba.
-   F-061, F-091 y F-043 solo añaden la clave de R11 a una igualdad completa; el espía de F-017
-   anota igual por los dos caminos (delegan); 33 → 35 son las dos rutas de borrado definitivo,
-   que ahora firman; F-050 R13 inspecciona el método donde vive ahora la comparación.
-4. **Foto.** Ningún lado redondea (`Float` contra `float`). `None` cuenta como 0 y como texto
-   vacío. Tipo y estado se normalizan en los dos lados.
-   - `_foto_reparto` usa la vista revertida (lo que escribe el paso 5) más las `horas_norm`.
-     Sondas con lo libre YA partido y dos pasadas: coincide en 3 de 3; no falla siempre.
-   - Producción sin foto (repartos 1 y 2): WARNING y solo F-046 (R17). Se anulan igual, porque
-     la anulación solo usa `ids_grupo`.
-5. **`aplicando` ⇒ 409 sin escribir**: salta antes de escribir y la sesión se descarta. Probado
-   en las 8 acciones, en `/api/undo` (antes 500; `undone` sigue falso) y en el formulario.
-6. **Las 4 sin cubrir** (`coverage.json`): retornos defensivos que no importan.
-   `parte_repository.py:4933` (sin claves), `:5089` (id inexistente, 409), `:5603` (parte
-   inexistente, `False`) y sv3 `sqlalchemy_parte_repository.py:1290` (`ids_grupo` vacío).
-
-**`test_f096_carrera_pg.py`** (no ejecutado: M2): bien; sin bloqueo los dos órdenes dan rojo;
-borra solo lo suyo (recurso 990096, partes `f096-pg-%`); `create_all` avisado en la cabecera.
-
-## Cobertura requisito → test (`test_f096_*`; sv3 en `foto` y `guardar`)
-
-R1-R2 `anular::r1_r2_cada_accion…` (8×2) · R3 `r3_*` (3) · R4 `r4_*` (aviso y anular) · R5 `r5_*`
-(8×4) · R6 `r6_*` (8 acciones, JSON, formulario, deshacer) · R7 `r7_cas…` · R8 `r8_*` (8 + orden)
-· R9 `r9_*` (3) · R10-R11 `r10_*`, `r11_*` · R12 `caso_real::*` (2) · R13 `r13_editar_no_anula` ·
-R14 `r14_*` (2) · R15 `aplicar::r15_*` (5; uno es el cambio 1) · R16 `r16_*` · R17 `r17_*` (2) ·
-R18 `r18_*` (3) + M2 · R19 `r19_…ni_importa_sv3` · R20-R22, R24 `foto::*` · R23 `guardar::*` (10) ·
-R25 suites en verde · R26 `test_f010_orm_models_gemelos` · R27 lectura (C3 quater) · R28
-`r28_foto_sin_nombres…` y barrido del diff (solo marcadores sintéticos).
+Están en la pasada 1 (`git show 38ccdc21:progress/review_F-096.md`, líneas 64-103). Resumen: los
+bloqueos no tienen ciclos nuevos y la carrera queda cerrada; ninguna ruta usa la versión sin
+anulación; los tests ajenos no pierden nada; la foto cuadra con lo escrito (3 sondas de 3);
+`aplicando` da 409 sin escribir; las 4 líneas sin cubrir son defensivas. R1-R28 tienen test, y
+R27 se comprueba por lectura.
 
 ## Cambios requeridos
 
@@ -138,3 +105,28 @@ contador. Los docstrings y `MOTIVO_ANULA_REPARTO`, a «sin mutantes» con su dec
 
 **Automejora (propuesta):** RM7/C4 bis: un espía que simula una escritura concurrente en la misma
 sesión usa `synchronize_session=False` (u otra sesión), o no prueba la relectura (`arnes-base`).
+
+## Revisión 2 (incremental desde `71c94886`, en `399c92bf`) · **APPROVED**
+
+- **Delta** (`git diff --stat 71c94886..399c92bf`): cambian solo `tests/test_f096_aplicar.py`
+  (+46 −2), `progress/current.md`, `impl_F-096.md` y este informe. No hay código de producción:
+  la relectura de `parte_repository.py:5094-5095`, ya aprobada, sigue igual.
+- **Cambio 1 [x]**. El espía `borrado_concurrente` lleva `synchronize_session=False` en sus dos
+  `update`. El test nuevo `r15_aplicar_doble_reutiliza_las_reservas_del_primero` deja el reparto
+  `aplicando` con sus reservas (sin sincronizar) y exige que se reutilicen.
+  m5, repetida en la copia del scratchpad (la de producción, idéntica byte a byte), los mata a
+  los dos: `2 failed, 122 passed`. Sin mutar: `16 passed`. Coincide con el RED del informe.
+- **Cambio 2 [x]**. `current.md` dice `in_review` y lista M2 con su comando exacto, más M1, M4 y
+  M3. C2 y C4 quedan `[x]`.
+- **`bash harness/init.sh`** (con caché; el delta es de tests y papeleo): **ENTORNO LISTO, exit 0**.
+  - Raíz: 2638 passed / 50 skipped. sv1–sv5: verde por caché; sv4 lo dio el 21:15, ya con el test
+    nuevo.
+  - Cobertura 98.6 %; tamaño 220/220 y 140/140.
+  - Una primera pasada dio ERROR en un test de la raíz, ajeno al delta:
+    `tests/test_cache_suites_init_sh.py::test_r24` (`TimeoutExpired` de 60 s de un `bash`, con la
+    máquina cargada por otras sesiones). Aislado, el fichero también falla de forma intermitente
+    (6 errores, luego 1 fallo distinto). En la segunda pasada completa, todo en verde. Ni F-096 ni
+    el delta tocan `harness/` ni `tests/` de la raíz.
+- **RM7 [x]**: m1–m5 mueren con los tests de F-096. m6 sigue cazándose de rebote (observación 5).
+- **Pendiente para la pasada de evidencias**: T17 con el alcance indicado y luego RM1, RM2, RM5,
+  RM6 y los supervivientes. T18–T19 son MANUAL. Las observaciones 2 y 3, para el humano.
