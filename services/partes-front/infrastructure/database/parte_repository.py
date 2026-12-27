@@ -5074,9 +5074,25 @@ class ParteReviewRepository:
         estado «antes», el dia no tiene lineas nuevas ni le faltan, y
         ningun parte del dia esta en espera de sv3 (F-043). Reserva los ids
         de las extras nuevas (los de un intento anterior se conservan). Si
-        algo no cuadra, `RepartoCambiadoError` (409) sin tocar nada."""
+        algo no cuadra, `RepartoCambiadoError` (409) sin tocar nada.
+
+        F-096 (R15-R17): todo en UNA transaccion, con los partes de las
+        lineas activas del grupo y de `ids_grupo` bloqueados (`FOR
+        UPDATE`, por id ascendente, como los borrados) ANTES de comprobar
+        nada: un borrado concurrente espera o ya esta confirmado y se ve.
+        Con `foto` (la escribe sv3 al proponer), cada linea debe seguir
+        como en ella (`diferencia_foto`); sin ella (los anteriores a
+        F-096), WARNING y solo lo de F-046. La llamada a sv5 va fuera."""
         with self._session_factory.create_session() as session:
             fila = session.get(RepartoPendienteOrm, reparto_id)
+            if fila is None:
+                raise RepartoCambiadoError("el reparto ya no existe")
+            self._bloquear_documentos(session, self._documentos_a_bloquear(
+                session, fila.recurso_ide, fila.fecha_int,
+                self._json(fila.cambios).get("ids_grupo") or []))
+            # Lo que valga es lo que dejo quien tenia el bloqueo.
+            fila = session.get(RepartoPendienteOrm, reparto_id,
+                               populate_existing=True)
             if fila is None:
                 raise RepartoCambiadoError("el reparto ya no existe")
             if fila.estado not in (REPARTO_PENDIENTE, REPARTO_APLICANDO):
@@ -5123,13 +5139,13 @@ class ParteReviewRepository:
                 raise RepartoCambiadoError(
                     f"faltan lineas del dia ({', '.join(map(str, faltan))}): "
                     "recarga la pagina")
-            documentos = {r.document_id for r in actuales}
-        if self.documentos_en_espera(documentos):
-            raise RepartoCambiadoError(
-                "un parte de ese dia se esta recalculando: espera unos "
-                "segundos y vuelve a intentarlo")
-        ahora = datetime.now(timezone.utc).isoformat()
-        with self._session_factory.create_session() as session:
+            self._comprobar_foto(fila, datos, actuales)
+            if self._alguno_en_espera(
+                    {r.document for r in actuales if r.document is not None}):
+                raise RepartoCambiadoError(
+                    "un parte de ese dia se esta recalculando: espera unos "
+                    "segundos y vuelve a intentarlo")
+            ahora = datetime.now(timezone.utc).isoformat()
             res = session.execute(
                 update(RepartoPendienteOrm)
                 .where(RepartoPendienteOrm.id == reparto_id,
@@ -5143,10 +5159,9 @@ class ParteReviewRepository:
                 session.rollback()
                 raise RepartoCambiadoError(
                     "otro usuario decidio este reparto: recarga la pagina")
-            fila = session.get(RepartoPendienteOrm, reparto_id)
             resultado = self._json(fila.resultado)
             reservas = dict(resultado.get("reservas") or {})
-            for c in self._json(fila.cambios).get("cambios") or []:
+            for c in datos.get("cambios") or []:
                 clave = str(c.get("base_registro_id"))
                 if c.get("registro_id") is None and clave not in reservas:
                     reservas[clave] = self._reservar_id(session, reservas)
@@ -5162,6 +5177,56 @@ class ParteReviewRepository:
             session.expire_all()
             return self._reparto_dict(
                 session, session.get(RepartoPendienteOrm, reparto_id))
+
+    @staticmethod
+    def _documentos_a_bloquear(session, recurso_ide, fecha_int,
+                               ids_grupo) -> set[str]:
+        """F-096 (R15): los partes de las lineas activas del grupo y los de
+        `ids_grupo` (esten donde esten): los que bloquean los borrados que
+        pueden sacar una linea de este reparto. Solo columnas: nada entra
+        en la sesion antes del bloqueo."""
+        activos = session.scalars(
+            select(ParteRegistroOrm.document_id).join(ParteDocumentOrm)
+            .where(ParteDocumentOrm.is_active.is_(True))
+            .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+            .where(ParteRegistroOrm.recurso_ide == recurso_ide)
+            .where(ParteRegistroOrm.fecha_int == fecha_int)).all()
+        ids = sorted({int(i) for i in ids_grupo})
+        del_grupo: list[str] = []
+        for i in range(0, len(ids), LOTE_IDS_CONSULTA):
+            del_grupo.extend(session.scalars(
+                select(ParteRegistroOrm.document_id)
+                .where(ParteRegistroOrm.id.in_(
+                    ids[i:i + LOTE_IDS_CONSULTA]))).all())
+        return set(activos) | set(del_grupo)
+
+    @staticmethod
+    def _comprobar_foto(fila: RepartoPendienteOrm, datos: dict,
+                        actuales) -> None:
+        """F-096 (R16, R17): con `foto`, 409 si alguna linea cambio desde
+        la propuesta; sin ella, WARNING y nada mas (F-046)."""
+        foto = datos.get("foto")
+        if not isinstance(foto, dict):
+            logger.warning(
+                "[reparto] reparto %s sin foto (anterior a F-096): solo las "
+                "comprobaciones de F-046", fila.id)
+            return
+        motivo = diferencia_foto(foto, {
+            r.id: {"horas": r.horas, "tipo_hora": r.tipo_hora,
+                   "sigrid_estado": r.sigrid_estado} for r in actuales})
+        if motivo is not None:
+            raise RepartoCambiadoError(motivo)
+
+    @staticmethod
+    def _alguno_en_espera(docs) -> bool:
+        """F-043 con los partes ya bloqueados (F-096 R15): alguno activo
+        con su recalculo `pendiente` (la regla de `documentos_en_espera`)."""
+        ahora = _ahora_utc()
+        return any(
+            d.is_active and estado_seguimiento(
+                d.recalculo_pedido_id, d.recalculo_terminado_id,
+                d.recalculo_pedido_at_utc, ahora) == ESTADO_PENDIENTE
+            for d in docs)
 
     def cerrar_aplicacion(self, reparto_id: int, *, ok: bool | None,
                           sv5: dict | None, error: str | None,
