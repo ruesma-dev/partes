@@ -8,7 +8,7 @@ recomendada de D1–D7 (`design.md` §9); si el humano decide otra, el líder en
 Tests sin red ni base real (SQLite de `dobles.py` y `RepositorioFake`), salvo M2.
 
 - [x] T1: sv3 tests RED de la foto (R20, R22, R24: `_cambios_reparto` con ajuste y sin él, `_enriquecer` la conserva, firma y decisión intactas) en `services/partes-persistencia/tests/test_f096_foto.py`  |  Verificación: `cd services/partes-persistencia && python -m pytest tests/test_f096_foto.py -q` falla
-- [ ] T2: sv3 `foto` en `_cambios_reparto` y conservada en `_enriquecer` (design §5)  |  Verificación: `cd services/partes-persistencia && python -m pytest tests/test_f096_foto.py -q` pasa
+- [x] T2: sv3 `foto` en `_cambios_reparto` y conservada en `_enriquecer` (design §5)  |  Verificación: `cd services/partes-persistencia && python -m pytest tests/test_f096_foto.py -q` pasa
 - [ ] T3: sv3 test RED de integración R21 (pasada con `RepositorioFake`: foto = lo escrito) en `test_f096_foto.py`  |  Verificación: el test nuevo falla y, tras ajustar T2 si hace falta, pasa
 - [ ] T4: sv3 tests RED de la guarda R23 (línea de `ids_grupo` en la papelera o de parte inactivo ⇒ no nace, WARNING y `descartados`) en `services/partes-persistencia/tests/test_f096_guardar.py`  |  Verificación: `cd services/partes-persistencia && python -m pytest tests/test_f096_guardar.py -q` falla
 - [ ] T5: sv3 guarda en `guardar_repartos` (repositorio y `RepositorioFake`) y contador `repartos_descartados` en `conciliar_todos`  |  Verificación: `cd services/partes-persistencia && python -m pytest tests -q` pasa (F-045 y F-046 sin tocar)

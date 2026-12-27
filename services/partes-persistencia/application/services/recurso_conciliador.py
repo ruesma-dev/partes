@@ -1058,7 +1058,25 @@ class RecursoConciliador:
                                     "ext": hora_ext.ext}
             cambios.append(item)
         return {"ids_grupo": sorted(r["registro_id"] for r in regs),
-                "cambios": cambios}
+                "cambios": cambios,
+                "foto": RecursoConciliador._foto_reparto(p, regs)}
+
+    @staticmethod
+    def _foto_reparto(p: PropuestaDia, regs: list[dict]) -> dict:
+        """F-096 (R20): lo que queda escrito para cada id del grupo tras la
+        pasada, para que «Aplicar» (sv4) compruebe que nada cambio desde
+        la propuesta: `horas` (las `horas_norm` del ajuste de una ordinaria
+        libre ajustada por el ideal; si no, las leidas), `tipo_hora` y
+        `sigrid_estado` leidos. Sin nombres ni DNIs."""
+        norm = {a.registro_id: a.horas_norm for a in p.ajustes}
+        foto: dict[str, dict] = {}
+        for r in regs:
+            rid = r["registro_id"]
+            horas = norm.get(rid, r.get("horas"))
+            foto[str(rid)] = {"horas": float(horas or 0.0),
+                              "tipo_hora": r.get("tipo_hora"),
+                              "sigrid_estado": r.get("sigrid_estado")}
+        return foto
 
     def _medir_ideal(self, lineas: list[LineaDia], jornada: float,
                      fecha_iso: str | None, ride: int) -> None:

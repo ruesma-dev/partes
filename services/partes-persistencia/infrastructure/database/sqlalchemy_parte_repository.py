@@ -1294,8 +1294,11 @@ class SqlAlchemyParteRepository:
                 if c.get("registro_id") is not None:
                     c.setdefault("hmores_ide", reg.sigrid_hmores_ide)
             out.append(c)
-        return {"ids_grupo": list(cambios.get("ids_grupo") or []),
-                "cambios": out}
+        enriquecido = {"ids_grupo": list(cambios.get("ids_grupo") or []),
+                       "cambios": out}
+        if "foto" in cambios:   # F-096 (R22): la foto viaja tal cual.
+            enriquecido["foto"] = cambios["foto"]
+        return enriquecido
 
     def find_empleado_alias(self, nombre_leido: str | None) -> dict | None:
         """Busca un alias aprendido (nombre LEIDO -> empleado). Devuelve los
