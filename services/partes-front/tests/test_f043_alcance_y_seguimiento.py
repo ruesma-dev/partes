@@ -664,10 +664,11 @@ def test_f043_r16_las_respuestas_y_el_mensaje_no_cambian(parte) -> None:
     assert set(_patch(cliente).json()) == {"ok", "fecha", "fecha_int",
                                            "recalculo"}
     # F-089 (R23): deshacer gana `lineas_separadas` y `documentos_separados`.
+    # F-096 (R11): y `repartos_anulados`.
     assert set(_undo(cliente).json()) == {
         "ok", "description", "remaining", "omitidos", "action",
         "document_ids", "recalculo", "lineas_separadas",
-        "documentos_separados"}
+        "documentos_separados", "repartos_anulados"}
     for _nombre, mensaje in cola.enviados:
         assert set(mensaje) == {"tipo", "motivo", "document_id",
                                 "solicitado_por", "solicitado_at_utc"}
