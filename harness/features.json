@@ -1538,7 +1538,24 @@
       "spec_aprobada": "2026-12-23",
       "ok_humano": "2026-12-28",
       "fecha_cierre": "2026-12-28",
-      "pendiente": "Sin desplegar (sv3 y sv4). MANUAL en design.md §10: M2 (PostgreSQL local, antes de desplegar), M1 y M4 (líder, solo lectura, tras desplegar), M3 opcional del humano."
+      "pendiente": "Sin desplegar (sv3 y sv4). M2 hecha el 2026-12-28 (40 passed). Quedan M1 y M4 (líder, solo lectura, tras desplegar) y M3, opcional del humano; design.md §10."
+    },
+    {
+      "id": "F-097",
+      "title": "Tras anular un reajuste de reparto se pide siempre el recálculo del día",
+      "priority": 2,
+      "rigor": "critico",
+      "sdd": false,
+      "status": "pending",
+      "spec": "sin spec",
+      "branch": "feature/F-097-recalculo-tras-anular",
+      "description": "Propuesta por el líder en la PARADA 2 de F-096 (2026-12-28) a partir de las observaciones 2 y 3 del reviewer (progress/review_F-096.md); el humano respondió «Haz tu el push y despliegues». Dos huecos que no escriben nada erróneo en Sigrid, pero alargan el aviso de reparto hasta la siguiente ingesta: (1) si sv3 deja obsoleto el reparto y propone otro entre la lectura y el CAS de sv4, el CAS pierde y sv4 no pide recálculo; idea del reviewer: pedirlo también cuando había repartos anulables aunque el CAS pierda. (2) La sincronización de ámbito de sv4 (sincronizar_ambito.py, que usa borrar_linea) anula el reparto pero no pide el recálculo de R10 ni devuelve repartos_anulados. Relacionado, a decidir en la PARADA 1 si entra: borrar una línea de un día SIN reajuste tampoco pide recálculo (hueco previo, detectado en la spec de F-096).",
+      "acceptance": [
+        "Si se saca una línea de un día y sv3 cambia el reparto a la vez, se pide el recálculo y el aviso no espera a la siguiente ingesta",
+        "La sincronización que quita una línea de un grupo con reajuste pendiente pide el recálculo de los demás partes del día",
+        "bash harness/init.sh en verde y APPROVED del reviewer"
+      ],
+      "pendiente": "Sin comprometer: PARADA 1 pendiente."
     }
   ]
 }

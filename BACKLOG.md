@@ -3,7 +3,7 @@
 
 **Fichero generado por `harness/backlog.py` a partir de `harness/features.json`. No lo edites a mano**: edita el JSON y vuelve a generarlo (lo hace solo `bash harness/init.sh`).
 
-Resumen: **90 features**, 18 abiertas y 72 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 12 en Backlog y 72 en Done.
+Resumen: **91 features**, 19 abiertas y 72 terminadas. Por columna: 0 en Review, 0 en Blocked, 0 en In progress, 1 en Spec aprobada, 5 en To do, 13 en Backlog y 72 en Done.
 
 ## Review
 
@@ -38,6 +38,7 @@ _Ninguna feature en implementación._
 | # | Feature | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|
 | F-093 | Partida sugerida por IA cuando no se encuentra de otra forma o el casado es de baja confianza | specs/F-093-partida-sugerida-por-ia/ (2026-12-13; sin aprobar: D1–D8 por decidir, resumen en progress/spec_F-093.md) | 1 | critico | `feature/F-093-partida-sugerida-por-ia` |
+| F-097 | Tras anular un reajuste de reparto se pide siempre el recálculo del día | sin spec | 2 | critico | `feature/F-097-recalculo-tras-anular` |
 | F-079 | La obra que viene en el correo (asunto o cuerpo) manda sobre la leída en los partes de ese correo | sin spec | 3 | estandar | `feature/F-079-obra-del-correo` |
 | F-073 | Estudiar bloquear la aprobación de un parte en espera por un recálculo pedido desde sv4 | sin spec | 5 | critico | `feature/F-073-bloquear-aprobar-en-espera` |
 | F-044 | Mover a un trabajador de un parte a otra fecha sin mover al resto | borrador del 2026-10-12 en la rama `feature/F-044-mover-linea-a-otra-fecha` (sin fusionar, DA1–DA10 sin presentar): hay que refrescarla | 6 | critico | `feature/F-044-mover-linea-a-otra-fecha` |
@@ -54,7 +55,7 @@ _Ninguna feature en implementación._
 
 | # | Feature | Cierre | OK humano | Pendiente | Prioridad | Rigor |
 |---|---|---|---|---|---|---|
-| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | 2026-12-28 | 2026-12-28 | Sin desplegar (sv3 y sv4). MANUAL en design.md §10: M2 (PostgreSQL local, antes de desplegar), M1 y M4 (líder, solo lectura, tras desplegar), M3 opcional del humano. | 2 | critico |
+| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | 2026-12-28 | 2026-12-28 | Sin desplegar (sv3 y sv4). M2 hecha el 2026-12-28 (40 passed). Quedan M1 y M4 (líder, solo lectura, tras desplegar) y M3, opcional del humano; design.md §10. | 2 | critico |
 | F-091 | La papelera se filtra por obra y por las demás columnas, y «Vaciar» borra solo lo que se ve | 2026-12-27 | 2026-12-27 | Sin desplegar (sv4). Faltan M1 (humano, local, opcional) y M2 (humano, producción tras desplegar; el líder compara con la base solo leyendo), design.md §9. | 1 | critico |
 | F-095 | El casado por categoría desempata «OFIC.1ª GRUISTA» a favor de la hoja GRUISTA | 2026-12-17 | 2026-12-17 | Desplegar sv3 y sv4 (humano). Tras la siguiente ingesta, M1 (líder, solo lectura): las 13 libres de la 0730 en CI.01.10 y las 13 registradas en CI.01.09. Propuesta abierta: añadir text_match.py y partida_catalog.py a la lista cerrada de duplicados. | 1 | critico |
 | F-092 | Entrada de partes: lo que falló el 2026-12-11 (fotos, «Cl» por «CI», clave de Graph, aviso de lector caído, conexiones) | 2026-12-12 | 2026-12-12 | Desplegada el 2026-12-12/13 (sv2 r20261212183013, sv3 r20261213201357). Faltan: T21 (líder, tras la siguiente ingesta), T24, T25, T26 (reinicio del servidor) y T27 (fotos), del humano. | 1 | critico |
@@ -166,6 +167,16 @@ estado **to do (comprometida)** · prioridad 2 · rigor `express` · SDD no · r
 **Spec**: sin spec
 
 Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678 (16/11–15/12, 81 líneas): «ademas en cad alinea indica el nombre del recurso (feature nueva)». Hoy la tabla de «Sincronizar con Sigrid» del detalle de obra tiene las columnas Clase, Fecha, Portal (id de la línea), Horas portal, Sigrid, Diferencias y Notas: no dice de quién es cada línea, así que para entender una diferencia (p. ej. un «No viajan · día intermedio de la incidencia» o un «Solo en Sigrid (auxiliares)») hay que buscar el id de la línea en la tabla de la obra. Se pide una columna con el nombre del trabajador (recurso) en cada fila. A DECIDIR EN LA PROPUESTA: de dónde sale el nombre en las filas que solo existen en Sigrid (las auxiliares `partes:<id>:ciz` se pueden resolver por la línea del portal de su synckey; una fila de Sigrid sin línea del portal solo trae `reside`: nombre del maestro de recursos que sv4 ya tenga cargado, o el id si no lo hay), y si la tabla se puede ordenar o filtrar por trabajador. Servicio: sv4 (portal); solo presentación, sin escritura ni cambio del contrato con sv5.
+
+### F-097 · Tras anular un reajuste de reparto se pide siempre el recálculo del día
+
+estado **pendiente** · prioridad 2 · rigor `critico` · SDD no · rama `feature/F-097-recalculo-tras-anular`
+
+**Spec**: sin spec
+
+**Pendiente**: Sin comprometer: PARADA 1 pendiente.
+
+Propuesta por el líder en la PARADA 2 de F-096 (2026-12-28) a partir de las observaciones 2 y 3 del reviewer (progress/review_F-096.md); el humano respondió «Haz tu el push y despliegues». Dos huecos que no escriben nada erróneo en Sigrid, pero alargan el aviso de reparto hasta la siguiente ingesta: (1) si sv3 deja obsoleto el reparto y propone otro entre la lectura y el CAS de sv4, el CAS pierde y sv4 no pide recálculo; idea del reviewer: pedirlo también cuando había repartos anulables aunque el CAS pierda. (2) La sincronización de ámbito de sv4 (sincronizar_ambito.py, que usa borrar_linea) anula el reparto pero no pide el recálculo de R10 ni devuelve repartos_anulados. Relacionado, a decidir en la PARADA 1 si entra: borrar una línea de un día SIN reajuste tampoco pide recálculo (hueco previo, detectado en la spec de F-096).
 
 ### F-070 · sv3: un parte no sustituye a otro del mismo PDF
 
@@ -285,7 +296,7 @@ estado **terminada** · cerrada el 2026-12-28 · spec aprobada el 2026-12-23 · 
 
 **Spec**: aprobada 2026-12-23 por el humano («ok», D1 a, D2 a, D3 b, D4 a, D5 a, D6 a, D7 a); F-091 integrada el 2026-12-27; specs/F-096-papelera-anula-reparto/
 
-**Pendiente**: Sin desplegar (sv3 y sv4). MANUAL en design.md §10: M2 (PostgreSQL local, antes de desplegar), M1 y M4 (líder, solo lectura, tras desplegar), M3 opcional del humano.
+**Pendiente**: Sin desplegar (sv3 y sv4). M2 hecha el 2026-12-28 (40 passed). Quedan M1 y M4 (líder, solo lectura, tras desplegar) y M3, opcional del humano; design.md §10.
 
 Pedida por el humano el 2026-12-17 («hazlo»). Caso real: el 18-11 un capataz figuraba en la 0678 (10 h, registrada: 8 normales omitidas por mensual y 2 extra en Sigrid) y en la 0721 (9 h, línea sin renglón, casada solo por nombre; era un error). La conciliación de sv3 dejó el 30-11 un reajuste de reparto (F-046, reparto_pendiente id 3) que subía las extra de la 0678 de 2 a 6. El 17-12 se mandaron a la papelera las líneas de la 0721, pero el reajuste siguió `pendiente`: solo caduca en la siguiente pasada de sv3, que corre cuando entra otro parte. Mientras tanto, el aviso aparece al aprobar la 0678 y, si alguien pulsa «Aplicar», sv5 sube en Sigrid unas extra que ya no corresponden. SE PIDE: que mandar a la papelera (o borrar) una línea que pertenece al grupo de un reparto vivo (pendiente; no aplicando ni aplicado) lo deje sin efecto al momento, o que el portal lo recalcule o lo oculte, sin esperar a la siguiente ingesta. A DECIDIR EN LA PARADA 1: dónde se hace (sv4 al borrar, pidiendo el recálculo seguido de sv3 que ya existe, o marcándolo obsoleto directamente); qué pasa al restaurar la línea de la papelera; y si «Aplicar» debe además comprobar la firma del grupo antes de llamar a sv5. Revisar `reparto_aviso.py` y `app.py` (F-046) de sv4, `_guardar_repartos` y `decidir_grupo` de sv3. FUERA: cambiar el reparto ponderado (F-045) y el reajuste ya aplicado.
 

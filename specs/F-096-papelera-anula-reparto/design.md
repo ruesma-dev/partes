@@ -184,7 +184,7 @@ compartido.
   Esperado: 1 y 2 siguen `pendiente` y sin foto (misma firma: sv3 no los rehace; R17); todo
   pendiente nuevo, `con_foto` = true.
 - **M2** (humano, local, PostgreSQL local, nunca producción): `cd services/partes-front;
-  $env:PG_TEST_URL = "postgresql://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest
+  $env:PG_TEST_URL = "postgresql+psycopg://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest
   tests/test_f096_carrera_pg.py -q`. Esperado: pasa (los dos órdenes de R18, 20 repeticiones
   cada uno).
 - **M3** (humano, producción, OPCIONAL y solo si decide que la línea 25650 de la 0721 del 16-10
