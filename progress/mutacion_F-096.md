@@ -253,3 +253,7 @@ Se reprodujo el sorteo (`reducir_por_linea` con la semilla `20261030`: 133 → 1
 ## Comprobación a mano de los supervivientes
 
 Con los tests nuevos, los mismos 12 mutantes aplicados uno a uno en la copia: **11 MUEREN**, cada uno con el test nombrado arriba; **1 SOBREVIVE**, el 5 (`:5144`), equivalente y pendiente del OK del humano. Con el 5 aplicado, la selección entera pasa (218 passed), así que la copia estaba en verde. No se relanzó la campaña.
+
+## Aceptación del humano
+
+La PARADA 2 pedía el OK a F-096, incluido el equivalente `parte_repository.py:5144`. Respuesta del humano a la PARADA 2 el 2026-12-28, literal: «Haz tu el push y despliegues». El líder lo toma como OK a todo lo preguntado.
