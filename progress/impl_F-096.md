@@ -2,8 +2,8 @@
 
 Rama `feature/F-096-papelera-anula-reparto` (copia `partes-wt-f096`), desde
 `446903eb` (ya con F-091). Spec aprobada el 2026-12-23 (D1 a, D2 a, D3 b,
-D4 a, D5 a, D6 a, D7 a). Tareas T1–T16 y T20 hechas, un commit cada una;
-T17 (mutación) va en la pasada de campaña; T18 y T19 son MANUAL; T20 abajo.
+D4 a, D5 a, D6 a, D7 a). Tareas T1–T17 y T20 hechas, un commit cada una;
+T18 y T19 son MANUAL; T17 en «Pasada de campaña».
 
 ## Qué cambió
 
@@ -115,14 +115,10 @@ E       AssertionError: assert [('pendiente', 'a')] == []
 E       KeyError: 'descartados'
 E       KeyError: 'repartos_descartados'
 ```
-`cd services/partes-front && python -m pytest tests/test_f096_reparto_aviso.py -q` (T6):
+`cd services/partes-front && python -m pytest tests/test_f096_reparto_aviso.py -q` (T6) y
+`... tests/test_f096_anular.py -q` (T8). Son RED de colección; el comportamiento lo prueban T10 y T14:
 ```
 E   ImportError: cannot import name 'ESTADOS_ANULABLES' from 'application.services.reparto_aviso'
-1 error in 2.25s
-```
-`... tests/test_f096_anular.py -q` (T8). Es RED de colección: no se puede
-importar sin el código. La prueba de comportamiento la dan T10 y T14:
-```
 E   ImportError: cannot import name 'AnulacionReparto' from 'infrastructure.database.parte_repository'
 ```
 `... tests/test_f096_anular.py -q` (T10, con T9 ya hecho; fallan las rutas):
@@ -149,54 +145,38 @@ E       KeyError: 'repartos_anulados'
 E         Expected regex: 'obsoleto'
 E         Actual message: 'faltan lineas del dia (3): recarga la pagina'
 ```
-Ya en verde: T2/T3 13 passed; T5 23 passed; T7 27 passed; T9 82 passed; T11
-`test_f096_anular` + F-061 + F-089 + F-043 + F-091: 341 passed; T13 F-096 +
-F-046 aplicar y bordes: 82 passed; T14 2 passed, 40 skipped.
+Ya en verde: T2/T3 13; T5 23; T7 27; T9 82; T11 (con F-061, F-089, F-043, F-091) 341; T13 82; T14 2 (+40 skipped).
 
 ## Verificaciones MANUAL pendientes
 
-- **T18 / M2** (humano, PostgreSQL local, nunca producción). Comando:
-  `cd services/partes-front; $env:PG_TEST_URL = "postgresql://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest tests/test_f096_carrera_pg.py -q`.
-  El test crea las tablas si faltan y solo borra sus filas (`f096-pg-*`,
-  recurso 990096).
-- **T19 / M1, M4** (líder, solo lectura, tras desplegar sv3 y sv4) y **M3**
-  opcional (humano): los comandos están en `design.md` §10.
+- **T18 / M2** (humano, PostgreSQL local, nunca producción): `cd services/partes-front; $env:PG_TEST_URL = "postgresql://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest tests/test_f096_carrera_pg.py -q`. Crea las tablas si faltan y solo borra sus filas (`f096-pg-*`, recurso 990096).
+- **T19 / M1, M4** (líder, solo lectura, tras desplegar sv3 y sv4) y **M3** opcional (humano): `design.md` §10.
 
 ## Documento del ecosistema
 
-`C:/Users/pgris/PycharmProjects/azure-apps/partes.md`: hice `git pull --rebase`
-(ya estaba al día) y un commit aparte, `1154ea57024a36544a90d20aa900016399b531c0`
-(solo `partes.md`, +21 −2). **Sin push.**
+`C:/Users/pgris/PycharmProjects/azure-apps/partes.md`: `git pull --rebase` (al día) y commit aparte
+`1154ea57024a36544a90d20aa900016399b531c0` (solo `partes.md`, +21 −2). **Sin push.**
 
 ## Salida de `bash harness/init.sh` (T20)
 
-`bash harness/init.sh`, a las 2026-12-27 ~19:10: **ENTORNO LISTO** (exit 0).
-- Raíz: `2638 passed, 50 skipped in 2276.75s`. sv4: `4889 passed, 41 skipped
-  in 2591.18s`. sv1, sv2, sv3 y sv5 en verde por caché (sv3 suelta:
-  `3393 passed, 2 skipped in 146.52s`).
-- `[OK] PUERTA COBERTURA: 98.6% de 276 líneas cambiadas cubiertas (272/276,
-  umbral 90% (del nivel critico)...)`
-- `[OK] PUERTA TAMAÑO: F-096 dentro de los topes (requirements 119/150,
-  design 195/250, impl 179/220)` · `[OK] PUERTA CARRIL: N/A` ·
-  `[OK] CAPA E2E: N/A (ningún servicio declara el bloque e2e)`
-- Avisos previos que no bloquean: ruff 1379 (deuda), `infra` sin tests.
-- Una primera pasada (16:05) dio rojo en sv4 por `test_f017_endpoints_firmados`
-  y, sin `-x`, por `test_f017_punto_unico` y `test_f050_vistas`: los arreglé
-  como se cuenta en «Ficheros» (commits `F-096 T16`). Ese rojo cortó la
-  cobertura de sv4 (55.4 %); con sv4 entero, 98.6 %.
-- Intermitente ajeno: `test_f046_t22_equivalentes::test_f046_t22_eq_veredictos_reparto_no_lee_ok_de_la_respuesta`
-  falló una vez en una pasada en segundo plano con la máquina cargada; aislado
-  pasa, y en las dos pasadas completas de sv4 pasó.
+Primera pasada, 2026-12-27 16:05: **rojo** en sv4 por `test_f017_endpoints_firmados` y, sin `-x`,
+por `test_f017_punto_unico` y `test_f050_vistas`. Los arreglé como cuento en «Ficheros» (commits
+`F-096 T16`). Ese rojo cortó la cobertura de sv4: 55.4 %. Segunda pasada, ~19:10: **ENTORNO LISTO**,
+con raíz 2638/50 en 2276.75 s, sv4 4889/41 en 2591.18 s y sv3 3393/2 en 146.52 s. Cobertura 98.6 %
+(272/276); tamaño, carril y e2e en OK/N/A. Avisos previos: ruff 1379, `infra` sin tests.
+Intermitente ajeno: `test_f046_t22_equivalentes::…no_lee_ok_de_la_respuesta` falló una vez con la
+máquina cargada; aislado y en las dos suites completas de sv4, pasa. Las pasadas posteriores están
+en «Ciclo 1» y en «Pasada de campaña».
 
 ## Evidencias
 
 | Evidencia | Valor medido |
 |---|---|
-| Tests ejecutados | raíz 2638 passed / 50 skipped; sv4 4889 / 41; sv3 3393 / 2 (sv1, sv2 y sv5 por caché) |
-| Tests nuevos de F-096 | 213: sv3 23; sv4 190 (40 de ellos, los de PostgreSQL, se saltan sin `PG_TEST_URL`) |
-| Cobertura de líneas cambiadas | 98.6 % (272/276), umbral 90 % del nivel crítico |
-| Mutación | sin lanzar: va en la pasada de campaña, tras el APPROVED (T17) |
-| Tiempo de la suite | raíz 2276.75 s; sv4 2591.18 s; sv3 146.52 s (con la máquina muy cargada por otras sesiones) |
+| Tests ejecutados | sin caché: raíz 2638 passed / 50 skipped; sv1 81; sv2 622 / 1; sv3 3393 / 2; sv4 4899 / 41; sv5 2024 / 1 |
+| Tests nuevos de F-096 | 223: sv3 23; sv4 200 (16 de `_aplicar` y 9 de `_huecos_campana`; los 40 de PostgreSQL se saltan sin `PG_TEST_URL`) |
+| Cobertura de líneas cambiadas | 98.9 % (273/276), umbral 90 % del nivel crítico |
+| Mutación | 133 generados, 103 candidatos, 100 evaluados (5 workers, semilla 20261030): 88 muertos, 12 supervivientes, 0 timeouts. Tras los tests nuevos, a mano: 11 mueren y 1 es equivalente (`:5144`), pendiente del OK del humano. Los 3 sin evaluar mueren |
+| Tiempo de la suite | raíz 1686.16 s; sv4 1886.07 s; sv3 95.21 s (con la máquina cargada por otras sesiones) |
 | Capa e2e | `CAPA E2E: N/A (ningún servicio declara el bloque e2e)` |
 
 ## Ciclo 1 (review CHANGES_REQUESTED, RM7 m5)
@@ -218,3 +198,23 @@ FAILED tests/test_f096_aplicar.py::test_f096_r15_aplicar_doble_reutiliza_las_res
 2 failed, 14 passed, 1 warning in 9.98s
 ```
 - Rama: 16 passed. `init.sh` **ENTORNO LISTO**: raíz 2638/50, sv4 4890/41 (4170.28 s), cobertura 98.6 % (272/276).
+
+## Pasada de campaña (T17)
+
+Campaña del líder: `python -m harness.mutacion --feature F-096 --workers 5` sobre `34723570`, en
+`progress/mutacion_F-096.md` y `.json` (commit `F-096 T17`). El análisis está allí, sin ningún
+`PENDIENTE`:
+- **11 huecos reales**, tapados con `tests/test_f096_huecos_campana.py` (9 tests). Son la foto con
+  claves enteras y el texto de las horas (`reparto_aviso.py:130,136,137`); `AnulacionReparto`
+  inmutable (`:1286`); `_documentos_a_bloquear`, con líneas activas del día fuera de `ids_grupo`
+  y el troceo (`:5190,5192,5193,5196`); un parte inexistente (`:5603`); y el aviso del mixto en
+  «borrar obra» (`:6071` avisaba una vez, pero antes del bloqueo; `:6085` avisaba dos). Ningún
+  fallo de producción.
+- **1 equivalente**, `:5144` (`r.document is not None` → `r.document`): viene de un `join` y una
+  instancia del ORM siempre es verdadera. **Necesita el OK escrito del humano.**
+- Los **3 candidatos sin evaluar**, del sorteo reproducido: `:4909`, `:5164` y `:6062`. Mueren a
+  mano; `:6062`, con el test nuevo del parte aprobado mientras esperaba.
+- Cada mutante lo apliqué a mano en una copia del scratchpad, ya borrada, y no relancé la
+  campaña. Docstrings de `orm_models.py` y `MOTIVO_ANULA_REPARTO`: declarados «sin mutantes».
+- `ARNES_SIN_CACHE=1 bash harness/init.sh`: **ENTORNO LISTO**, sin fallos ni intermitentes. Raíz 2638/50, sv1 81, sv2 622/1,
+  sv3 3393/2, sv4 4899/41 (1886.07 s), sv5 2024/1; cobertura 98.9 % (273/276); tamaño, carril y e2e en OK/N/A.
