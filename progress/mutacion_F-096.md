@@ -75,10 +75,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `f = foto.get(str(rid)) or foto.get(rid) and {}`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. Ningún test pasaba a `diferencia_foto` una foto con claves enteras: con `str(rid)` ausente, `foto.get(rid) and {}` deja `{}` y compara contra 0 h.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r16_foto_con_claves_enteras_vale_igual`. Muere a mano.
 
 ### 2. `services/partes-front/application/services/reparto_aviso.py:136` [logico]
 
@@ -86,10 +86,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `motivo = (f"horas {float(f.get('horas') and 0.0):g} -> "`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. Los tests miraban el principio y el final del motivo, no las horas que cita: el mutante escribe `horas 0 -> …`.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r16_el_motivo_dice_las_horas_de_la_foto_y_las_de_ahora` (texto exacto). Muere a mano.
 
 ### 3. `services/partes-front/application/services/reparto_aviso.py:137` [logico]
 
@@ -97,10 +97,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `f"{float(a.get('horas') and 0.0):g}")`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real, el mismo que el 2, en las horas actuales (`… -> 0`).
+> Decisión: lo mata el mismo test (texto exacto). Muere a mano.
 
 ### 4. `services/partes-front/infrastructure/database/parte_repository.py:1286` [booleano]
 
@@ -108,10 +108,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `@dataclass(frozen=False)`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. Nada comprobaba que `AnulacionReparto` fuera inmutable: el resultado de la anulación es un valor que se pasa entre capas.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r10_la_anulacion_es_inmutable` (`FrozenInstanceError`). Muere a mano.
 
 ### 5. `services/partes-front/infrastructure/database/parte_repository.py:5144` [veracidad]
 
@@ -119,10 +119,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `{r.document for r in actuales if r.document}):`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Equivalente. `actuales` sale de un `join` con `ParteDocumentOrm`, así que `r.document` nunca es `None`. Además una instancia del ORM siempre es verdadera: ni `Base` (`DeclarativeBase`) ni `ParteDocumentOrm` definen `__bool__` ni `__len__`. `if r.document` e `if r.document is not None` filtran lo mismo para todo valor posible.
+> Decisión: **mutante equivalente, pendiente del OK escrito del humano** (nivel crítico). Ningún test puede distinguirlo sin cambiar el código de producción.
 
 ### 6. `services/partes-front/infrastructure/database/parte_repository.py:5190` [booleano]
 
@@ -130,10 +130,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `.where(ParteDocumentOrm.is_active.is_(False))`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. En todos los tests, las líneas activas del día estaban también en `ids_grupo`, así que la segunda consulta tapaba la primera. Faltaba un parte con una línea activa del día FUERA de `ids_grupo`, y distractores: parte inactivo, otro recurso y otro día.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r15_bloquea_los_partes_activos_del_dia_y_solo_esos` (conjunto exacto). Muere a mano.
 
 ### 7. `services/partes-front/infrastructure/database/parte_repository.py:5192` [comparacion]
 
@@ -141,10 +141,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `.where(ParteRegistroOrm.recurso_ide != recurso_ide)`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real, el mismo que el 6: con `!=` entra el parte del otro recurso.
+> Decisión: lo mata el mismo test. Muere a mano.
 
 ### 8. `services/partes-front/infrastructure/database/parte_repository.py:5193` [comparacion]
 
@@ -152,10 +152,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `.where(ParteRegistroOrm.fecha_int != fecha_int)).all()`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real, el mismo que el 6: con `!=` entra el parte del otro día.
+> Decisión: lo mata el mismo test. Muere a mano.
 
 ### 9. `services/partes-front/infrastructure/database/parte_repository.py:5196` [entero]
 
@@ -163,10 +163,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `for i in range(1, len(ids), LOTE_IDS_CONSULTA):`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. `range(1, …)` pierde el primer id ordenado de `ids_grupo` (y con lotes de 1, el primero de cada lote). En los tests, el parte de ese id también salía por las líneas activas.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r15_el_troceo_de_ids_grupo_no_pierde_ninguno` (los tres en partes de la papelera, con `LOTE_IDS_CONSULTA` 1000 y 1). Muere a mano.
 
 ### 10. `services/partes-front/infrastructure/database/parte_repository.py:5603` [booleano]
 
@@ -174,10 +174,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `return True, AnulacionReparto()`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. Ningún test borraba un parte inexistente por `delete_document_con_anulacion`.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r1_borrar_un_parte_que_no_existe`. Muere a mano.
 
 ### 11. `services/partes-front/infrastructure/database/parte_repository.py:6071` [negacion]
 
@@ -185,10 +185,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `if not avisar:`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. El código avisa UNA vez, con lo releído tras el bloqueo; el mutante también avisa una vez, pero antes del bloqueo y con lo leído entonces. No hay fallo de producción.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r8_el_aviso_del_mixto_sale_de_lo_leido_tras_el_bloqueo`: el mixto se retira durante el bloqueo y no debe avisarse. Muere a mano.
 
 ### 12. `services/partes-front/infrastructure/database/parte_repository.py:6085` [booleano]
 
@@ -196,10 +196,10 @@ Cada superviviente es una línea que ningún test comprueba de verdad, o una mut
 - Mutado:   `mover, _congelados = _elegir(avisar=True)`
 - Juicio: MEDIDO
 
-#### Análisis (PENDIENTE del implementer)
+#### Análisis
 
-> Por qué ningún test lo caza: PENDIENTE.
-> Decisión: ¿test nuevo o mutante equivalente justificado?
+> Por qué ningún test lo caza: Hueco real. El mutante avisa DOS veces (en las dos pasadas). El test de F-072 solo comprobaba que hubiera algún aviso.
+> Decisión: test nuevo `tests/test_f096_huecos_campana.py::test_f096_r8_el_parte_mixto_se_avisa_una_sola_vez` (exactamente uno). Muere a mano.
 
 ## No muertos: código de salida
 
@@ -224,19 +224,32 @@ Cada uno tiene líneas en alcance y el generador no ha sacado de ellas ni un mut
 
 ### `services/partes-front/infrastructure/database/orm_models.py` — 5 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Sin mutantes: las 5 líneas son el comentario `#:` de los estados de `reparto_pendiente` (R26), sin código. Lo vigila el gemelo `tests/test_f010_orm_models_gemelos.py`.
 
 ### `services/partes-front/infrastructure/persistencia/recalculo_publisher.py` — 3 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Sin mutantes: es la constante de cadena `MOTIVO_ANULA_REPARTO = "anula_reparto"` y su comentario. El valor lo comprueban `tests/test_f096_anular.py` (R10: el recálculo con ese motivo) y `tests/test_f096_caso_real.py`.
 
 ### `services/partes-persistencia/infrastructure/database/orm_models.py` — 5 líneas en alcance, 0 mutantes
 
-#### Declaración (PENDIENTE del implementer)
+#### Declaración
 
-> Por qué no hay nada que mutar, o qué test lo cubre: PENDIENTE.
+> Sin mutantes: el mismo comentario `#:` que en sv4 (copia byte-idéntica, F-010), sin código.
 
+## Candidatos que el muestreo no evaluó (3 de 103), probados a mano
+
+Se reprodujo el sorteo (`reducir_por_linea` con la semilla `20261030`: 133 → 103, iguales a los de la campaña) y se restaron los 100 evaluados. Cada uno se aplicó en una copia del scratchpad, nunca en la rama, con `test_f096_*`, `test_f046_aplicar` y `test_f072_repositorio`:
+
+| Fichero:línea | Mutación | Resultado |
+|---|---|---|
+| `parte_repository.py:4909` | `synchronize_session=False` → `True` (CAS de `_anular_por_salida`) | MUERE: `test_f096_aplicar::test_f096_r18_borrar_primero_aplicar_da_409_sin_sv5` |
+| `parte_repository.py:5164` | `datos.get("cambios") or []` → `and []` (reservas) | MUERE: `test_f046_aplicar::test_f046_r34_repositorio_reintento_desde_aplicando_conserva_reservas` |
+| `parte_repository.py:6062` | `populate_existing=True` → `False` (segunda elección de «borrar obra») | MUERE con el test nuevo `test_f096_r8_no_mueve_el_parte_que_se_aprobo_mientras_esperaba` (antes, superviviente) |
+
+## Comprobación a mano de los supervivientes
+
+Con los tests nuevos, los mismos 12 mutantes aplicados uno a uno en la copia: **11 MUEREN**, cada uno con el test nombrado arriba; **1 SOBREVIVE**, el 5 (`:5144`), equivalente y pendiente del OK del humano. Con el 5 aplicado, la selección entera pasa (218 passed), así que la copia estaba en verde. No se relanzó la campaña.
