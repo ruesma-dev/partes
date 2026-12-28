@@ -77,10 +77,14 @@ class RepositorioEspia(ParteReviewRepository):
         return super().approve_document(document_id=document_id,
                                         approved_by=approved_by)
 
-    def delete_document(self, *, document_id: str, deleted_by=None):
+    # F-096: las rutas de borrado llaman a las variantes `*_con_anulacion`
+    # (devuelven ademas el reparto anulado); se anotan con el nombre de
+    # siempre.
+    def delete_document_con_anulacion(self, *, document_id: str,
+                                      deleted_by=None):
         self.firmas.append(("delete_document", deleted_by))
-        return super().delete_document(document_id=document_id,
-                                       deleted_by=deleted_by)
+        return super().delete_document_con_anulacion(
+            document_id=document_id, deleted_by=deleted_by)
 
     def borrar_linea(self, *, registro_id: int, by=None):
         # F-061 (R1): la ruta de borrar línea llama a `borrar_linea`, que
@@ -88,13 +92,15 @@ class RepositorioEspia(ParteReviewRepository):
         self.firmas.append(("borrar_linea", by))
         return super().borrar_linea(registro_id=registro_id, by=by)
 
-    def soft_delete_obra(self, *, obra_key: str, by=None):
+    def soft_delete_obra_con_anulacion(self, *, obra_key: str, by=None):
         self.firmas.append(("soft_delete_obra", by))
-        return super().soft_delete_obra(obra_key=obra_key, by=by)
+        return super().soft_delete_obra_con_anulacion(obra_key=obra_key,
+                                                      by=by)
 
-    def soft_delete_worker(self, *, worker_key: str, by=None):
+    def soft_delete_worker_con_anulacion(self, *, worker_key: str, by=None):
         self.firmas.append(("soft_delete_worker", by))
-        return super().soft_delete_worker(worker_key=worker_key, by=by)
+        return super().soft_delete_worker_con_anulacion(
+            worker_key=worker_key, by=by)
 
     def crear_parte_manual(self, **kw):
         self.firmas.append(("crear_parte_manual", kw.get("by")))

@@ -69,6 +69,9 @@ MOTIVO_NUEVA_EXTRA = "nueva_extra"
 MOTIVO_RESTAURAR_PAPELERA = "restaurar_papelera"
 MOTIVO_DESHACER_EDICION = "deshacer_edicion"
 MOTIVO_DESHACER_JUNTA = "deshacer_junta"
+#: F-096 (R10): sacar una linea del grupo anulo su reparto pendiente; el
+#: recalculo deja que sv3 proponga otro si procede. Solo de traza.
+MOTIVO_ANULA_REPARTO = "anula_reparto"
 
 #: Estado del recalculo en la respuesta del portal (`recalculo`).
 ESTADO_PEDIDO = "pedido"

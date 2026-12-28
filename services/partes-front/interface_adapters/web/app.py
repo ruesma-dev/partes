@@ -77,6 +77,7 @@ from application.services.reparto_aviso import (
     ESTADO_APLICANDO,
     ESTADO_PENDIENTE,
     RepartoCambiadoError,
+    RepartoEnCursoError,
     bloque_repartos,
     payload_reajuste,
 )
@@ -139,6 +140,7 @@ from infrastructure.persistencia.recalculo_publisher import (
     ESTADO_FALLO,
     ESTADO_PEDIDO,
     MOTIVO_ALTA_MANUAL,
+    MOTIVO_ANULA_REPARTO,
     MOTIVO_CAMBIO_CODIGO_HORA,
     MOTIVO_CAMBIO_FECHA,
     MOTIVO_CAMBIO_OBRA,
@@ -794,6 +796,34 @@ def build_app(
                     "%s (%s); los partes esperaran hasta vencer.",
                     marcado, type(exc).__name__)
         return estado, marcado
+
+    def _recalculo_anulacion(plan: dict | None,
+                             solicitado_por: str | None) -> str | None:
+        """F-096 (R10, D6 a): el recalculo tras anular un reparto. Con
+        seguimiento (compartido) para los partes no tocados que quedan en
+        el grupo; si no hay, sin seguimiento con el parte tocado que aun
+        tiene lineas suyas; si no queda ninguno, ninguno (None)."""
+        plan = plan or {}
+        if plan.get("seguidos"):
+            estado, _pedido = _pedir_recalculo_compartido(
+                list(plan["seguidos"]), MOTIVO_ANULA_REPARTO, solicitado_por)
+            return estado
+        if plan.get("suelto"):
+            return _pedir_recalculo_suelto(
+                plan["suelto"], MOTIVO_ANULA_REPARTO, solicitado_por)
+        return None
+
+    def _con_anulacion(datos: dict, anulacion,
+                       solicitado_por: str | None) -> dict:
+        """F-096 (R11): `repartos_anulados` (lista vacia si ninguno) y, si
+        se pidio, `recalculo` en la respuesta JSON de la accion."""
+        datos["repartos_anulados"] = list(anulacion.reparto_ids)
+        if anulacion.reparto_ids:
+            estado = _recalculo_anulacion(anulacion.recalcular(),
+                                          solicitado_por)
+            if estado is not None:
+                datos["recalculo"] = estado
+        return datos
 
     def _avisos_clase(registros) -> dict[int, Incoherencia]:
         """F-086 (R3): `incoherencia` de cada linea de la vista que no casa
@@ -1823,6 +1853,10 @@ def build_app(
         actor = _actor(request)
         try:
             res = repository.undo_last(actor=actor)
+        except RepartoEnCursoError:
+            # F-096 (R6): el 409 de siempre (manejador de CongeladoError);
+            # no se deshizo nada.
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception("[undo] fallo al deshacer")
             return JSONResponse(
@@ -4353,16 +4387,23 @@ def build_app(
         document_id: str,
         back: str = Form(default="/partes"),
     ) -> RedirectResponse:
+        actor = _actor(request)
         try:
-            repository.delete_document(
+            _ok, anulacion = repository.delete_document_con_anulacion(
                 document_id=document_id,
-                deleted_by=_actor(request),
+                deleted_by=actor,
             )
-        except CongeladoError as exc:   # F-004 R7
+        except CongeladoError as exc:   # F-004 R7; F-096 R6 (en curso)
             return _redirect(back, exc.motivo)
+        mensaje = "Parte movido a la papelera"
+        if anulacion.reparto_ids:
+            # F-096 (R10, R11): anulado en la misma transaccion; el
+            # recalculo deja que sv3 proponga otro si procede.
+            _recalculo_anulacion(anulacion.recalcular(), actor)
+            mensaje += "; reajuste de reparto anulado"
         # Si borramos desde el detalle del propio parte, volver al listado.
         target = "/partes" if back.startswith(f"/partes/{document_id}") else back
-        return _redirect(target, "Parte movido a la papelera")
+        return _redirect(target, mensaje)
 
     # ----------------------------------------------------------- #
     # BORRADO: linea / obra / persona  (soft -> papelera -> hard).
@@ -4377,9 +4418,18 @@ def build_app(
                             registro_id: int) -> JSONResponse:
         # F-061 (R1): `parte_retirado` y `document_id` le dicen al portal
         # que el parte se quedo sin lineas (el detalle daria 404).
-        return JSONResponse(repository.borrar_linea(
-            registro_id=registro_id, by=_actor(request)
-        ))
+        # F-096 (R6, R10, R11): un reajuste en curso es un 409 (manejador
+        # de CongeladoError); si anulo, el recalculo y `recalculo`.
+        actor = _actor(request)
+        res = repository.borrar_linea(registro_id=registro_id, by=actor)
+        plan = res.pop("recalcular", None)
+        if res.get("ok"):
+            res.setdefault("repartos_anulados", [])
+        if res.get("repartos_anulados"):
+            estado = _recalculo_anulacion(plan, actor)
+            if estado is not None:
+                res["recalculo"] = estado
+        return JSONResponse(res)
 
     @app.post("/api/registro/{registro_id}/restore", include_in_schema=False)
     def api_registro_restore(registro_id: int,
@@ -4397,29 +4447,36 @@ def build_app(
         return JSONResponse({"ok": ok, "recalculo": recalculo})
 
     @app.post("/api/registro/{registro_id}/hard-delete", include_in_schema=False)
-    def api_registro_hard(registro_id: int) -> JSONResponse:
-        return JSONResponse(
-            {"ok": repository.hard_delete_registro(registro_id=registro_id)}
-        )
+    def api_registro_hard(registro_id: int,
+                          request: Request) -> JSONResponse:
+        # F-096 (R2, R3, R11): si la linea seguia activa, anula su reparto.
+        actor = _actor(request)
+        ok, anulacion = repository.hard_delete_registro_con_anulacion(
+            registro_id=registro_id, actor=actor)
+        return JSONResponse(_con_anulacion({"ok": ok}, anulacion, actor))
 
     @app.post("/api/obra/{obra_key}/delete", include_in_schema=False)
     def api_obra_delete(request: Request, obra_key: str) -> JSONResponse:
-        n, congelados = repository.soft_delete_obra(
-            obra_key=obra_key, by=_actor(request)
+        actor = _actor(request)
+        n, congelados, anulacion = repository.soft_delete_obra_con_anulacion(
+            obra_key=obra_key, by=actor
         )
         # F-004 R13: `congelados` lo pinta la UI; sin ese numero el
         # usuario creeria que se borro la obra entera.
-        return JSONResponse(
-            {"ok": n > 0, "partes": n, "congelados": congelados})
+        return JSONResponse(_con_anulacion(
+            {"ok": n > 0, "partes": n, "congelados": congelados},
+            anulacion, actor))
 
     @app.post("/api/trabajador/{worker_key}/delete", include_in_schema=False)
     def api_trabajador_delete(request: Request,
                               worker_key: str) -> JSONResponse:
-        n, congelados = repository.soft_delete_worker(
-            worker_key=worker_key, by=_actor(request)
-        )
-        return JSONResponse(
-            {"ok": n > 0, "lineas": n, "congelados": congelados})
+        actor = _actor(request)
+        n, congelados, anulacion = (
+            repository.soft_delete_worker_con_anulacion(
+                worker_key=worker_key, by=actor))
+        return JSONResponse(_con_anulacion(
+            {"ok": n > 0, "lineas": n, "congelados": congelados},
+            anulacion, actor))
 
     @app.post("/api/documento/{document_id}/restore", include_in_schema=False)
     def api_documento_restore(document_id: str,
@@ -4435,10 +4492,13 @@ def build_app(
         return JSONResponse({"ok": ok, "recalculo": recalculo})
 
     @app.post("/api/documento/{document_id}/hard-delete", include_in_schema=False)
-    def api_documento_hard(document_id: str) -> JSONResponse:
-        return JSONResponse(
-            {"ok": repository.hard_delete_document(document_id=document_id)}
-        )
+    def api_documento_hard(document_id: str,
+                           request: Request) -> JSONResponse:
+        # F-096 (R2, R3, R11): si el parte seguia activo, anula su reparto.
+        actor = _actor(request)
+        ok, anulacion = repository.hard_delete_document_con_anulacion(
+            document_id=document_id, actor=actor)
+        return JSONResponse(_con_anulacion({"ok": ok}, anulacion, actor))
 
     def _sin_repetidos(items) -> list[tuple]:
         """F-091 (R19): `(id, firma)` sin ids repetidos; gana el primero."""

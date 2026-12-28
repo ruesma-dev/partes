@@ -121,11 +121,12 @@ def test_f061_r1_endpoint_devuelve_parte_retirado() -> None:
 
     r1 = cliente.post(f"/api/registro/{ids[0]}/delete")
     assert r1.status_code == 200
+    # F-096 (R11): la respuesta lleva ademas `repartos_anulados`.
     assert r1.json() == {"ok": True, "parte_retirado": False,
-                         "document_id": DOC}
+                         "document_id": DOC, "repartos_anulados": []}
     r2 = cliente.post(f"/api/registro/{ids[1]}/delete")
     assert r2.json() == {"ok": True, "parte_retirado": True,
-                         "document_id": DOC}
+                         "document_id": DOC, "repartos_anulados": []}
     assert _es_retirado(_doc(fabrica))
 
 

@@ -533,8 +533,11 @@ class DedicacionBandejaOrm(Base):
 #: Estados de `reparto_pendiente` (F-046, design §3). sv3 crea `pendiente`,
 #: lo pasa a `materializado` (tras `aplicado`), `mantenido` (tras
 #: `rechazado`) u `obsoleto` (si el dia cambia); sv4 lo pasa a `aplicando`,
-#: `aplicado`, de vuelta a `pendiente` o a `rechazado`, siempre por CAS
-#: sobre `estado`.
+#: `aplicado`, de vuelta a `pendiente` o a `rechazado` y, desde F-096,
+#: tambien a `obsoleto` (de `pendiente` o `rechazado`) en la misma
+#: transaccion que saca del grupo una linea de su `ids_grupo` (papelera,
+#: parte inactivo); siempre por CAS sobre `estado`. Desde F-096, sv3 deja
+#: en `cambios` la `foto` de lo escrito al proponer y «Aplicar» la compara.
 REPARTO_PENDIENTE = "pendiente"
 REPARTO_APLICANDO = "aplicando"
 REPARTO_APLICADO = "aplicado"

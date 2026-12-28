@@ -203,10 +203,29 @@ class RepositorioFake:
         return dict(self.resultado_materializar)
 
     def guardar_repartos(self, propuestas, mantenidos) -> dict:
+        """F-096 (R23): con la guarda del real. Una propuesta con algun id
+        de `ids_grupo` que no esta entre los registros, esta en la papelera
+        o es de un parte inactivo (`doc_activo` falso) no nace y cuenta en
+        `descartados` (la clave, solo si hay)."""
         self.orden.append("guardar")
         self.guardados.append((list(propuestas), list(mantenidos)))
-        return {"propuestos": sum(1 for p in propuestas if p.get("cambios")),
-                "obsoletos": 0, "mantenidos": len(mantenidos)}
+        dentro = {r["registro_id"] for r in self.registros
+                  if not r.get("deleted_at_utc")
+                  and r.get("doc_activo", True)}
+        propuestos = descartados = 0
+        for p in propuestas:
+            cambios = p.get("cambios")
+            if not cambios:
+                continue
+            if set(cambios.get("ids_grupo") or []) - dentro:
+                descartados += 1
+            else:
+                propuestos += 1
+        res = {"propuestos": propuestos, "obsoletos": 0,
+               "mantenidos": len(mantenidos)}
+        if descartados:
+            res["descartados"] = descartados
+        return res
 
 
 class LookupFake:

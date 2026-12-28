@@ -33,6 +33,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from infrastructure.database.orm_models import (
     REPARTO_APLICADO,
     REPARTO_APLICANDO,
+    REPARTO_OBSOLETO,
     REPARTO_PENDIENTE,
     REPARTO_RECHAZADO,
     Base,
@@ -94,10 +95,15 @@ from application.services import franquicia as fq
 from application.services.reparto_aviso import (
     DECISION_APLICAR,
     DECISION_MANTENER,
+    ESTADO_APLICANDO,
+    ESTADOS_ANULABLES,
     ESTADOS_BLOQUEAN,
     RepartoCambiadoError,
+    RepartoEnCursoError,
     RepartoPendienteError,
+    diferencia_foto,
     excluidas_por_reparto,
+    repartos_afectados,
 )
 from application.services.edicion_celda import (
     EXTRA,
@@ -1263,6 +1269,40 @@ def _tiene_linea_registrada(doc: ParteDocumentOrm) -> bool:
     local a la linea escrita en Sigrid; un hard-delete la borra para
     siempre. F-019 (R16): igual una linea publicada en dedicacion."""
     return any(vive_fuera(e) for e in _estados_de_doc(doc))
+
+
+# ---- F-096: la accion que saca lineas del grupo anula su reparto ---- #
+#: `resultado.anulado.accion` de cada ruta de R2.
+ANULA_BORRAR_LINEA = "borrar_linea"
+ANULA_BORRAR_PARTE = "borrar_parte"
+ANULA_BORRAR_OBRA = "borrar_obra"
+ANULA_BORRAR_TRABAJADOR = "borrar_trabajador"
+ANULA_DESHACER_CELDA = "deshacer_celda"
+ANULA_DESHACER_RECUPERAR = "deshacer_recuperar"
+ANULA_DEFINITIVO_LINEA = "borrado_definitivo_linea"
+ANULA_DEFINITIVO_PARTE = "borrado_definitivo_parte"
+
+
+@dataclass(frozen=True)
+class AnulacionReparto:
+    """F-096 (R1, R10): lo que anulo una accion. `reparto_ids`, los
+    repartos que paso a `obsoleto`; `documentos_restantes`, los partes que
+    la accion NO toco y conservan lineas activas de esos grupos;
+    `documentos_tocados`, los tocados que aun las conservan."""
+
+    reparto_ids: tuple[int, ...] = ()
+    documentos_restantes: tuple[str, ...] = ()
+    documentos_tocados: tuple[str, ...] = ()
+
+    def recalcular(self) -> dict:
+        """R10 (D6 a): con seguimiento, los partes no tocados que quedan en
+        el grupo; si no hay ninguno y queda alguno tocado, ese sin
+        seguimiento (no deja en espera el parte en que se esta borrando);
+        si no queda ninguno, nada."""
+        seguidos = sorted(self.documentos_restantes)
+        suelto = (None if seguidos or not self.documentos_tocados
+                  else sorted(self.documentos_tocados)[0])
+        return {"seguidos": seguidos, "suelto": suelto}
 
 
 class ParteReviewRepository:
@@ -4187,8 +4227,11 @@ class ParteReviewRepository:
                 celda, creadas_omitidas = self._deshacer_creadas(
                     session, payload, actor=actor)
                 omitidos += creadas_omitidas
+            anulados: list[int] = list((celda or {}).get(
+                "repartos_anulados") or [])
             if action == "parte_recuperar":
-                self._deshacer_reactivados(session, payload)
+                anulados += self._deshacer_reactivados(
+                    session, payload, actor=actor).reparto_ids
             # Ciclo 2, C-3: la linea que vuelve con un snapshot CON marcas
             # (`celda_edit`, `registro_clase`) ya esta como antes de la
             # accion y coherente con su pareja: no se toca.
@@ -4231,6 +4274,8 @@ class ParteReviewRepository:
             res["document_ids"] = self.documentos_de_los_dias(pares_clase)
         if celda is not None:
             res.update(celda)
+        # F-096 (R11): lo que anulo el deshacer (su recalculo es el suyo).
+        res["repartos_anulados"] = sorted(set(anulados))
         return res
 
     def _deshacer_creadas(self, session, payload: dict, *,
@@ -4243,7 +4288,11 @@ class ParteReviewRepository:
         tocarlas y retira el que se queda sin lineas vivas.
 
         F-057 (R13, R14): `de_la_celda`, los demas partes de esa celda
-        ahora (los que no estan en `document_ids`), para el mismo pedido."""
+        ahora (los que no estan en `document_ids`), para el mismo pedido.
+
+        F-096 (R1, R6): antes de mandar ninguna a la papelera, anula los
+        repartos de las que salen del grupo (`repartos_anulados`) o, con
+        uno `aplicando`, `RepartoEnCursoError` sin escribir nada."""
         ahora = datetime.now(timezone.utc).isoformat()
         omitidas = 0
         creadas = [reg for rid in payload.get("creadas") or []
@@ -4258,9 +4307,12 @@ class ParteReviewRepository:
             if _motivo_congelado_reg(reg) is not None:
                 omitidas += 1
                 continue
+            borradas.append(reg)
+        anulacion = self._anular_por_salida(
+            session, borradas, actor=actor, accion=ANULA_DESHACER_CELDA)
+        for reg in borradas:
             reg.deleted_at_utc = ahora
             reg.deleted_by = actor
-            borradas.append(reg)
         self._retirar_si_vacios(
             session, {r.document_id for r in borradas}, by=actor)
         for snap in payload.get("registros", []):
@@ -4276,21 +4328,30 @@ class ParteReviewRepository:
         de_la_celda = list(partes_restantes(                     # F-057
             (r.document_id for r in celda), document_ids))
         return ({"document_ids": document_ids, "de_la_celda": de_la_celda,
-                 "afectadas": self._afectadas(session, celda)}, omitidas)
+                 "afectadas": self._afectadas(session, celda),
+                 "repartos_anulados": list(anulacion.reparto_ids)},
+                omitidas)
 
-    @staticmethod
-    def _deshacer_reactivados(session, payload: dict) -> None:
+    def _deshacer_reactivados(self, session, payload: dict, *,
+                              actor: str | None = None) -> AnulacionReparto:
         """F-084 (R23): devuelve a inactivos los partes que recupero la
         accion. El que ya no esta activo (se descarto despues) o esta hoy
         congelado no se toca; el congelado ya cuenta en `omitidos`, porque
-        toda `parte_recuperar` lleva su snapshot de documento."""
-        for did in payload.get("reactivados") or []:
-            doc = session.get(ParteDocumentOrm, did)
-            if doc is None or not doc.is_active:
-                continue
-            if _motivo_congelado_doc(doc) is not None:
-                continue
+        toda `parte_recuperar` lleva su snapshot de documento.
+
+        F-096 (R1, R6, R8): bloquea esos partes antes y anula los repartos
+        de sus lineas activas en la misma transaccion (o, con uno
+        `aplicando`, `RepartoEnCursoError` sin escribir nada)."""
+        docs = self._bloquear_documentos(
+            session, list(payload.get("reactivados") or []))
+        apagar = [doc for doc in docs
+                  if doc.is_active and _motivo_congelado_doc(doc) is None]
+        anulacion = self._anular_por_salida(
+            session, [r for d in apagar for r in d.registros], actor=actor,
+            accion=ANULA_DESHACER_RECUPERAR)
+        for doc in apagar:
             doc.is_active = False
+        return anulacion
 
     @staticmethod
     def _sql_bloqueo_registros(documentos):
@@ -4794,6 +4855,96 @@ class ParteReviewRepository:
             .order_by(RepartoPendienteOrm.id)).scalars().all()
         return [f for f in filas if (f.recurso_ide, f.fecha_int) in claves]
 
+    def _anular_por_salida(self, session, regs, *, actor: str | None,
+                           accion: str) -> AnulacionReparto:
+        """F-096 (R1, R4-R7, R9): anula los repartos de los que salen
+        `regs`, dentro de la transaccion de quien llama.
+
+        Quien llama ya tiene bloqueados (R8) los partes de `regs` y aun no
+        ha escrito nada: si un reparto `aplicando` tiene en `ids_grupo`
+        alguna de las que salen, `RepartoEnCursoError` y no se escribe
+        nada (R6). Solo cuentan las lineas que siguen en el grupo (fuera
+        de la papelera y de parte activo): sacar lo que ya estaba fuera no
+        anula nada (R3). Cada `pendiente`/`rechazado` con alguna en su
+        `ids_grupo` pasa a `obsoleto` por CAS (R7), con
+        `resultado.anulado` y sin perder reservas ni respuesta de sv5
+        (R9). No entra en `undo_log`."""
+        salen = [r for r in regs
+                 if r is not None and not r.deleted_at_utc
+                 and r.document is not None and r.document.is_active]
+        if not salen:
+            return AnulacionReparto()
+        ids_salen = {int(r.id) for r in salen}
+        filas = self._filas_reparto(
+            session, self._claves_de(salen),
+            (*ESTADOS_ANULABLES, ESTADO_APLICANDO))
+        if not filas:
+            return AnulacionReparto()
+        por_id = {int(f.id): f for f in filas}
+        anulables, en_curso = repartos_afectados(
+            [{"id": f.id, "estado": f.estado,
+              "ids_grupo": self._json(f.cambios).get("ids_grupo")}
+             for f in filas], ids_salen)
+        if en_curso:
+            raise RepartoEnCursoError()
+        ahora = datetime.now(timezone.utc).isoformat()
+        anulados: list[int] = []
+        claves: set[tuple[int, int]] = set()
+        for rid in anulables:
+            fila = por_id[rid]
+            grupo = {int(i) for i in
+                     self._json(fila.cambios).get("ids_grupo") or []}
+            resultado = self._json(fila.resultado)
+            resultado["anulado"] = {
+                "por": actor, "at_utc": ahora, "accion": accion,
+                "registro_ids": sorted(ids_salen & grupo)}
+            res = session.execute(
+                update(RepartoPendienteOrm)
+                .where(RepartoPendienteOrm.id == rid,
+                       RepartoPendienteOrm.estado.in_(
+                           list(ESTADOS_ANULABLES)))
+                .values(estado=REPARTO_OBSOLETO,
+                        resultado=json.dumps(resultado),
+                        actualizado_at_utc=ahora)
+                .execution_options(synchronize_session=False))
+            if res.rowcount != 1:
+                continue        # R7: sv3 u otro usuario ya lo cambio
+            anulados.append(rid)
+            claves.add((int(fila.recurso_ide), int(fila.fecha_int)))
+            logger.info(
+                "[reparto] reparto %s anulado (recurso=%s fecha=%s "
+                "accion=%s lineas=%s, por %s)", rid, fila.recurso_ide,
+                fila.fecha_int, accion, sorted(ids_salen & grupo), actor)
+        if not anulados:
+            return AnulacionReparto()
+        tocados = {r.document_id for r in salen}
+        restantes = self._documentos_del_grupo(session, claves, ids_salen)
+        return AnulacionReparto(
+            reparto_ids=tuple(anulados),
+            documentos_restantes=tuple(sorted(restantes - tocados)),
+            documentos_tocados=tuple(sorted(restantes & tocados)))
+
+    @staticmethod
+    def _documentos_del_grupo(session, claves: set[tuple[int, int]],
+                              fuera: set[int]) -> set[str]:
+        """F-096 (R10): los partes activos con alguna linea activa de esos
+        grupos que no este en `fuera` (las que la accion saca)."""
+        if not claves:
+            return set()
+        filas = session.execute(
+            select(ParteRegistroOrm.id, ParteRegistroOrm.document_id,
+                   ParteRegistroOrm.recurso_ide, ParteRegistroOrm.fecha_int)
+            .join(ParteDocumentOrm)
+            .where(ParteDocumentOrm.is_active.is_(True))
+            .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+            .where(ParteRegistroOrm.recurso_ide.in_(
+                sorted({c[0] for c in claves})))
+            .where(ParteRegistroOrm.fecha_int.in_(
+                sorted({c[1] for c in claves})))).all()
+        return {f.document_id for f in filas
+                if (f.recurso_ide, f.fecha_int) in claves
+                and int(f.id) not in fuera}
+
     @staticmethod
     def _lineas_activas(session, ids) -> list[ParteRegistroOrm]:
         """Las lineas de esos ids fuera de la papelera y de un parte
@@ -4923,9 +5074,25 @@ class ParteReviewRepository:
         estado «antes», el dia no tiene lineas nuevas ni le faltan, y
         ningun parte del dia esta en espera de sv3 (F-043). Reserva los ids
         de las extras nuevas (los de un intento anterior se conservan). Si
-        algo no cuadra, `RepartoCambiadoError` (409) sin tocar nada."""
+        algo no cuadra, `RepartoCambiadoError` (409) sin tocar nada.
+
+        F-096 (R15-R17): todo en UNA transaccion, con los partes de las
+        lineas activas del grupo y de `ids_grupo` bloqueados (`FOR
+        UPDATE`, por id ascendente, como los borrados) ANTES de comprobar
+        nada: un borrado concurrente espera o ya esta confirmado y se ve.
+        Con `foto` (la escribe sv3 al proponer), cada linea debe seguir
+        como en ella (`diferencia_foto`); sin ella (los anteriores a
+        F-096), WARNING y solo lo de F-046. La llamada a sv5 va fuera."""
         with self._session_factory.create_session() as session:
             fila = session.get(RepartoPendienteOrm, reparto_id)
+            if fila is None:
+                raise RepartoCambiadoError("el reparto ya no existe")
+            self._bloquear_documentos(session, self._documentos_a_bloquear(
+                session, fila.recurso_ide, fila.fecha_int,
+                self._json(fila.cambios).get("ids_grupo") or []))
+            # Lo que valga es lo que dejo quien tenia el bloqueo.
+            fila = session.get(RepartoPendienteOrm, reparto_id,
+                               populate_existing=True)
             if fila is None:
                 raise RepartoCambiadoError("el reparto ya no existe")
             if fila.estado not in (REPARTO_PENDIENTE, REPARTO_APLICANDO):
@@ -4972,13 +5139,13 @@ class ParteReviewRepository:
                 raise RepartoCambiadoError(
                     f"faltan lineas del dia ({', '.join(map(str, faltan))}): "
                     "recarga la pagina")
-            documentos = {r.document_id for r in actuales}
-        if self.documentos_en_espera(documentos):
-            raise RepartoCambiadoError(
-                "un parte de ese dia se esta recalculando: espera unos "
-                "segundos y vuelve a intentarlo")
-        ahora = datetime.now(timezone.utc).isoformat()
-        with self._session_factory.create_session() as session:
+            self._comprobar_foto(fila, datos, actuales)
+            if self._alguno_en_espera(
+                    {r.document for r in actuales if r.document is not None}):
+                raise RepartoCambiadoError(
+                    "un parte de ese dia se esta recalculando: espera unos "
+                    "segundos y vuelve a intentarlo")
+            ahora = datetime.now(timezone.utc).isoformat()
             res = session.execute(
                 update(RepartoPendienteOrm)
                 .where(RepartoPendienteOrm.id == reparto_id,
@@ -4992,10 +5159,9 @@ class ParteReviewRepository:
                 session.rollback()
                 raise RepartoCambiadoError(
                     "otro usuario decidio este reparto: recarga la pagina")
-            fila = session.get(RepartoPendienteOrm, reparto_id)
             resultado = self._json(fila.resultado)
             reservas = dict(resultado.get("reservas") or {})
-            for c in self._json(fila.cambios).get("cambios") or []:
+            for c in datos.get("cambios") or []:
                 clave = str(c.get("base_registro_id"))
                 if c.get("registro_id") is None and clave not in reservas:
                     reservas[clave] = self._reservar_id(session, reservas)
@@ -5011,6 +5177,56 @@ class ParteReviewRepository:
             session.expire_all()
             return self._reparto_dict(
                 session, session.get(RepartoPendienteOrm, reparto_id))
+
+    @staticmethod
+    def _documentos_a_bloquear(session, recurso_ide, fecha_int,
+                               ids_grupo) -> set[str]:
+        """F-096 (R15): los partes de las lineas activas del grupo y los de
+        `ids_grupo` (esten donde esten): los que bloquean los borrados que
+        pueden sacar una linea de este reparto. Solo columnas: nada entra
+        en la sesion antes del bloqueo."""
+        activos = session.scalars(
+            select(ParteRegistroOrm.document_id).join(ParteDocumentOrm)
+            .where(ParteDocumentOrm.is_active.is_(True))
+            .where(ParteRegistroOrm.deleted_at_utc.is_(None))
+            .where(ParteRegistroOrm.recurso_ide == recurso_ide)
+            .where(ParteRegistroOrm.fecha_int == fecha_int)).all()
+        ids = sorted({int(i) for i in ids_grupo})
+        del_grupo: list[str] = []
+        for i in range(0, len(ids), LOTE_IDS_CONSULTA):
+            del_grupo.extend(session.scalars(
+                select(ParteRegistroOrm.document_id)
+                .where(ParteRegistroOrm.id.in_(
+                    ids[i:i + LOTE_IDS_CONSULTA]))).all())
+        return set(activos) | set(del_grupo)
+
+    @staticmethod
+    def _comprobar_foto(fila: RepartoPendienteOrm, datos: dict,
+                        actuales) -> None:
+        """F-096 (R16, R17): con `foto`, 409 si alguna linea cambio desde
+        la propuesta; sin ella, WARNING y nada mas (F-046)."""
+        foto = datos.get("foto")
+        if not isinstance(foto, dict):
+            logger.warning(
+                "[reparto] reparto %s sin foto (anterior a F-096): solo las "
+                "comprobaciones de F-046", fila.id)
+            return
+        motivo = diferencia_foto(foto, {
+            r.id: {"horas": r.horas, "tipo_hora": r.tipo_hora,
+                   "sigrid_estado": r.sigrid_estado} for r in actuales})
+        if motivo is not None:
+            raise RepartoCambiadoError(motivo)
+
+    @staticmethod
+    def _alguno_en_espera(docs) -> bool:
+        """F-043 con los partes ya bloqueados (F-096 R15): alguno activo
+        con su recalculo `pendiente` (la regla de `documentos_en_espera`)."""
+        ahora = _ahora_utc()
+        return any(
+            d.is_active and estado_seguimiento(
+                d.recalculo_pedido_id, d.recalculo_terminado_id,
+                d.recalculo_pedido_at_utc, ahora) == ESTADO_PENDIENTE
+            for d in docs)
 
     def cerrar_aplicacion(self, reparto_id: int, *, ok: bool | None,
                           sv5: dict | None, error: str | None,
@@ -5370,18 +5586,31 @@ class ParteReviewRepository:
         return True
 
     def delete_document(self, *, document_id: str, deleted_by: str | None) -> bool:
+        return self.delete_document_con_anulacion(
+            document_id=document_id, deleted_by=deleted_by)[0]
+
+    def delete_document_con_anulacion(
+            self, *, document_id: str, deleted_by: str | None,
+    ) -> tuple[bool, AnulacionReparto]:
+        """El parte a la papelera. F-096 (R1, R6, R8): bloquea el parte
+        antes de las guardas y, en la misma transaccion, anula el reparto
+        de los grupos de sus lineas activas."""
         now_iso = datetime.now(timezone.utc).isoformat()
         with self._session_factory.create_session() as session:
-            doc = session.get(ParteDocumentOrm, document_id)
+            docs = self._bloquear_documentos(session, [document_id])
+            doc = docs[0] if docs else None
             if doc is None:
-                return False
+                return False, AnulacionReparto()
             _exigir_doc_editable(doc)   # F-004 R7
             _exigir_sin_recalculo(doc)   # F-043 R38
+            anulacion = self._anular_por_salida(
+                session, list(doc.registros), actor=deleted_by,
+                accion=ANULA_BORRAR_PARTE)
             doc.is_active = False
             doc.deleted_at_utc = now_iso
             doc.deleted_by = deleted_by
             session.commit()
-        return True
+        return True, anulacion
 
     # ----------------------------------------------------------------- #
     # F-084: partes con problemas (pestaña y contador) y recuperar un
@@ -5652,6 +5881,11 @@ class ParteReviewRepository:
 
         Devuelve `{"ok": False}` si la linea no existe o ya estaba borrada;
         si no, `{"ok": True, "parte_retirado": bool, "document_id": id}`.
+
+        F-096 (R1, R6, R10): en la misma transaccion anula el reparto
+        `pendiente`/`rechazado` de su grupo (`repartos_anulados`) y dice
+        que recalculo pedir (`recalcular`, de `AnulacionReparto`); con un
+        `aplicando`, `RepartoEnCursoError` sin escribir nada.
         """
         now_iso = datetime.now(timezone.utc).isoformat()
         with self._session_factory.create_session() as session:
@@ -5665,14 +5899,20 @@ class ParteReviewRepository:
                 return {"ok": False}
             _exigir_reg_editable(reg)   # F-004 R4
             _exigir_sin_recalculo(reg.document)   # F-043 R38
+            anulacion = self._anular_por_salida(
+                session, [reg], actor=by, accion=ANULA_BORRAR_LINEA)
             reg.deleted_at_utc = now_iso
             reg.deleted_by = by
             retirados = self._retirar_si_vacios(
                 session, [reg.document_id], by=by)
             document_id = reg.document_id
             session.commit()
-        return {"ok": True, "parte_retirado": bool(retirados),
-                "document_id": document_id}
+        res = {"ok": True, "parte_retirado": bool(retirados),
+               "document_id": document_id}
+        if anulacion.reparto_ids:   # sin anulacion, el dict de F-061
+            res["repartos_anulados"] = list(anulacion.reparto_ids)
+            res["recalcular"] = anulacion.recalcular()
+        return res
 
     def soft_delete_registro(self, *, registro_id: int, by: str | None = None) -> bool:
         return self.borrar_linea(registro_id=registro_id, by=by)["ok"]
@@ -5765,19 +6005,33 @@ class ParteReviewRepository:
         return borrados
 
     def hard_delete_registro(self, *, registro_id: int) -> bool:
+        return self.hard_delete_registro_con_anulacion(
+            registro_id=registro_id)[0]
+
+    def hard_delete_registro_con_anulacion(
+            self, *, registro_id: int, actor: str | None = None,
+    ) -> tuple[bool, AnulacionReparto]:
+        """Borrado definitivo de una linea. F-096 (R2, R3, R8): con su
+        parte bloqueado antes; si la linea seguia en el grupo (activa y de
+        parte activo), anula su reparto en la misma transaccion; si ya
+        estaba en la papelera, no toca ninguno."""
         with self._session_factory.create_session() as session:
             reg = session.get(ParteRegistroOrm, registro_id)
             if reg is None:
-                return False
+                return False, AnulacionReparto()
+            self._bloquear_documentos(session, [reg.document_id])
+            session.refresh(reg)
             motivo = motivo_borrado_definitivo([reg.sigrid_estado])
             if motivo is not None:   # F-004 R12, F-019 R16
                 raise CongeladoError(motivo)
+            anulacion = self._anular_por_salida(
+                session, [reg], actor=actor, accion=ANULA_DEFINITIVO_LINEA)
             document_id = reg.document_id
             session.delete(reg)
             # F-061 R10: el parte retirado que se queda sin filas, tambien.
             self._borrar_retirados_sin_filas(session, [document_id])
             session.commit()
-        return True
+        return True, anulacion
 
     # ---- OBRA (todos sus partes) ---- #
     def soft_delete_obra(
@@ -5787,36 +6041,63 @@ class ParteReviewRepository:
 
         Devuelve (partes movidos, partes omitidos por congelacion: R13).
         """
+        n, congelados, _anulacion = self.soft_delete_obra_con_anulacion(
+            obra_key=obra_key, by=by)
+        return n, congelados
+
+    def soft_delete_obra_con_anulacion(
+        self, *, obra_key: str, by: str | None = None,
+    ) -> tuple[int, int, AnulacionReparto]:
+        """`soft_delete_obra` con lo que anulo. F-096 (R8): bloquea los
+        partes que movera (por `id`) y vuelve a elegirlos con lo leido
+        tras el bloqueo; R1, R6: anula los repartos de sus lineas activas
+        en la misma transaccion, o rechaza entera la accion."""
         now_iso = datetime.now(timezone.utc).isoformat()
-        n = 0
-        congelados = 0
         with self._session_factory.create_session() as session:
-            docs = session.execute(
-                select(ParteDocumentOrm).where(
-                    ParteDocumentOrm.is_active.is_(True)
-                ).options(selectinload(ParteDocumentOrm.registros))
-            ).scalars().all()
-            for doc in docs:
-                clave_doc = self._obra_key_for_doc(doc)
-                if clave_doc.startswith("mixta-") and obra_key in {
-                        obra_key_for_registro(r) for r in doc.registros
-                        if r.deleted_at_utc is None}:
-                    logger.warning(
-                        "[borrar-obra] el parte %s tiene lineas de varias "
-                        "entradas o obras: no se mueve con %s", doc.id,
-                        obra_key)
-                    continue
-                if clave_doc != obra_key:
-                    continue
-                if _motivo_congelado_doc(doc) is not None:
-                    congelados += 1
-                    continue
+            def _elegir(avisar: bool) -> tuple[list[ParteDocumentOrm], int]:
+                docs = session.execute(
+                    select(ParteDocumentOrm).where(
+                        ParteDocumentOrm.is_active.is_(True)
+                    ).options(selectinload(ParteDocumentOrm.registros))
+                    .execution_options(populate_existing=True)
+                ).scalars().all()
+                mover: list[ParteDocumentOrm] = []
+                congelados = 0
+                for doc in docs:
+                    clave_doc = self._obra_key_for_doc(doc)
+                    if clave_doc.startswith("mixta-") and obra_key in {
+                            obra_key_for_registro(r) for r in doc.registros
+                            if r.deleted_at_utc is None}:
+                        if avisar:
+                            logger.warning(
+                                "[borrar-obra] el parte %s tiene lineas de "
+                                "varias entradas o obras: no se mueve con %s",
+                                doc.id, obra_key)
+                        continue
+                    if clave_doc != obra_key:
+                        continue
+                    if _motivo_congelado_doc(doc) is not None:
+                        congelados += 1
+                        continue
+                    mover.append(doc)
+                return mover, congelados
+
+            mover, _congelados = _elegir(avisar=False)
+            bloqueados = {d.id for d in mover}
+            if bloqueados:
+                self._bloquear_documentos(session, bloqueados)
+            mover, congelados = _elegir(avisar=True)
+            # Solo los bloqueados: no se mueve ninguno sin su bloqueo.
+            mover = [d for d in mover if d.id in bloqueados]
+            anulacion = self._anular_por_salida(
+                session, [r for d in mover for r in d.registros], actor=by,
+                accion=ANULA_BORRAR_OBRA)
+            for doc in mover:
                 doc.is_active = False
                 doc.deleted_at_utc = now_iso
                 doc.deleted_by = by
-                n += 1
             session.commit()
-        return n, congelados
+        return len(mover), congelados, anulacion
 
     # ---- PERSONA (todas sus lineas) ---- #
     def soft_delete_worker(
@@ -5831,6 +6112,16 @@ class ParteReviewRepository:
 
         Devuelve (lineas movidas, lineas omitidas por congelacion: R13).
         """
+        n, congelados, _anulacion = self.soft_delete_worker_con_anulacion(
+            worker_key=worker_key, by=by)
+        return n, congelados
+
+    def soft_delete_worker_con_anulacion(
+        self, *, worker_key: str, by: str | None = None,
+    ) -> tuple[int, int, AnulacionReparto]:
+        """`soft_delete_worker` con lo que anulo (F-096 R1, R6): los
+        repartos de las lineas libres que van a la papelera, en la misma
+        transaccion y con sus partes ya bloqueados."""
         now_iso = datetime.now(timezone.utc).isoformat()
         n = 0
         with self._session_factory.create_session() as session:
@@ -5852,6 +6143,8 @@ class ParteReviewRepository:
                 # Solo las de partes bloqueados: no se toca ninguno sin él.
                 suyas = [r for r in _suyas() if r.document_id in bloqueados]
             libres, congelados = _separar_congeladas(suyas)
+            anulacion = self._anular_por_salida(
+                session, libres, actor=by, accion=ANULA_BORRAR_TRABAJADOR)
             for reg in libres:
                 reg.deleted_at_utc = now_iso
                 reg.deleted_by = by
@@ -5859,7 +6152,7 @@ class ParteReviewRepository:
             self._retirar_si_vacios(
                 session, {r.document_id for r in libres}, by=by)
             session.commit()
-        return n, congelados
+        return n, congelados, anulacion
 
     # ---- PAPELERA ---- #
     @staticmethod
@@ -5978,20 +6271,34 @@ class ParteReviewRepository:
         return True
 
     def hard_delete_document(self, *, document_id: str) -> bool:
+        return self.hard_delete_document_con_anulacion(
+            document_id=document_id)[0]
+
+    def hard_delete_document_con_anulacion(
+            self, *, document_id: str, actor: str | None = None,
+    ) -> tuple[bool, AnulacionReparto]:
+        """Borrado definitivo de un parte. F-096 (R2, R3, R8): bloqueado
+        antes de las guardas; si seguia activo, anula los repartos de sus
+        lineas activas en la misma transaccion; si ya estaba en la
+        papelera, no toca ninguno."""
         with self._session_factory.create_session() as session:
-            doc = session.get(ParteDocumentOrm, document_id)
+            docs = self._bloquear_documentos(session, [document_id])
+            doc = docs[0] if docs else None
             if doc is None:
-                return False
+                return False, AnulacionReparto()
             if _tiene_linea_registrada(doc):   # F-004 R12, F-019 R16
                 raise CongeladoError(
                     motivo_borrado_definitivo(_estados_de_doc(doc)))
+            anulacion = self._anular_por_salida(
+                session, list(doc.registros), actor=actor,
+                accion=ANULA_DEFINITIVO_PARTE)
             # Las lineas las borra la CASCADA del ORM (`all, delete-orphan`).
             # Un DELETE masivo previo las borraria por detras de la sesion,
             # que ya las tiene cargadas por `_tiene_linea_registrada`, y la
             # cascada avisaria de que no encuentra nada que borrar (F-010 R11).
             session.delete(doc)
             session.commit()
-        return True
+        return True, anulacion
 
     #: F-091 (design §4): ids por `SELECT ... FOR UPDATE` al vaciar.
     BLOQUE_BLOQUEO = 1000

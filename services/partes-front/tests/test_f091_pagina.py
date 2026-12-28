@@ -473,10 +473,11 @@ def test_f091_r33_restaurar_y_eliminar_uno_a_uno() -> None:
     assert cliente.post("/api/documento/p-a/restore").json()["ok"] is True
     assert cliente.post(f"/api/registro/{ids['sb']}/restore"
                         ).json()["ok"] is True
+    # F-096 (R11): las respuestas llevan ademas `repartos_anulados`.
     assert cliente.post("/api/documento/p-b/hard-delete").json() == {
-        "ok": True}
+        "ok": True, "repartos_anulados": []}
     assert cliente.post(f"/api/registro/{ids['sa']}/hard-delete"
-                        ).json() == {"ok": True}
+                        ).json() == {"ok": True, "repartos_anulados": []}
     assert repo.count_papelera() == 0
     with fabrica.create_session() as s:
         assert s.get(ParteDocumentOrm, "p-a").deleted_at_utc is None

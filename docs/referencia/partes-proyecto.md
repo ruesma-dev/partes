@@ -937,14 +937,29 @@ por CAS sobre `estado`; sv3 la **materializa** tras aplicarse. Sin nombres
 ni DNIs; toda `NOT NULL` lleva `server_default`; fuera de `undo_log` (no
 hay deshacer en Sigrid).
 
+**F-096**: `obsoleto` ya no lo escribe solo sv3. sv4 pasa a `obsoleto`,
+por CAS desde `pendiente` o `rechazado`, el reparto del que una acción saca
+una línea de `ids_grupo` (línea, parte, obra o trabajador a la papelera;
+deshacer una celda o «Recuperar parte»; borrado definitivo de algo aún
+activo), en la misma transacción y con los partes bloqueados; con un
+`aplicando` la acción se rechaza (409). Lo anota en `resultado.anulado`
+(`por`, `at_utc`, `accion`, `registro_ids`) sin borrar reservas ni la
+respuesta de sv5, y pide un recálculo con motivo `anula_reparto`. Restaurar
+la línea no resucita el anulado: sv3 propone otro si procede. Vaciar la
+papelera no toca ningún reparto. sv3 escribe en `cambios.foto`, por id de
+`ids_grupo`, las horas, el tipo de hora y el estado en Sigrid que dejó al
+proponer, y no crea un `pendiente` si alguna de esas líneas ya está fuera;
+«Aplicar» compara la foto (sin foto, los anteriores a F-096, solo lo de
+F-046) dentro de una única transacción bloqueada.
+
 | Columna | Notas |
 |---|---|
 | `id` (PK) | serie |
 | `recurso_ide`, `fecha_int` | el grupo; índice `ix_reparto_pendiente_grupo` |
-| `estado` | `pendiente` → `aplicando` → `aplicado` → `materializado`; `rechazado` → `mantenido`; `obsoleto` si el día cambia. Índice `ix_reparto_pendiente_estado` |
+| `estado` | `pendiente` → `aplicando` → `aplicado` → `materializado`; `rechazado` → `mantenido`; `obsoleto` si el día cambia (sv3) o si una línea de `ids_grupo` sale del grupo (sv4, F-096). Índice `ix_reparto_pendiente_estado` |
 | `firma` | sha256 del grupo (líneas, horas, `horas_orig`, estados, aprobación) |
-| `cambios` | JSON `{ids_grupo, cambios[]}`: por línea, antes → después, tipo, obra, documento, estado en Sigrid y, si es una extra nueva, su código de hora extra |
-| `resultado` | JSON: ids reservados para las extras nuevas (secuencia de `parte_registros`) y la respuesta de sv5 |
+| `cambios` | JSON `{ids_grupo, cambios[], foto}`: por línea, antes → después, tipo, obra, documento, estado en Sigrid y, si es una extra nueva, su código de hora extra; `foto` (F-096), por id del grupo, `{horas, tipo_hora, sigrid_estado}` que quedaron escritos al proponer |
+| `resultado` | JSON: ids reservados para las extras nuevas (secuencia de `parte_registros`), la respuesta de sv5 y, si sv4 lo anuló (F-096), `anulado` |
 | `error` | último error (sv5 rechazó o no respondió, o descuadre al materializar) |
 | `decision`, `decidido_por`, `decidido_at_utc` | `aplicar` / `mantener`, quién (`_actor`) y cuándo |
 | `creado_at_utc`, `actualizado_at_utc`, `materializado_at_utc` | trazabilidad |

@@ -4,9 +4,9 @@
 Limpiado el 2026-11-16: las secciones anteriores (2026-08-19 a 2026-11-15) están archivadas
 tal cual al final de `progress/history.md` («Archivado de current.md · 2026-11-16»).
 
-Feature activa: ninguna. Última cerrada: **F-091** (2026-12-27, OK del humano el 2026-12-27 («Ok») a la PARADA 2, a los dos equivalentes (`parte_repository.py:6104` y `app.py:4496`) y a dejar el log R31 como está; sin desplegar: sv4). Anterior: **F-095** (2026-12-17, OK del humano a la PARADA 2 y a los equivalentes de `:146`; sin desplegar: sv3 y sv4). Anterior: **F-092** (2026-12-12, OK del humano a la PARADA 2 y al segundo superviviente de la mutación; desplegada por el humano: sv2 `r20261212183013` el 2026-12-12 y sv3 `r20261213201357` el 2026-12-13, este con F-090). Anterior: **F-090** (2026-12-11, OK del humano: «ok a todo»; sin desplegar: sv3). Anterior: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
+Feature activa: ninguna. Última cerrada: **F-096** (2026-12-28, respuesta del humano a la PARADA 2 el 2026-12-28, literal: «Haz tu el push y despliegues», tomada como OK a la PARADA 2 y al equivalente de `parte_repository.py:5144`; sin desplegar: sv3 y sv4). Anterior: **F-091** (2026-12-27, OK del humano el 2026-12-27 («Ok») a la PARADA 2, a los dos equivalentes (`parte_repository.py:6104` y `app.py:4496`) y a dejar el log R31 como está; sin desplegar: sv4). Anterior: **F-095** (2026-12-17, OK del humano a la PARADA 2 y a los equivalentes de `:146`; desplegada el 2026-12-18, sv3 y sv4 `r20261218092119`). Anterior: **F-092** (2026-12-12, OK del humano a la PARADA 2 y al segundo superviviente de la mutación; desplegada por el humano: sv2 `r20261212183013` el 2026-12-12 y sv3 `r20261213201357` el 2026-12-13, este con F-090). Anterior: **F-090** (2026-12-11, OK del humano: «ok a todo»; desplegada el 2026-12-13, sv3 `r20261213201357`). Anterior: **F-089** (2026-12-10, OK del humano: «ok»; desplegada el 2026-12-10, sv3 y sv4 `r20261210121455`; M0 en 0; falta M1). Anterior: **F-080** (2026-12-09, OK del humano: «ok f80»; desplegada el 2026-12-10, sv3 `r20261210121455`). Anterior: **F-086** (2026-12-07, OK del humano: «ok»; desplegada el 2026-12-07, sv4 `r20261207210452`; faltan M1–M4). Anterior: **F-088** (2026-12-03, OK del humano: «ok a la feature»; desplegada el 2026-12-03, sv5 y sv4 `r20261203175557`; M1–M3 OK el 2026-12-04). Anterior: **F-057** (2026-12-02, OK del humano: «ok a todo»; desplegada el 2026-12-03, sv4 `r20261203175557`; M2 en verde el 2026-12-04). Anterior: **F-085** (2026-11-28, OK del humano: «ok»; desplegada el 2026-11-28, sv3 `r20261128121243`, sv5 `r20261128121503`, sv4 `r20261128121721`, con `MOVER_INICIO` apagado; M1 y M2 en modo pruebas NO se hicieron antes de desplegar y siguen pendientes, y M5 al encender la parte B). Anterior: **F-084** (2026-11-27, OK del humano: «ok»; desplegada el 2026-11-28 con las mismas revisiones; M1 y M2 en verde, `progress/manual_F-084.md`; M3 pendiente del OK expreso del humano). Anterior: **F-082** (2026-11-26, OK del humano: «ok»; desplegada el 2026-11-26, sv4 `r20261126182437`; MANUAL pendientes del humano). Anterior: **F-083** (2026-11-25, OK del humano: «1 hazlo»; desplegada el 2026-11-25, sv5 `r20261125120627`; M4 pendiente de repetir en unos días con la base 416461). Anterior: **F-072** (2026-11-24, desplegada el 2026-11-25 sv2–sv5 `r20261125120627`, **apagada**: variables vacías).
 
-## F-091 · done 2026-12-27 ( copia `partes-wt-f091`, rama `feature/F-091-papelera-con-filtros`)
+## F-091 · done 2026-12-27 (copia `partes-wt-f091`, rama `feature/F-091-papelera-con-filtros`)
 
 - Spec aprobada por el humano el 2026-12-23 («ok», D1–D6 en a). Tras el OK, la revisión aclaró
   R19 y design §5 (una lista de más de 5000 en bruto se rechaza al validar; `4abee3dc`), sin
@@ -21,6 +21,31 @@ Feature activa: ninguna. Última cerrada: **F-091** (2026-12-27, OK del humano e
 - M0 hecha (80 líneas sueltas, 0 partes). Quedan M1 (humano, local) y M2 (humano, producción
   tras desplegar sv4), `design.md` §9.
 - `azure-apps/partes.md` (`c2e7e74`) ya está en `origin/main`.
+
+## F-096 · done 2026-12-28 (copia `partes-wt-f096`, rama `feature/F-096-papelera-anula-reparto`)
+
+- Spec aprobada por el humano el 2026-12-23 («ok»: D3 b, el resto a). Implementada (T1–T16, T20),
+  sv3 y sv4; `progress/impl_F-096.md`. Reviewer: CHANGES_REQUESTED en `71c94886` (ciclo 1, un
+  test) y APPROVED en `399c92bf`. Campaña (la lanzó el líder, 5 workers, sobre `34723570`): 133
+  generados, 100 evaluados, 88 muertos, 12 supervivientes (11 tapados con tests; 1 equivalente,
+  `parte_repository.py:5144`, aceptado por el humano), 0 timeouts. Reviewer de
+  evidencias: APPROVED en `7eaf0431`, `init.sh` en verde.
+- **MANUAL pendientes** (`design.md` §10):
+  - **M2** (humano, PostgreSQL local, nunca producción): `cd services/partes-front;
+    $env:PG_TEST_URL = "postgresql://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest
+    tests/test_f096_carrera_pg.py -q`. Esperado: 40 passed.
+  - **M1** (líder, solo lectura, producción, tras desplegar sv3 y sv4 y la primera pasada):
+    `SELECT id, estado, fecha_int, (cambios::jsonb ? 'foto') AS con_foto, resultado::jsonb ->
+    'anulado' AS anulado, actualizado_at_utc FROM reparto_pendiente ORDER BY id;` Esperado: 1 y 2
+    `pendiente` sin foto; todo pendiente nuevo, con ella.
+  - **M4** (líder, Log Analytics de sv3, tras la primera pasada): `Log_s has 'reparto'`; ningún
+    «reparto propuesto» con ids en la papelera y `repartos_descartados` en el resultado.
+  - **M3** (humano, producción, opcional): solo si la línea 25650 de la 0721 (16-10) es un error:
+    a la papelera, y el reparto 2 debe quedar `obsoleto` con `anulado`.
+- Para el humano, del reviewer (no bloquean, cambiarían la spec): la sincronización de ámbito
+  anula sin pedir recálculo, y si sv3 se adelanta a la anulación el aviso puede durar hasta la
+  siguiente ingesta.
+- `azure-apps/partes.md`: commit `1154ea5`, ya en `origin/main` (visto el 2026-12-28).
 
 ## F-093 · spec escrita (spec-author, 2026-12-13; copia `partes-wt-f093`, sin aprobar)
 

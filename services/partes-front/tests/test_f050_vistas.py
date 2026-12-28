@@ -321,11 +321,13 @@ def test_f050_r13_claves_antiguas_actuan_sobre_cero_lineas() -> None:
 
 def test_f050_r13_las_acciones_usan_la_clave_unica() -> None:
     """Las tres acciones por clave comparan con `worker_key_for_registro`
-    (o pasan por `get_worker`, que lo hace): no hay otra regla."""
+    (o pasan por `get_worker`, que lo hace): no hay otra regla. Desde
+    F-096, `soft_delete_worker` delega en `soft_delete_worker_con_anulacion`
+    (que devuelve ademas el reparto anulado) y la comparacion vive alli."""
     import infrastructure.database.parte_repository as pr
     repo = pr.ParteReviewRepository
     for metodo in (repo.reassign_empleado_by_worker_key,
-                   repo.soft_delete_worker, repo.get_worker):
+                   repo.soft_delete_worker_con_anulacion, repo.get_worker):
         assert "worker_key_for_registro(r) == worker_key" in \
             inspect.getsource(metodo)
     assert "self.get_worker(worker_key)" in inspect.getsource(
