@@ -1,132 +1,135 @@
 <!-- progress/review_F-096.md -->
-Revisión incremental desde 71c94886 (pasada 2), en `399c92bf`. Pasada 1: revisión completa en `71c94886` contra `dev` `f1879470`.
+Revisión de evidencias desde 34723570 (pasada 3), en `7eaf0431`. Antes: pasada 1 completa en `71c94886` contra `dev` `f1879470`; pasada 2 incremental en `399c92bf`.
 
-# F-096 · Revisión (reviewer, 2026-12-27)
+# F-096 · Revisión (reviewer)
 
-**Veredicto vigente: APPROVED en `399c92bf`** (pasada 2, sección «Revisión 2»). Pasada 1: CHANGES_REQUESTED
-(ciclo 1 de 2), por un test que no vigilaba lo que decía (RM7) y por `progress/current.md`.
+**Veredicto vigente: APPROVED en `7eaf0431`** (revisión de evidencias, abajo).
+**Principal, en una línea:** pasada 1 CHANGES_REQUESTED (ciclo 1 de 2: el espía de r15 no vigilaba la
+relectura, RM7 m5, y `current.md`); pasada 2 APPROVED en `399c92bf` (informe en `34723570`).
 
 **Rigor:** `critico`, declarado. Exige fase RED, cobertura ≥ 90 %, mutación con 0 supervivientes
-sin justificar y RM1–RM7. e2e informativa, N/A. El diff no toca `harness/rigor.local.json`.
+sin justificar y RM1–RM7. e2e informativa: N/A (ningún servicio declara el bloque e2e). El diff
+no toca `harness/rigor.local.json`.
 
-**Puerta:** `ARNES_SIN_CACHE=1 bash harness/init.sh` → **ENTORNO LISTO, exit 0** (18:50, `71c94886`).
-Raíz 2638/50 skipped; sv1 81; sv2 622/1; sv3 3393/2; sv4 4889/41; sv5 2024/1; sin fallos ni
-intermitentes. Cobertura `[OK] 98.6 %` (272/276); tamaño, carril y e2e en OK/N/A; avisos previos
-(ruff 1379, `infra` sin tests) no bloquean.
+## Checkpoints (resumen de la principal, con lo que cierra esta pasada)
 
-## Checkpoints
-
-- **C1** [x] init en verde sin caché y el arnés completo.
-- **C2** [x] una sola activa, [x] orden de prioridad y [x] rama correcta.
-  **[ ] `progress/current.md`** (`:25-39` en la rama) sigue diciendo «spec escrita… sin aprobar…
-  sigue en `todo`»: ni `in_review` ni las MANUAL. Es el cambio 2. `history.md`: N/A hasta `done`.
-- **C3** [x] hexagonal: `reparto_aviso.py` es puro (el test AST de R19 lo vigila) y las rutas solo
-  orquestan. [x] Ruta en la primera línea de los 7 nuevos. [x] Sin `print`, TODO ni secretos.
-  [x] Reglas de dominio: CAS en los dos lados, sv5 fuera de la transacción y la firma solo en sv3.
-  [x] Límite de servicio: sv4 compara columnas, la lista cerrada no crece y los `orm_models.py`
-  siguen gemelos (F-010 en verde).
+- **C1** [x] `ARNES_SIN_CACHE=1 bash harness/init.sh` en verde en la pasada 1 (`71c94886`) y
+  `bash harness/init.sh` en esta (ver abajo).
+- **C2** [x] una sola activa, orden de prioridad, rama correcta y `current.md` al día (pasada 2).
+- **C3** [x] hexagonal (`reparto_aviso.py` puro, lo vigila un test AST), ruta en la primera línea,
+  sin `print`, TODO ni secretos, CAS en los dos lados, sv5 fuera de la transacción, la firma solo
+  en sv3, la lista cerrada no crece y los `orm_models.py` siguen gemelos.
 - **C3 bis / ter / C4 ter**: N/A (ningún documento ni conversación; sin `rutas_sensibles.json`).
-- **C3 quater** [x] `azure-apps` `1154ea5`: solo `partes.md` (+21 −2), en un commit aparte, con
-  su SHA en el informe y sin push (`ahead 1`). El texto cuadra con design §1. No toqué el repo.
-- **C4** [x] Trazabilidad (tabla). [x] Unit sin red ni BBDD. [x] Dobles: el `RepositorioFake`
-  replica la guarda real, con un test que los cruza, y pasa la puerta de dobles.
-  **[ ] MANUAL en `current.md`**: M2 solo está en `impl_F-096.md` y en design §10 (cambio 2).
-- **C4 bis** [x] RED real por tarea (T1, T4, T6, T8 de colección, T10, T12; T14 contra
-  `8f977f04`). [x] Cobertura. [x] «Evidencias» y fila e2e.
-  Mutación, RM1, RM2, RM5, RM6 y supervivientes: **pendientes de la pasada de evidencias** (T17).
-  **RM7: [ ]**, ver abajo.
-- **C5** [x] T1–T16 y T20 `[x]`, un commit cada una; T17–T19 abiertas, como toca. [x] Árbol
-  limpio. [x] `features.json` en `in_review`.
+- **C3 quater** [x] `azure-apps` `1154ea5`: solo `partes.md`, commit aparte, sin push.
+- **C4** [x] trazabilidad R1–R28 (tabla en `git show 38ccdc21:progress/review_F-096.md`, 64-103),
+  unit sin red ni BBDD, dobles que replican la guarda real, MANUAL en `current.md`.
+- **C4 bis** [x] RED real por tarea; [x] cobertura 98.9 % (273/276); [x] «Evidencias» y fila e2e;
+  [x] mutación, [x] RM1, [x] RM2, [x] RM3, [x] RM4, [x] RM5, [x] RM6, [x] RM7 y [x] supervivientes
+  (detalle abajo). Queda un equivalente que necesita el OK escrito del humano (nivel crítico).
+- **C5** [x] T1–T17 y T20 `[x]`, un commit cada una; T18–T19 son MANUAL; árbol limpio.
 
-## RM7 · mutaciones de orden en una copia del scratchpad (nunca en el árbol)
+## RM7 (pasada 1 y 2, resumen)
 
-Cada mutación se corrió contra `test_f096_aplicar`, `_anular` y `_caso_real`, con `-x` y el
-mismo intérprete. La copia sin mutar pasa entera.
+Seis mutaciones de orden en una copia del scratchpad. m1–m5 mueren con tests de F-096; m5 (sin
+la relectura tras el bloqueo, `parte_repository.py:5094-5095`) sobrevivía en la pasada 1 y la
+mató el arreglo del ciclo 1 (`synchronize_session=False` en el espía + `r15_aplicar_doble_…`:
+`2 failed, 122 passed`). m6 la caza el texto del 409, no el orden (observación 5).
 
-| # | Mutación | Resultado |
+## Revisión de evidencias (incremental desde `34723570`, en `7eaf0431`) · **APPROVED**
+
+**Delta** (`git diff --stat 34723570..HEAD`): `progress/mutacion_F-096.md` y `.json`,
+`progress/impl_F-096.md`, `tasks.md` (T17 `[x]`) y `tests/test_f096_huecos_campana.py` (+187).
+**Ningún fichero de producción**: lo aprobado en la principal no cambia.
+
+**Cuadre de números** [x]. `.md`, `.json` e informe dicen lo mismo: 133 generados, 103 candidatos,
+100 evaluados, 88 muertos, 12 supervivientes, 0 timeouts y 0 sin veredicto. Cuento las 100
+entradas del `.json`: 88 `muerto` y 12 `superviviente`. Sin cabecera «CAMPAÑA NO VÁLIDA».
+
+**Recálculo independiente** [x]. `alcance_de_feature('F-096')`: 8 ficheros y 608 líneas, igual por
+fichero (82/5/365/3/84/25/5/39). `generar_mutantes` sobre los ficheros en `34723570`: 133
+(19/0/84/0/16/2/0/12). `seleccionar` con la regla del nivel (por línea, 0,6, [100, 300]) y la
+semilla `20261030`: 103 candidatos, tope 100. Los 100 elegidos coinciden uno a uno con los del
+`.json` (fichero, línea, operador y texto). Los 12 supervivientes existen con el mismo operador
+y texto. El alcance trae `reparto_aviso.py`, `parte_repository.py` (365 líneas, con todas las
+funciones que pedí en «Para T17»), `app.py` (84) y los dos ficheros de sv3: lo pedido.
+
+- **RM1** [x] SHA medido `34723570…`, el commit de mi APPROVED. Lo de después no toca producción.
+- **RM2** [x] Tiempo total 26.432 s (> 60 s, la campaña no se reejecuta entera: 7,3 h según el
+  informe). Línea base de sv4 2.192–2.387 s; media por mutante con la suite entera 1.054,8 s. Es
+  menos de la mitad de la base, lo esperable con `-x` y un 88 % de muertos (caso F-038).
+  100 × 1.054,8 / 5 workers ≈ 21.100 s, más la base (~2.400 s) y el reparto desigual: cuadra.
+- **RM3** [x] Ningún equivalente sale muerto. Revisé los muertos de `entero`, `veracidad` y
+  `formato` (11): todos cambian un índice, un umbral o un contador con efecto observable.
+- **RM4** [x] Verifiqué en una copia (`git archive HEAD services/partes-front` al scratchpad),
+  con `sys.executable -m pytest`. La copia sin mutar pasa: `huecos` 9 passed, `aplicar` +
+  `f046_aplicar` 61 passed.
+- **RM5** [x] El único equivalente es `:5144` (`r.document is not None` → `r.document`) y lo
+  reproduje. `actuales` sale de `select(ParteRegistroOrm).join(ParteDocumentOrm)`, con
+  `document_id` `nullable=False`, así que `r.document` nunca es `None`. `document` es un
+  `relationship` a una instancia del ORM, y ni `Base` ni los modelos definen `__bool__` ni
+  `__len__`. Para todo valor posible filtran igual: ningún test razonable lo distingue sin cambiar
+  producción. Aplicado con todos los `test_f096_*` + `f046_aplicar` + `f072_repositorio`:
+  `218 passed, 40 skipped`, los mismos números del informe. Los 40 son los de PostgreSQL, sin
+  `PG_TEST_URL`. **Necesita el OK escrito del humano.**
+- **RM6** [x] No se quitó ninguna guarda: el delta no toca producción.
+- **Los 11 restantes mueren** [x]. Los apliqué uno a uno en la copia con el texto exacto del
+  informe y lancé `test_f096_huecos_campana.py` entero, sin `-x`. Cae siempre el test que nombra:
+
+| Mutante | Cae (de 9) | Test |
 |---|---|---|
-| m1 | «Aplicar»: bloqueo justo antes del CAS, no antes de comprobar | MATA (`r15_bloquea_tambien_…_ya_fuera`) |
-| m2 | `borrar_linea`: anular antes del bloqueo | MATA (`r8_…[borrar_linea]`) |
-| m3 | «Aplicar»: bloquea solo los partes activos, no los de `ids_grupo` | MATA (r15) |
-| m4 | `delete_document`: anular antes del bloqueo | MATA (`r8_…[borrar_parte]`) |
-| **m5** | **«Aplicar»: sin la relectura del reparto tras el bloqueo** (`parte_repository.py:5094-5095`) | **SOBREVIVE: 123 passed** |
-| m6 | «Aplicar»: la espera de F-043 antes del bloqueo | MATA de rebote: cae por el texto del 409 (r12) |
+| `reparto_aviso.py:130` `or {}`→`and {}` | 1 | `r16_foto_con_claves_enteras_vale_igual` |
+| `:136` / `:137` `or 0.0`→`and 0.0` | 1 / 1 | `r16_el_motivo_dice_las_horas_…` |
+| `parte_repository.py:1286` `frozen=False` | 1 | `r10_la_anulacion_es_inmutable` |
+| `:5190` `is_(False)`, `:5192` / `:5193` `!=` | 1 c/u | `r15_bloquea_los_partes_activos_del_dia_y_solo_esos` |
+| `:5196` `range(1, …)` | 1 | `r15_el_troceo_de_ids_grupo_no_pierde_ninguno` |
+| `:5603` `return True, …` | 1 | `r1_borrar_un_parte_que_no_existe` |
+| `:6071` `if not avisar` | 1 | `r8_el_aviso_del_mixto_sale_de_lo_leido_tras_el_bloqueo` |
+| `:6085` `avisar=True` | 2 | `r8_…_una_sola_vez` y `r8_…_tras_el_bloqueo` |
 
-**m5 importa.** Sin la relectura vale el reparto leído ANTES del bloqueo. Con dos «Aplicar» a
-la vez (doble clic; R34 admite `aplicando`), el segundo pasa el CAS, reserva con el `resultado`
-viejo ids nuevos que pisan los del primero, y sv5 recibe dos llamadas con ids distintos para la
-misma extra. Antes de F-096 no pasaba. El código está bien; el que falla es el test que dice vigilarlo,
-`test_f096_r15_lo_escrito_mientras_se_esperaba_el_bloqueo_cuenta` (`tests/test_f096_aplicar.py:211-216`).
-Su espía escribe con `update()` en la MISMA sesión y sincroniza el mapa de identidad, así que
-pasa con relectura y sin ella. Con `.execution_options(synchronize_session=False)` en esos dos
-`update`, el test sigue en verde sobre el código actual y en rojo con m5 (comprobado).
+  **Vigilan comportamiento, no forma**. Los de `_documentos_a_bloquear` siembran partes reales en
+  SQLite: el del día fuera de `ids_grupo`, uno inactivo, otro recurso y otro día. Exigen el
+  conjunto exacto de documentos, así que cada predicado tiene su distractor. El del troceo pone
+  los tres ids en la papelera (solo salen por la segunda consulta) y los pasa desordenados, con
+  `LOTE_IDS_CONSULTA` real y a 1. Los de `avisar` miran lo que llega al log: el aviso del mixto
+  sale una vez, y no sale si el mixto deja de estar activo durante el bloqueo. Ese espía escribe
+  con `synchronize_session=False` y la elección usa `populate_existing`, la lección de m5. El
+  `frozen` se prueba con `FrozenInstanceError` al asignar, que es contrato de valor, no texto.
+  Lo único que se lee por su texto es el motivo de `diferencia_foto`, un mensaje que ve el
+  usuario. Me parece legítimo.
+- **Los 3 sin evaluar** [x]. Reproduje el sorteo y los 3 candidatos que faltan son `:4909`
+  (`synchronize_session=False`→`True`), `:5164` (`or []`→`and []`) y `:6062`
+  (`populate_existing=True`→`False`), los del informe. Mueren:
+  `test_f096_aplicar::r18_borrar_primero_aplicar_da_409_sin_sv5` (1 de 16),
+  `test_f046_aplicar::r34_repositorio_reintento_desde_aplicando_conserva_reservas` (1 de 45) y
+  `huecos::r8_no_mueve_el_parte_que_se_aprobo_mientras_esperaba` (1 de 9).
+- **«Sin mutantes»** [x]. Las líneas en alcance son comentarios `#:` (los dos `orm_models.py`,
+  536-540) y la constante `MOTIVO_ANULA_REPARTO` con su comentario (`recalculo_publisher.py`,
+  72-74). Prueba de control, con `generar_mutantes` sobre el fichero entero sin exclusión: 218,
+  3 y 218 mutantes. El generador funciona y el cero es legítimo.
+- **`bash harness/init.sh`** (con caché, en `7eaf0431`): **ENTORNO LISTO, exit 0**. Raíz 2638/50 en 1116,8 s;
+  sv1–sv5 en verde por caché (sv4, del verde de las 07:20, ya con los 9 tests nuevos). Cobertura
+  98.9 % (273/276); tamaño (review 133/140), carril y e2e en OK/N/A. Sin intermitentes.
+- **Árbol**: `git status` limpio tras la revisión. Las copias vivieron solo en el scratchpad.
 
-## Lo que se pidió mirar y cobertura requisito → test
+## Observaciones (no bloquean; de la principal, siguen vigentes)
 
-Están en la pasada 1 (`git show 38ccdc21:progress/review_F-096.md`, líneas 64-103). Resumen: los
-bloqueos no tienen ciclos nuevos y la carrera queda cerrada; ninguna ruta usa la versión sin
-anulación; los tests ajenos no pierden nada; la foto cuadra con lo escrito (3 sondas de 3);
-`aplicando` da 409 sin escribir; las 4 líneas sin cubrir son defensivas. R1-R28 tienen test, y
-R27 se comprueba por lectura.
+1. `undo_last` toma dos tandas de bloqueo (F-089). Si se cruza un «Aplicar», PostgreSQL aborta
+   uno antes del commit y sin sv5.
+2. La sincronización (`sincronizar_ambito.py:483`) anula sin el recálculo `anula_reparto`. Sería
+   una feature aparte.
+3. Si sv3 crea otro reparto entre la lectura y el CAS de sv4 (R7), sv4 no pide recálculo. Es
+   seguro, pero el aviso dura hasta la siguiente ingesta. Se podría pedirlo con `anulables`
+   aunque el CAS pierda.
+4. `_anular_por_salida` busca por la clave ACTUAL (esquina de R13).
+5. m6 la caza un texto, no el orden.
+6. (Nueva) Tras los tests nuevos, la campaña no se relanzó: lo confirmé a mano, mutante por
+   mutante, que es lo que admite el arnés para el seguimiento.
 
-## Cambios requeridos
+## Para cerrar (humano)
 
-1. **`services/partes-front/tests/test_f096_aplicar.py:211-216`**: los dos `update` del espía
-   `borrado_concurrente` llevan `.execution_options(synchronize_session=False)`, o escriben desde
-   otra sesión con commit. Así el test depende de la relectura de `parte_repository.py:5094-5095`
-   y muere con m5. Añade un test de «Aplicar» doble: el espía deja el reparto `aplicando` con
-   unas `reservas` previas (sin sincronizar) y el segundo «Aplicar» debe reutilizarlas, sin
-   reservar ids nuevos. RED: la salida en rojo con m5 aplicada en una copia.
-2. **`progress/current.md`** (lo cambia el líder): la sección F-096 dice su estado real y lista las
-   MANUAL con su comando exacto. M2 lleva `PG_TEST_URL` (design §10); M1 y M4 van tras desplegar;
-   M3 es opcional.
+- **OK escrito al equivalente `:5144`** (RM5, crítico).
+- T18 / M2 (PostgreSQL local) y T19 / M1, M4 tras desplegar, con los comandos de `current.md`.
 
-## Observaciones (no bloquean)
-
-1. `undo_last` toma dos tandas de bloqueo (F-089): con un «Aplicar» cruzado, PostgreSQL aborta
-   uno antes del commit y sin sv5. 2. La sincronización (`sincronizar_ambito.py:483`) anula sin
-   recálculo `anula_reparto`: feature aparte, si se quiere.
-3. El design R-b dice que «el recálculo de R10 ya está en la cola». No siempre es así: si sv3
-   obsoleta el viejo y crea otro entre la lectura y el CAS de sv4 (R7), sv4 no pide nada. Es
-   seguro («faltan líneas»), pero el aviso dura hasta la siguiente ingesta. Idea barata: pedir el
-   recálculo también cuando haya `anulables` aunque el CAS pierda.
-4. `_anular_por_salida` busca por la clave ACTUAL: editar fecha o trabajador de una línea de un
-   `aplicando` (R13) y borrarla después no da 409 (esquina). 5. m6 la caza un texto, no el orden.
-
-## Para T17 (tras el APPROVED)
-
-Alcance: 8 ficheros, 608 líneas. Deben entrar `repartos_afectados`, `diferencia_foto`, `_ids`,
-`_norm`; `AnulacionReparto.recalcular`, `_anular_por_salida`, `_documentos_del_grupo`, el tramo
-nuevo de `iniciar_aplicacion`, `_documentos_a_bloquear`, `_comprobar_foto`, `_alguno_en_espera`,
-`_deshacer_*`, `undo_last`, `borrar_linea`, los 5 `*_con_anulacion`; en `app.py`,
-`_recalculo_anulacion`, `_con_anulacion`, las 6 rutas y el `except` de `/api/undo`; en sv3,
-`_foto_reparto`, la guarda de `guardar_repartos`, `_ids_fuera_del_grupo`, `_enriquecer` y el
-contador. Los docstrings y `MOTIVO_ANULA_REPARTO`, a «sin mutantes» con su declaración.
-
-**Automejora (propuesta):** RM7/C4 bis: un espía que simula una escritura concurrente en la misma
-sesión usa `synchronize_session=False` (u otra sesión), o no prueba la relectura (`arnes-base`).
-
-## Revisión 2 (incremental desde `71c94886`, en `399c92bf`) · **APPROVED**
-
-- **Delta** (`git diff --stat 71c94886..399c92bf`): cambian solo `tests/test_f096_aplicar.py`
-  (+46 −2), `progress/current.md`, `impl_F-096.md` y este informe. No hay código de producción:
-  la relectura de `parte_repository.py:5094-5095`, ya aprobada, sigue igual.
-- **Cambio 1 [x]**. El espía `borrado_concurrente` lleva `synchronize_session=False` en sus dos
-  `update`. El test nuevo `r15_aplicar_doble_reutiliza_las_reservas_del_primero` deja el reparto
-  `aplicando` con sus reservas (sin sincronizar) y exige que se reutilicen.
-  m5, repetida en la copia del scratchpad (la de producción, idéntica byte a byte), los mata a
-  los dos: `2 failed, 122 passed`. Sin mutar: `16 passed`. Coincide con el RED del informe.
-- **Cambio 2 [x]**. `current.md` dice `in_review` y lista M2 con su comando exacto, más M1, M4 y
-  M3. C2 y C4 quedan `[x]`.
-- **`bash harness/init.sh`** (con caché; el delta es de tests y papeleo): **ENTORNO LISTO, exit 0**.
-  - Raíz: 2638 passed / 50 skipped. sv1–sv5: verde por caché; sv4 lo dio el 21:15, ya con el test
-    nuevo.
-  - Cobertura 98.6 %; tamaño 220/220 y 140/140.
-  - Una primera pasada dio ERROR en un test de la raíz, ajeno al delta:
-    `tests/test_cache_suites_init_sh.py::test_r24` (`TimeoutExpired` de 60 s de un `bash`, con la
-    máquina cargada por otras sesiones). Aislado, el fichero también falla de forma intermitente
-    (6 errores, luego 1 fallo distinto). En la segunda pasada completa, todo en verde. Ni F-096 ni
-    el delta tocan `harness/` ni `tests/` de la raíz.
-- **RM7 [x]**: m1–m5 mueren con los tests de F-096. m6 sigue cazándose de rebote (observación 5).
-- **Pendiente para la pasada de evidencias**: T17 con el alcance indicado y luego RM1, RM2, RM5,
-  RM6 y los supervivientes. T18–T19 son MANUAL. Las observaciones 2 y 3, para el humano.
+**Automejora (propuesta, de la principal):** en RM7/C4 bis, un espía que simula una escritura
+concurrente en la misma sesión debe usar `synchronize_session=False` (u otra sesión); si no, no
+prueba la relectura. Valdría para `arnes-base`.

@@ -9,7 +9,7 @@ Resumen: **90 features**, 19 abiertas y 71 terminadas. Por columna: 1 en Review,
 
 | # | Feature | La tiene | Spec | Prioridad | Rigor | Rama |
 |---|---|---|---|---|---|---|
-| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | reviewer | aprobada 2026-12-23 por el humano («ok», D1 a, D2 a, D3 b, D4 a, D5 a, D6 a, D7 a); F-091 integrada el 2026-12-27; specs/F-096-papelera-anula-reparto/ | 2 | critico | `feature/F-096-papelera-anula-reparto` |
+| F-096 | Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella | humano | aprobada 2026-12-23 por el humano («ok», D1 a, D2 a, D3 b, D4 a, D5 a, D6 a, D7 a); F-091 integrada el 2026-12-27; specs/F-096-papelera-anula-reparto/ | 2 | critico | `feature/F-096-papelera-anula-reparto` |
 
 ## Blocked
 
@@ -170,7 +170,7 @@ Pedida por el humano el 2026-11-30 al repasar la sincronización de la obra 0678
 
 ### F-096 · Mandar a la papelera una línea anula al momento el reajuste de reparto pendiente que dependía de ella
 
-estado **en QA / revisión** · spec aprobada el 2026-12-23 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-096-papelera-anula-reparto`
+estado **en revisión humana** · spec aprobada el 2026-12-23 · prioridad 2 · rigor `critico` · SDD sí · rama `feature/F-096-papelera-anula-reparto`
 
 **Spec**: aprobada 2026-12-23 por el humano («ok», D1 a, D2 a, D3 b, D4 a, D5 a, D6 a, D7 a); F-091 integrada el 2026-12-27; specs/F-096-papelera-anula-reparto/
 
