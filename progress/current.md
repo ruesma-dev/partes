@@ -31,9 +31,9 @@ Feature activa: ninguna. Última cerrada: **F-096** (2026-12-28, respuesta del h
   `parte_repository.py:5144`, aceptado por el humano), 0 timeouts. Reviewer de
   evidencias: APPROVED en `7eaf0431`, `init.sh` en verde.
 - **MANUAL pendientes** (`design.md` §10):
-  - **M2** (humano, PostgreSQL local, nunca producción): `cd services/partes-front;
-    $env:PG_TEST_URL = "postgresql://<usuario>@localhost:5432/<base_de_pruebas>"; python -m pytest
-    tests/test_f096_carrera_pg.py -q`. Esperado: 40 passed.
+  - **M2 hecha** (líder, 2026-12-28): 40 passed en 23.89 s contra un PostgreSQL 16 temporal propio
+    (servidor vacío en 127.0.0.1, creado para esto y borrado después). La URL debe llevar el
+    controlador instalado: `postgresql+psycopg://…` (con `postgresql://` falla al importar psycopg2).
   - **M1** (líder, solo lectura, producción, tras desplegar sv3 y sv4 y la primera pasada):
     `SELECT id, estado, fecha_int, (cambios::jsonb ? 'foto') AS con_foto, resultado::jsonb ->
     'anulado' AS anulado, actualizado_at_utc FROM reparto_pendiente ORDER BY id;` Esperado: 1 y 2
@@ -42,9 +42,7 @@ Feature activa: ninguna. Última cerrada: **F-096** (2026-12-28, respuesta del h
     «reparto propuesto» con ids en la papelera y `repartos_descartados` en el resultado.
   - **M3** (humano, producción, opcional): solo si la línea 25650 de la 0721 (16-10) es un error:
     a la papelera, y el reparto 2 debe quedar `obsoleto` con `anulado`.
-- Para el humano, del reviewer (no bloquean, cambiarían la spec): la sincronización de ámbito
-  anula sin pedir recálculo, y si sv3 se adelanta a la anulación el aviso puede durar hasta la
-  siguiente ingesta.
+- Las dos mejoras que el reviewer dejó anotadas (observaciones 2 y 3) son ahora **F-097** (`pending`).
 - `azure-apps/partes.md`: commit `1154ea5`, ya en `origin/main` (visto el 2026-12-28).
 
 ## F-093 · spec escrita (spec-author, 2026-12-13; copia `partes-wt-f093`, sin aprobar)
