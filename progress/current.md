@@ -45,7 +45,7 @@ Feature activa: **F-096** (`human_review`, esperando la PARADA 2). Última cerra
 - Para el humano, del reviewer (no bloquean, cambiarían la spec): la sincronización de ámbito
   anula sin pedir recálculo, y si sv3 se adelanta a la anulación el aviso puede durar hasta la
   siguiente ingesta.
-- `azure-apps/partes.md`: commit `1154ea5`, sin push.
+- `azure-apps/partes.md`: commit `1154ea5`, ya en `origin/main` (visto el 2026-12-28).
 
 ## F-093 · spec escrita (spec-author, 2026-12-13; copia `partes-wt-f093`, sin aprobar)
 
